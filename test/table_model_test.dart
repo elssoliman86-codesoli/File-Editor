@@ -18,8 +18,8 @@ void main() {
       // The unfilled third row counts as zero, not as an error.
       expect(calculated.rows[3][4].shown, '0');
       expect(calculated.rows[4][4].shown, '25'); // subtotal
-      expect(calculated.rows[5][4].shown, '3.5'); // 14% tax
-      expect(calculated.rows[6][4].shown, '28.5'); // total
+      expect(calculated.rows[5][4].shown, '3.50'); // 14% tax
+      expect(calculated.rows[6][4].shown, '28.50'); // total
     });
 
     test('table JSON round trips with colours and alignment', () {
