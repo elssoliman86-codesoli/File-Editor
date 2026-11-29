@@ -12,6 +12,7 @@ import '../../core/providers/app_providers.dart';
 import '../../core/services/document_export_service.dart';
 import '../../data/models/document_record.dart';
 import '../../l10n/app_localizations.dart';
+import '../../shared/widgets/auto_hide_bar.dart';
 import '../pdf_editor/pdf_edit_toolbar.dart';
 import '../pdf_editor/pdf_flatten_service.dart';
 import '../pdf_editor/pdf_marks.dart';
@@ -38,8 +39,8 @@ class _PdfViewerPageState extends ConsumerState<PdfViewerPage> {
   final _pageCount = ValueNotifier<int>(0);
 
   bool _searchVisible = false;
+  final _chrome = ChromeVisibility();
   bool _night = false;
-  bool _chromeVisible = true;
   bool _editing = false;
   bool _saving = false;
   bool _hasMarks = false;
@@ -58,6 +59,7 @@ class _PdfViewerPageState extends ConsumerState<PdfViewerPage> {
     _searcher = PdfTextSearcher(_controller)..addListener(_onSearch);
     _store.addListener(_onStore);
     _settings.addListener(_onSettings);
+    _chrome.start();
   }
 
   void _onSearch() {
@@ -88,6 +90,7 @@ class _PdfViewerPageState extends ConsumerState<PdfViewerPage> {
     _pageNumber.dispose();
     _pageCount.dispose();
     _searchController.dispose();
+    _chrome.dispose();
     super.dispose();
   }
 
@@ -270,19 +273,20 @@ class _PdfViewerPageState extends ConsumerState<PdfViewerPage> {
           Navigator.of(context).pop();
         }
       },
-      child: Scaffold(
+      child: AnimatedBuilder(
+        animation: _chrome,
+        builder: (context, _) => Scaffold(
         backgroundColor: _night ? Colors.black : const Color(0xFF303642),
         appBar: _editing
             ? _editAppBar(l10n)
-            : (_chromeVisible ? _viewAppBar(l10n) : null),
+            : (_chrome.isVisible ? _viewAppBar(l10n) : null),
         body: SafeArea(
+          top: _editing || _chrome.isVisible,
           child: Stack(
             children: [
               Positioned.fill(
                 child: GestureDetector(
-                  onTap: _editing
-                      ? null
-                      : () => setState(() => _chromeVisible = !_chromeVisible),
+                  onTap: _editing ? null : _chrome.show,
                   child: PdfViewer.file(
                     widget.record.originalPath,
                     key: ValueKey('pdf-$_revision'),
@@ -293,7 +297,9 @@ class _PdfViewerPageState extends ConsumerState<PdfViewerPage> {
                 ),
               ),
               if (_searchVisible && !_editing) _searchBar(l10n),
-              if (_chromeVisible && !_editing) _pageBar(),
+              if (_chrome.isVisible && !_editing) _pageBar(),
+              if (!_chrome.isVisible && !_editing)
+                ToolbarRevealStrip(onTap: _chrome.show),
               if (_saving)
                 const Positioned.fill(
                   child: ColoredBox(
@@ -308,6 +314,7 @@ class _PdfViewerPageState extends ConsumerState<PdfViewerPage> {
             ? PdfEditToolbar(settings: _settings, onSignature: _addSignature)
             : null,
       ),
+      ),
     );
   }
 
@@ -315,13 +322,24 @@ class _PdfViewerPageState extends ConsumerState<PdfViewerPage> {
     title: Text(widget.record.name, overflow: TextOverflow.ellipsis),
     actions: [
       IconButton(
+        tooltip: l10n.t('hideToolbar'),
+        onPressed: _chrome.hide,
+        icon: const Icon(Icons.visibility_off_outlined),
+      ),
+      IconButton(
         tooltip: l10n.t('editPdf'),
-        onPressed: () => setState(() => _editing = true),
+        onPressed: () {
+          _chrome.showPersistent();
+          setState(() => _editing = true);
+        },
         icon: const Icon(Icons.edit_note_rounded),
       ),
       IconButton(
         tooltip: l10n.t('search'),
-        onPressed: () => setState(() => _searchVisible = !_searchVisible),
+        onPressed: () {
+          _chrome.showPersistent();
+          setState(() => _searchVisible = !_searchVisible);
+        },
         icon: const Icon(Icons.search_rounded),
       ),
       IconButton(

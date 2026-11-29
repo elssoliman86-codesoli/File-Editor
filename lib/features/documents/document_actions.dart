@@ -59,6 +59,13 @@ Future<void> showNewDocumentSheet(BuildContext context, WidgetRef ref) async {
             ),
             _newTile(
               sheetContext,
+              Icons.picture_as_pdf_outlined,
+              l10n.t('newPdfDocument'),
+              '.pdf',
+              DocumentKind.pdf,
+            ),
+            _newTile(
+              sheetContext,
               Icons.notes_rounded,
               l10n.t('textDocument'),
               '.txt',

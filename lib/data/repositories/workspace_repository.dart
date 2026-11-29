@@ -12,6 +12,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:txt_engine/txt_engine.dart';
 
+import '../../core/services/blank_pdf.dart';
 import '../local/atomic_file_store.dart';
 import '../local/document_database.dart';
 import '../models/document_record.dart';
@@ -202,12 +203,14 @@ class WorkspaceRepository {
       bytes = result.bytes;
       await _files.write(payload, utf8.encode(jsonEncode(ops)));
     } else if (kind == DocumentKind.pdf) {
-      bytes = const <int>[];
+      // A new PDF must be a real, openable document: one blank A4 page.
+      bytes = blankPdfBytes();
+      await _files.write(payload, bytes);
     } else {
       bytes = utf8.encode(text);
       await _files.write(payload, bytes);
     }
-    if (kind != DocumentKind.pdf) await _files.write(original, bytes);
+    await _files.write(original, bytes);
     final now = DateTime.now().millisecondsSinceEpoch;
     final record = DocumentRecord(
       id: id,
@@ -227,6 +230,11 @@ class WorkspaceRepository {
   }
 
   Future<EditorSession> loadSession(DocumentRecord record) async {
+    // A PDF has no text payload: it is read straight from the original file.
+    if (record.kind == DocumentKind.pdf || record.kind == DocumentKind.image) {
+      await touch(record);
+      return EditorSession(record: record, text: '', operations: const []);
+    }
     if (record.kind == DocumentKind.docx) {
       final ops = _decodeOperations(
         await File(record.payloadPath).readAsString(),

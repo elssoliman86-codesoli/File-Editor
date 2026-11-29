@@ -17,6 +17,7 @@ import '../../core/settings/settings_controller.dart';
 import '../../data/models/document_record.dart';
 import '../../data/models/editor_session.dart';
 import '../../l10n/app_localizations.dart';
+import '../../shared/widgets/auto_hide_bar.dart';
 import '../../shared/widgets/compatibility_banner.dart';
 import '../../shared/widgets/search_replace_bar.dart';
 
@@ -38,6 +39,7 @@ class _RichEditorPageState extends ConsumerState<RichEditorPage> {
   Timer? _statsTimer;
   Timer? _renameTimer;
   final _stats = ValueNotifier<TextStatistics>(TextStatistics.from(''));
+  final _chrome = ChromeVisibility();
   Object? _loadError;
   bool _searchVisible = false;
   bool _dirty = false;
@@ -48,6 +50,7 @@ class _RichEditorPageState extends ConsumerState<RichEditorPage> {
     super.initState();
     _nameController.text = widget.record.name;
     _controller = QuillController.basic();
+    _chrome.start();
     _load();
   }
 
@@ -122,6 +125,7 @@ class _RichEditorPageState extends ConsumerState<RichEditorPage> {
     _scrollController.dispose();
     _nameController.dispose();
     _stats.dispose();
+    _chrome.dispose();
     super.dispose();
   }
 
@@ -148,8 +152,12 @@ class _RichEditorPageState extends ConsumerState<RichEditorPage> {
         await _saveRecovery();
         if (context.mounted) Navigator.of(context).pop();
       },
-      child: Scaffold(
-        appBar: AppBar(
+      child: AnimatedBuilder(
+        animation: _chrome,
+        builder: (context, _) => Scaffold(
+        appBar: !_chrome.isVisible
+            ? null
+            : AppBar(
           titleSpacing: 0,
           title: TextField(
             controller: _nameController,
@@ -172,8 +180,16 @@ class _RichEditorPageState extends ConsumerState<RichEditorPage> {
           ),
           actions: [
             IconButton(
+              tooltip: l10n.t('hideToolbar'),
+              onPressed: _chrome.hide,
+              icon: const Icon(Icons.visibility_off_outlined),
+            ),
+            IconButton(
               tooltip: l10n.t('search'),
-              onPressed: () => setState(() => _searchVisible = !_searchVisible),
+              onPressed: () {
+                _chrome.showPersistent();
+                setState(() => _searchVisible = !_searchVisible);
+              },
               icon: const Icon(Icons.search_rounded),
             ),
             IconButton(
@@ -199,12 +215,19 @@ class _RichEditorPageState extends ConsumerState<RichEditorPage> {
           ],
         ),
         body: SafeArea(
-          child: Column(
+          top: _chrome.isVisible,
+          child: Stack(
             children: [
-              CompatibilityBanner(
-                message: l10n.t('docxEditNotice'),
-                onDetails: _showWarnings,
-              ),
+              Listener(
+                behavior: HitTestBehavior.translucent,
+                onPointerDown: (_) => _chrome.show(),
+                child: Column(
+            children: [
+              if (_chrome.isVisible)
+                CompatibilityBanner(
+                  message: l10n.t('docxEditNotice'),
+                  onDetails: _showWarnings,
+                ),
               if (_searchVisible)
                 SearchReplaceBar(
                   source: _controller.document.toPlainText(),
@@ -276,6 +299,7 @@ class _RichEditorPageState extends ConsumerState<RichEditorPage> {
                   ),
                 ),
               ),
+              if (_chrome.isVisible)
               Material(
                 color: Theme.of(context).colorScheme.surface,
                 elevation: 10,
@@ -328,6 +352,11 @@ class _RichEditorPageState extends ConsumerState<RichEditorPage> {
                               style: Theme.of(context).textTheme.bodySmall,
                             ),
                           ),
+                          IconButton(
+                            tooltip: l10n.t('hideToolbar'),
+                            onPressed: _chrome.hide,
+                            icon: const Icon(Icons.keyboard_arrow_down_rounded),
+                          ),
                         ],
                       ),
                     ),
@@ -335,7 +364,12 @@ class _RichEditorPageState extends ConsumerState<RichEditorPage> {
                 ),
               ),
             ],
+                ),
+              ),
+              if (!_chrome.isVisible) ToolbarRevealStrip(onTap: _chrome.show),
+            ],
           ),
+        ),
         ),
       ),
     );
