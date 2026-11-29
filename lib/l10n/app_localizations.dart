@@ -139,6 +139,17 @@ class AppLocalizations {
     'confirmDelete': 'حذف نسخة العمل؟',
     'confirmDeleteBody': 'سيُحذف سجل الاسترداد المحلي فقط. لن يُحذف ملفك الأصلي من مكانه.',
     'saveCopyExplanation': 'سيُنشئ مِداد ملفاً جديداً في المكان الذي تختاره ويتحقق منه بعد الكتابة.',
+    'createFromScratch': 'أنشئ مستنداً من الصفر وابدأ الكتابة فوراً',
+    'newWordDocument': 'مستند Word جديد',
+    'newPdfDocument': 'مستند PDF جديد',
+    'newTxtDocument': 'مستند نصي جديد',
+    'blankPdfPage': 'صفحة A4 فارغة وجاهزة للاستخدام',
+    'blankTextFile': 'ملف نصي فارغ بترميز UTF-8',
+    'blankWordDocument': 'صفحة Word فارغة باتجاه الكتابة الافتراضي',
+    'newFileName': 'مستند جديد',
+    'newPdfFileName': 'مستند PDF جديد',
+    'showToolbar': 'إظهار شريط الأدوات',
+    'hideToolbar': 'إخفاء شريط الأدوات',
   };
 
   static const _en = <String, String>{
@@ -262,6 +273,17 @@ class AppLocalizations {
     'confirmDelete': 'Delete working copy?',
     'confirmDeleteBody': 'Only the local recovery record will be deleted. Your original file stays in place.',
     'saveCopyExplanation': 'Midad creates a new file where you choose and verifies it after writing.',
+    'createFromScratch': 'Start a document from scratch and write right away',
+    'newWordDocument': 'New Word document',
+    'newPdfDocument': 'New PDF document',
+    'newTxtDocument': 'New text document',
+    'blankPdfPage': 'A ready-to-use blank A4 page',
+    'blankTextFile': 'An empty UTF-8 text file',
+    'blankWordDocument': 'A blank Word page in your default direction',
+    'newFileName': 'New document',
+    'newPdfFileName': 'New PDF document',
+    'showToolbar': 'Show toolbar',
+    'hideToolbar': 'Hide toolbar',
   };
 }
 

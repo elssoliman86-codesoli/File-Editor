@@ -13,6 +13,24 @@ Future<void> showError(BuildContext context, Object error) async {
   ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${context.l10n.t('errorOpen')}\n$error')));
 }
 
+/// Creates a blank document of [kind] from scratch and opens its editor.
+Future<void> createAndOpen(BuildContext context, WidgetRef ref, DocumentKind kind) async {
+  final l10n = context.l10n;
+  final settings = ref.read(settingsProvider);
+  final base = kind == DocumentKind.pdf ? l10n.t('newPdfFileName') : l10n.t('newFileName');
+  try {
+    final record = await ref.read(workspaceProvider).create(
+      kind: kind,
+      name: '$base.${kind.defaultExtension}',
+      defaultRtl: settings.defaultRtl,
+    );
+    await ref.read(documentsProvider.notifier).refresh();
+    if (context.mounted) await context.push('/document/${record.id}');
+  } catch (error) {
+    if (context.mounted) await showError(context, error);
+  }
+}
+
 Future<void> importAndOpen(BuildContext context, WidgetRef ref) async {
   try {
     final records = await ref.read(workspaceProvider).importFiles();
@@ -37,9 +55,12 @@ Future<void> showNewDocumentSheet(BuildContext context, WidgetRef ref) async {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(l10n.t('newDocument'), style: Theme.of(context).textTheme.headlineSmall),
-            const SizedBox(height: 20),
-            _newTile(sheetContext, ref, Icons.description_outlined, l10n.t('wordDocument'), DocumentKind.docx),
-            _newTile(sheetContext, ref, Icons.notes_rounded, l10n.t('textDocument'), DocumentKind.txt),
+            const SizedBox(height: 6),
+            Text(l10n.t('createFromScratch'), style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+            const SizedBox(height: 16),
+            _newTile(sheetContext, ref, Icons.description_outlined, l10n.t('newWordDocument'), l10n.t('blankWordDocument'), DocumentKind.docx),
+            _newTile(sheetContext, ref, Icons.picture_as_pdf_outlined, l10n.t('newPdfDocument'), l10n.t('blankPdfPage'), DocumentKind.pdf),
+            _newTile(sheetContext, ref, Icons.notes_rounded, l10n.t('newTxtDocument'), l10n.t('blankTextFile'), DocumentKind.txt),
             ListTile(
               contentPadding: EdgeInsets.zero,
               leading: const Icon(Icons.dashboard_customize_outlined),
@@ -54,22 +75,16 @@ Future<void> showNewDocumentSheet(BuildContext context, WidgetRef ref) async {
   );
 }
 
-Widget _newTile(BuildContext context, WidgetRef ref, IconData icon, String title, DocumentKind kind) {
+Widget _newTile(BuildContext context, WidgetRef ref, IconData icon, String title, String subtitle, DocumentKind kind) {
   return ListTile(
     contentPadding: EdgeInsets.zero,
     leading: Icon(icon),
     title: Text(title),
+    subtitle: Text(subtitle),
     trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 16),
     onTap: () async {
       Navigator.pop(context);
-      final settings = ref.read(settingsProvider);
-      final record = await ref.read(workspaceProvider).create(
-        kind: kind,
-        name: kind == DocumentKind.docx ? 'مستند جديد.docx' : 'مستند جديد.txt',
-        defaultRtl: settings.defaultRtl,
-      );
-      await ref.read(documentsProvider.notifier).refresh();
-      if (context.mounted) await context.push('/document/${record.id}');
+      await createAndOpen(context, ref, kind);
     },
   );
 }
