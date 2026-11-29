@@ -8,6 +8,9 @@ class PdfEditSettings {
     this.tool = MarkTool.hand,
     this.color = const Color(0xFFE53935),
     this.width = 0.006,
+    this.fontPt = 16,
+    this.textAlign,
+    this.bold = false,
   });
 
   final MarkTool tool;
@@ -16,15 +19,30 @@ class PdfEditSettings {
   /// Stroke width in page units (fraction of the page width).
   final double width;
 
+  /// Text tool defaults: size in points, alignment (`left`, `center`, `right`
+  /// or null for the natural direction) and weight.
+  final double fontPt;
+  final String? textAlign;
+  final bool bold;
+
   /// Tools that take over single-finger gestures, so panning must be off.
   bool get capturesTouch => tool != MarkTool.hand;
 
-  PdfEditSettings copyWith({MarkTool? tool, Color? color, double? width}) =>
-      PdfEditSettings(
-        tool: tool ?? this.tool,
-        color: color ?? this.color,
-        width: width ?? this.width,
-      );
+  PdfEditSettings copyWith({
+    MarkTool? tool,
+    Color? color,
+    double? width,
+    double? fontPt,
+    String? Function()? textAlign,
+    bool? bold,
+  }) => PdfEditSettings(
+    tool: tool ?? this.tool,
+    color: color ?? this.color,
+    width: width ?? this.width,
+    fontPt: fontPt ?? this.fontPt,
+    textAlign: textAlign == null ? this.textAlign : textAlign(),
+    bold: bold ?? this.bold,
+  );
 }
 
 /// Draws and edits the marks of one PDF page.
@@ -38,6 +56,7 @@ class PdfPageMarksLayer extends StatefulWidget {
     required this.store,
     required this.settings,
     required this.onTextRequest,
+    required this.onTextEdit,
     super.key,
   });
 
@@ -47,6 +66,9 @@ class PdfPageMarksLayer extends StatefulWidget {
 
   /// Called with a page-unit position when the text tool is tapped.
   final void Function(int page, Offset position) onTextRequest;
+
+  /// Called when an existing text mark is tapped with the text tool.
+  final void Function(int page, TextMark mark) onTextEdit;
 
   @override
   State<PdfPageMarksLayer> createState() => _PdfPageMarksLayerState();
@@ -104,17 +126,21 @@ class _PdfPageMarksLayerState extends State<PdfPageMarksLayer> {
       case MarkTool.ellipse:
       case MarkTool.line:
       case MarkTool.arrow:
+      case MarkTool.whiteout:
         _setDraft(
           ShapeMark(
             kind: switch (settings.tool) {
               MarkTool.rectangle => ShapeKind.rectangle,
               MarkTool.ellipse => ShapeKind.ellipse,
               MarkTool.line => ShapeKind.line,
+              MarkTool.whiteout => ShapeKind.whiteout,
               _ => ShapeKind.arrow,
             },
             from: point,
             to: point,
-            color: settings.color,
+            color: settings.tool == MarkTool.whiteout
+                ? const Color(0xFFFFFFFF)
+                : settings.color,
             width: settings.width,
           ),
         );
@@ -170,7 +196,12 @@ class _PdfPageMarksLayerState extends State<PdfPageMarksLayer> {
         ]);
       }
     } else if (settings.tool == MarkTool.text && !_moved) {
-      widget.onTextRequest(widget.page, point);
+      final hit = _hit(point);
+      if (hit is TextMark) {
+        widget.onTextEdit(widget.page, hit);
+      } else {
+        widget.onTextRequest(widget.page, point);
+      }
     }
     setState(() {
       _draft = null;

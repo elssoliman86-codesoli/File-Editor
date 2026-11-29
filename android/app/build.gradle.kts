@@ -49,8 +49,10 @@ android {
 
     buildTypes {
         debug {
-            applicationIdSuffix = ".debug"
-            versionNameSuffix = "-debug"
+            // One app only: same package id and same signing key as release, so a
+            // debug build can never be installed next to the real app as a second
+            // copy (it simply updates it).
+            signingConfig = signingConfigs.getByName("evaluation")
         }
         release {
             // Signing: private credentials from the environment win (CI secrets or a

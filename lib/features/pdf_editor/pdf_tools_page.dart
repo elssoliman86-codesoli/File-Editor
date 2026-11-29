@@ -12,16 +12,23 @@ import '../../core/providers/app_providers.dart';
 import '../../core/services/document_export_service.dart';
 import '../../data/models/document_record.dart';
 import '../../l10n/app_localizations.dart';
+import '../documents/document_actions.dart';
 import 'image_pdf_codec.dart';
 import 'pdf_organizer_page.dart';
 
-class PdfToolsPage extends StatelessWidget {
+class PdfToolsPage extends ConsumerWidget {
   const PdfToolsPage({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final tools = <(String, String, IconData, Color)>[
+      (
+        'new',
+        l10n.t('newPdf'),
+        Icons.note_add_outlined,
+        const Color(0xFF7C5CFF),
+      ),
       (
         'merge',
         l10n.t('merge'),
@@ -80,11 +87,14 @@ class PdfToolsPage extends StatelessWidget {
               return Card(
                 child: InkWell(
                   borderRadius: BorderRadius.circular(16),
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => PdfToolWorkspace(mode: tool.$1),
-                    ),
-                  ),
+                  key: ValueKey('pdf-tool-${tool.$1}'),
+                  onTap: () => tool.$1 == 'new'
+                      ? createAndOpen(context, ref, DocumentKind.pdf)
+                      : Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => PdfToolWorkspace(mode: tool.$1),
+                          ),
+                        ),
                   child: Padding(
                     padding: const EdgeInsets.all(18),
                     child: Column(

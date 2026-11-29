@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:document_core/document_core.dart';
+
 import '../providers/app_providers.dart';
 import '../router/app_router.dart';
 
@@ -46,7 +48,10 @@ class ExternalDocumentService {
       final record = await _ref
           .read(workspaceProvider)
           .importBytes(
-            payload['name'] as String? ?? 'shared-document',
+            _nameWithExtension(
+              payload['name'] as String? ?? 'shared-document',
+              payload['mimeType'] as String?,
+            ),
             await file.readAsBytes(),
             sourceUri: payload['uri'] as String?,
           );
@@ -55,6 +60,22 @@ class ExternalDocumentService {
     } finally {
       if (await file.exists()) await file.delete();
     }
+  }
+
+  /// File managers sometimes hand over a name without an extension or a
+  /// generic type; the MIME type then decides how the file is opened, so a
+  /// Markdown file is never mistaken for plain text.
+  static String _nameWithExtension(String name, String? mimeType) {
+    if (DocumentKind.fromName(name) != DocumentKind.unknown) return name;
+    final mime = (mimeType ?? '').toLowerCase();
+    final extension = switch (mime) {
+      'text/markdown' || 'text/x-markdown' => 'md',
+      'application/pdf' => 'pdf',
+      'text/plain' => 'txt',
+      String m when m.contains('wordprocessingml') => 'docx',
+      _ => null,
+    };
+    return extension == null ? name : '$name.$extension';
   }
 
   void dispose() {

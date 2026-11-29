@@ -108,4 +108,76 @@ void main() {
     expect(() => parsePageRanges('13', 12), throwsRangeError);
     expect(() => parsePageRanges('a', 12), throwsFormatException);
   });
+
+  test('tables with colours round-trip through DOCX', () {
+    final table = jsonEncode({
+      'v': 1,
+      'rtl': true,
+      'header': true,
+      'rows': [
+        [
+          {'t': 'الصنف', 'bg': '#1E3A8A', 'c': '#FFFFFF', 'b': true},
+          {'t': 'السعر', 'bg': '#1E3A8A', 'c': '#FFFFFF', 'b': true},
+        ],
+        [
+          {'t': 'قلم', 'a': 'right'},
+          {'t': '=B2*2', 'v': '10', 'a': 'center', 'bg': '#FFF59D'},
+        ],
+      ],
+    });
+    final saved = engine.save([
+      {'insert': 'قبل\n'},
+      {
+        'insert': {'midad-table': table},
+      },
+      {'insert': '\n'},
+      {'insert': 'بعد\n'},
+    ]);
+    final xml = utf8.decode(
+      ZipDecoder().decodeBytes(saved.bytes).findFile('word/document.xml')!.content
+          as List<int>,
+    );
+    expect(xml, contains('<w:tbl>'));
+    expect(xml, contains('w:fill="1E3A8A"'));
+    expect(xml, contains('<w:tblHeader/>'));
+
+    final reopened = engine.open(saved.bytes);
+    final embed = reopened.operations.firstWhere(
+      (op) => op['insert'] is Map && (op['insert'] as Map).containsKey('midad-table'),
+    );
+    final data = jsonDecode((embed['insert'] as Map)['midad-table'] as String)
+        as Map<String, dynamic>;
+    final rows = data['rows'] as List;
+    expect(rows, hasLength(2));
+    expect((rows[0] as List)[0]['t'], 'الصنف');
+    expect((rows[0] as List)[0]['bg'], '#1E3A8A');
+    expect((rows[0] as List)[0]['b'], true);
+    // Computed value, not the formula, is what Word stores.
+    expect((rows[1] as List)[1]['t'], '10');
+    expect(data['header'], true);
+    expect(data['rtl'], true);
+  });
+
+  test('a page break embed is written as a real Word page break', () {
+    final saved = engine.save([
+      {'insert': 'صفحة ١\n'},
+      {
+        'insert': {'midad-pagebreak': '1'},
+      },
+      {'insert': '\n'},
+      {'insert': 'صفحة ٢\n'},
+    ]);
+    final xml = utf8.decode(
+      ZipDecoder().decodeBytes(saved.bytes).findFile('word/document.xml')!.content
+          as List<int>,
+    );
+    expect(xml, contains('<w:br w:type="page"/>'));
+    final reopened = engine.open(saved.bytes);
+    expect(
+      reopened.operations.any(
+        (op) => op['insert'] is Map && (op['insert'] as Map).containsKey('midad-pagebreak'),
+      ),
+      isTrue,
+    );
+  });
 }

@@ -42,6 +42,7 @@ final appRouter = GoRouter(
         builder: (context, ref, _) => DocumentOpener(
           id: state.pathParameters['id']!,
           repository: ref.read(workspaceProvider),
+          startEditing: state.uri.queryParameters['edit'] == '1',
         ),
       ),
     ),
@@ -64,8 +65,14 @@ final appRouter = GoRouter(
 );
 
 class DocumentOpener extends StatefulWidget {
-  const DocumentOpener({required this.id, required this.repository, super.key});
+  const DocumentOpener({
+    required this.id,
+    required this.repository,
+    this.startEditing = false,
+    super.key,
+  });
   final String id;
+  final bool startEditing;
   final WorkspaceRepository repository;
 
   @override
@@ -106,7 +113,10 @@ class _DocumentOpenerState extends State<DocumentOpener> {
         }
         return switch (record.kind) {
           DocumentKind.docx => RichEditorPage(record: record),
-          DocumentKind.pdf => PdfViewerPage(record: record),
+          DocumentKind.pdf => PdfViewerPage(
+            record: record,
+            startEditing: widget.startEditing,
+          ),
           DocumentKind.txt ||
           DocumentKind.markdown => TxtEditorPage(record: record),
           _ => PdfToolWorkspace(mode: 'images', initialRecord: record),

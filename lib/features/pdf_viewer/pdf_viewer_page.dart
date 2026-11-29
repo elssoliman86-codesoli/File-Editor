@@ -12,14 +12,23 @@ import '../../core/providers/app_providers.dart';
 import '../../core/services/document_export_service.dart';
 import '../../data/models/document_record.dart';
 import '../../l10n/app_localizations.dart';
+import '../../shared/widgets/auto_hide_chrome.dart';
 import '../pdf_editor/pdf_edit_toolbar.dart';
 import '../pdf_editor/pdf_flatten_service.dart';
 import '../pdf_editor/pdf_marks.dart';
 import '../pdf_editor/pdf_marks_layer.dart';
+import '../pdf_editor/pdf_page_ops.dart';
 
 class PdfViewerPage extends ConsumerStatefulWidget {
-  const PdfViewerPage({required this.record, super.key});
+  const PdfViewerPage({
+    required this.record,
+    this.startEditing = false,
+    super.key,
+  });
   final DocumentRecord record;
+
+  /// Opens straight in the editing tools (used for a freshly created PDF).
+  final bool startEditing;
 
   @override
   ConsumerState<PdfViewerPage> createState() => _PdfViewerPageState();
@@ -39,10 +48,14 @@ class _PdfViewerPageState extends ConsumerState<PdfViewerPage> {
 
   bool _searchVisible = false;
   bool _night = false;
-  bool _chromeVisible = true;
+  final _chrome = ChromeController(immersive: true);
   bool _editing = false;
   bool _saving = false;
   bool _hasMarks = false;
+
+  /// Pages were added to the working copy (marks alone do not show that).
+  bool _structureChanged = false;
+  int? _pendingPage;
   bool _panLocked = false;
   int _revision = 0;
   List<PdfOutlineNode> _outline = const [];
@@ -58,6 +71,12 @@ class _PdfViewerPageState extends ConsumerState<PdfViewerPage> {
     _searcher = PdfTextSearcher(_controller)..addListener(_onSearch);
     _store.addListener(_onStore);
     _settings.addListener(_onSettings);
+    if (widget.startEditing) {
+      _editing = true;
+      _chrome.frozen = true;
+    } else {
+      _chrome.show();
+    }
   }
 
   void _onSearch() {
@@ -85,6 +104,7 @@ class _PdfViewerPageState extends ConsumerState<PdfViewerPage> {
     _settings
       ..removeListener(_onSettings)
       ..dispose();
+    _chrome.dispose();
     _pageNumber.dispose();
     _pageCount.dispose();
     _searchController.dispose();
@@ -112,7 +132,24 @@ class _PdfViewerPageState extends ConsumerState<PdfViewerPage> {
   Future<void> _onDocumentChanged(PdfDocument? document) async {
     if (document == null) return;
     _pageCount.value = document.pages.length;
+    final pending = _pendingPage;
+    if (pending != null) {
+      _pendingPage = null;
+      _goToWhenReady(pending);
+    }
     _outline = await document.loadOutline();
+  }
+
+  void _goToWhenReady(int page, [int attempt = 0]) {
+    if (!mounted) return;
+    if (_controller.isReady) {
+      _controller.goToPage(pageNumber: page);
+    } else if (attempt < 20) {
+      Future<void>.delayed(
+        const Duration(milliseconds: 150),
+        () => _goToWhenReady(page, attempt + 1),
+      );
+    }
   }
 
   List<Widget> _pageOverlays(
@@ -128,23 +165,201 @@ class _PdfViewerPageState extends ConsumerState<PdfViewerPage> {
           store: _store,
           settings: _settings,
           onTextRequest: _addText,
+          onTextEdit: _editText,
         ),
       ),
     ];
   }
 
+  double _pageWidthPt(int page) {
+    if (!_controller.isReady) return 595;
+    final pages = _controller.document.pages;
+    return pages[(page - 1).clamp(0, pages.length - 1)].width;
+  }
+
+  /// Box of a text line: left-aligned or natural text starts where the user
+  /// tapped and runs to the right margin; centred and right-aligned text use
+  /// the whole text column, like a line in a word processor.
+  ({Offset position, double? width}) _textBox(Offset tap, String? align) {
+    const left = 0.06;
+    const right = 0.94;
+    return switch (align) {
+      'center' || 'right' => (
+        position: Offset(left, tap.dy),
+        width: right - left,
+      ),
+      'left' => (
+        position: tap,
+        width: (right - tap.dx).clamp(0.12, right - left).toDouble(),
+      ),
+      _ => (position: tap, width: null),
+    };
+  }
+
+  void _rememberTextStyle(TextMarkInput input) {
+    _settings.value = _settings.value.copyWith(
+      fontPt: input.pt,
+      textAlign: () => input.align,
+      bold: input.bold,
+    );
+  }
+
   Future<void> _addText(int page, Offset position) async {
-    final result = await showTextMarkDialog(context);
+    final current = _settings.value;
+    final result = await showTextMarkDialog(
+      context,
+      pt: current.fontPt,
+      align: current.textAlign,
+      bold: current.bold,
+    );
     if (result == null) return;
+    _rememberTextStyle(result);
+    final box = _textBox(position, result.align);
     _store.commit(page, [
       ..._store.marksFor(page),
       TextMark(
-        position: position,
+        position: box.position,
         text: result.text,
-        color: _settings.value.color,
-        size: result.size,
+        color: current.color,
+        size: result.pt / _pageWidthPt(page),
+        width: box.width,
+        align: result.align,
+        bold: result.bold,
       ),
     ]);
+  }
+
+  Future<void> _editText(int page, TextMark mark) async {
+    final pageWidth = _pageWidthPt(page);
+    final result = await showTextMarkDialog(
+      context,
+      editing: true,
+      initialText: mark.text,
+      pt: mark.size * pageWidth,
+      align: mark.align,
+      bold: mark.bold,
+    );
+    if (result == null) return;
+    final marks = _store.marksFor(page);
+    if (result.text.isEmpty) {
+      _store.commit(page, [
+        for (final item in marks)
+          if (!identical(item, mark)) item,
+      ]);
+      return;
+    }
+    _rememberTextStyle(result);
+    final box = _textBox(mark.position, result.align);
+    final updated = TextMark(
+      position: result.align == mark.align ? mark.position : box.position,
+      text: result.text,
+      color: mark.color,
+      size: result.pt / pageWidth,
+      width: result.align == mark.align ? mark.width : box.width,
+      align: result.align,
+      bold: result.bold,
+    );
+    _store.commit(page, [
+      for (final item in marks) identical(item, mark) ? updated : item,
+    ]);
+  }
+
+  /// Asks where to put new blank pages, inserts them into the working copy and
+  /// jumps to the first one. Marks already drawn move with their pages.
+  Future<void> _addPageFlow() async {
+    if (!_controller.isReady) return;
+    final l10n = context.l10n;
+    final current = _pageNumber.value;
+    final total = _controller.document.pages.length;
+    var where = 'after';
+    var count = 1;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setState) => AlertDialog(
+          title: Text(l10n.t('addPage')),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              RadioGroup<String>(
+                groupValue: where,
+                onChanged: (value) => setState(() => where = value ?? where),
+                child: Column(
+                  children: [
+                    for (final option in const [
+                      ('after', 'addPageAfter'),
+                      ('before', 'addPageBefore'),
+                      ('end', 'addPageEnd'),
+                      ('start', 'addPageStart'),
+                    ])
+                      RadioListTile<String>(
+                        dense: true,
+                        value: option.$1,
+                        title: Text(l10n.t(option.$2)),
+                      ),
+                  ],
+                ),
+              ),
+              Row(
+                children: [
+                  Expanded(child: Text(l10n.t('pagesCount'))),
+                  IconButton(
+                    onPressed: count > 1 ? () => setState(() => count--) : null,
+                    icon: const Icon(Icons.remove_circle_outline_rounded),
+                  ),
+                  SizedBox(width: 28, child: Center(child: Text('$count'))),
+                  IconButton(
+                    onPressed: count < 20 ? () => setState(() => count++) : null,
+                    icon: const Icon(Icons.add_circle_outline_rounded),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: Text(l10n.t('cancel')),
+            ),
+            FilledButton(
+              key: const ValueKey('add-page-confirm'),
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: Text(l10n.t('done')),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final at = switch (where) {
+      'before' => current,
+      'start' => 1,
+      'end' => total + 1,
+      _ => current + 1,
+    };
+    setState(() => _saving = true);
+    try {
+      await insertBlankPages(widget.record.originalPath, at: at, count: count);
+      if (!mounted) return;
+      _store.insertPages(at, count);
+      _pendingPage = at;
+      _chrome.frozen = true;
+      setState(() {
+        _structureChanged = true;
+        _editing = true;
+        _revision++;
+      });
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(l10n.t('pageAdded'))));
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('${l10n.t('pageAddFailed')}\n$error')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 
   Future<void> _addSignature() async {
@@ -192,35 +407,49 @@ class _PdfViewerPageState extends ConsumerState<PdfViewerPage> {
   }
 
   Future<void> _saveEdits() async {
-    if (!_store.hasMarks || _saving) return;
+    if ((!_store.hasMarks && !_structureChanged) || _saving) return;
     final l10n = context.l10n;
-    final proceed = await _confirm(
-      l10n.t('flattenNoticeTitle'),
-      l10n.t('flattenNotice'),
-      l10n.t('save'),
-    );
-    if (!proceed || !mounted) return;
+    if (_store.hasMarks) {
+      final proceed = await _confirm(
+        l10n.t('flattenNoticeTitle'),
+        l10n.t('flattenNotice'),
+        l10n.t('save'),
+      );
+      if (!proceed || !mounted) return;
+    }
+    final hadMarks = _store.hasMarks;
     setState(() => _saving = true);
     try {
-      final bytes = await const PdfAnnotationWriter().write(
-        sourcePath: widget.record.originalPath,
-        marks: {
-          for (final page in _store.editedPages) page: _store.marksFor(page),
-        },
-        passwordProvider: _askPassword,
-      );
+      final bytes = _store.hasMarks
+          ? await const PdfAnnotationWriter().write(
+              sourcePath: widget.record.originalPath,
+              marks: {
+                for (final page in _store.editedPages)
+                  page: _store.marksFor(page),
+              },
+              passwordProvider: _askPassword,
+            )
+          : await File(widget.record.originalPath).readAsBytes();
       final base = widget.record.name.replaceAll(
         RegExp(r'\.pdf$', caseSensitive: false),
         '',
       );
       await DocumentExportService(
         ref.read(storageChannelProvider),
-      ).save(name: '$base (edited).pdf', kind: DocumentKind.pdf, bytes: bytes);
+      ).save(
+        name: widget.startEditing || (_structureChanged && !hadMarks)
+            ? '$base.pdf'
+            : '$base (edited).pdf',
+        kind: DocumentKind.pdf,
+        bytes: bytes,
+      );
       await ref.read(workspaceProvider).markExported(widget.record, bytes);
       if (!mounted) return;
       _store.clear();
+      _chrome.frozen = false;
       setState(() {
         _editing = false;
+        _structureChanged = false;
         _revision++;
       });
       ScaffoldMessenger.of(context)
@@ -249,6 +478,7 @@ class _PdfViewerPageState extends ConsumerState<PdfViewerPage> {
     }
     if (mounted) {
       _settings.value = _settings.value.copyWith(tool: MarkTool.hand);
+      _chrome.frozen = false;
       setState(() => _editing = false);
     }
   }
@@ -272,38 +502,14 @@ class _PdfViewerPageState extends ConsumerState<PdfViewerPage> {
       },
       child: Scaffold(
         backgroundColor: _night ? Colors.black : const Color(0xFF303642),
-        appBar: _editing
-            ? _editAppBar(l10n)
-            : (_chromeVisible ? _viewAppBar(l10n) : null),
-        body: SafeArea(
-          child: Stack(
-            children: [
-              Positioned.fill(
-                child: GestureDetector(
-                  onTap: _editing
-                      ? null
-                      : () => setState(() => _chromeVisible = !_chromeVisible),
-                  child: PdfViewer.file(
-                    widget.record.originalPath,
-                    key: ValueKey('pdf-$_revision'),
-                    controller: _controller,
-                    passwordProvider: _askPassword,
-                    params: _viewerParams(),
-                  ),
-                ),
+        appBar: _editing ? _editAppBar(l10n) : null,
+        body: _editing
+            ? _pdfStack(l10n)
+            : AutoHideBar(
+                controller: _chrome,
+                bar: _viewAppBar(l10n),
+                child: _pdfStack(l10n),
               ),
-              if (_searchVisible && !_editing) _searchBar(l10n),
-              if (_chromeVisible && !_editing) _pageBar(),
-              if (_saving)
-                const Positioned.fill(
-                  child: ColoredBox(
-                    color: Color(0x88000000),
-                    child: Center(child: CircularProgressIndicator()),
-                  ),
-                ),
-            ],
-          ),
-        ),
         bottomNavigationBar: _editing
             ? PdfEditToolbar(settings: _settings, onSignature: _addSignature)
             : null,
@@ -311,17 +517,52 @@ class _PdfViewerPageState extends ConsumerState<PdfViewerPage> {
     );
   }
 
+  Widget _pdfStack(AppLocalizations l10n) => Stack(
+    children: [
+      Positioned.fill(
+        child: PdfViewer.file(
+          widget.record.originalPath,
+          key: ValueKey('pdf-$_revision'),
+          controller: _controller,
+          passwordProvider: _askPassword,
+          params: _viewerParams(),
+        ),
+      ),
+      if (_searchVisible && !_editing) _searchBar(l10n),
+      if (!_editing)
+        ListenableBuilder(
+          listenable: _chrome,
+          builder: (context, _) =>
+              _chrome.visible ? _pageBar() : const SizedBox.shrink(),
+        ),
+      if (_saving)
+        const Positioned.fill(
+          child: ColoredBox(
+            color: Color(0x88000000),
+            child: Center(child: CircularProgressIndicator()),
+          ),
+        ),
+    ],
+  );
+
   AppBar _viewAppBar(AppLocalizations l10n) => AppBar(
+    automaticallyImplyLeading: true,
     title: Text(widget.record.name, overflow: TextOverflow.ellipsis),
     actions: [
       IconButton(
         tooltip: l10n.t('editPdf'),
-        onPressed: () => setState(() => _editing = true),
+        onPressed: () {
+          _chrome.frozen = true;
+          setState(() => _editing = true);
+        },
         icon: const Icon(Icons.edit_note_rounded),
       ),
       IconButton(
         tooltip: l10n.t('search'),
-        onPressed: () => setState(() => _searchVisible = !_searchVisible),
+        onPressed: () => setState(() {
+          _searchVisible = !_searchVisible;
+          _chrome.frozen = _searchVisible;
+        }),
         icon: const Icon(Icons.search_rounded),
       ),
       IconButton(
@@ -332,6 +573,7 @@ class _PdfViewerPageState extends ConsumerState<PdfViewerPage> {
       PopupMenuButton<String>(
         onSelected: _menu,
         itemBuilder: (_) => [
+          PopupMenuItem(value: 'addPage', child: Text(l10n.t('addPage'))),
           PopupMenuItem(value: 'outline', child: Text(l10n.t('documents'))),
           PopupMenuItem(value: 'thumbnails', child: Text(l10n.t('organize'))),
           PopupMenuItem(value: 'text', child: Text(l10n.t('extractText'))),
@@ -366,8 +608,16 @@ class _PdfViewerPageState extends ConsumerState<PdfViewerPage> {
               icon: const Icon(Icons.redo_rounded),
             ),
             IconButton(
+              key: const ValueKey('pdf-add-page'),
+              tooltip: l10n.t('addPage'),
+              onPressed: _saving ? null : _addPageFlow,
+              icon: const Icon(Icons.note_add_outlined),
+            ),
+            IconButton(
               tooltip: l10n.t('savePdfCopy'),
-              onPressed: _hasMarks && !_saving ? _saveEdits : null,
+              onPressed: (_hasMarks || _structureChanged) && !_saving
+                  ? _saveEdits
+                  : null,
               icon: const Icon(Icons.save_outlined),
             ),
           ],
@@ -377,7 +627,7 @@ class _PdfViewerPageState extends ConsumerState<PdfViewerPage> {
   );
 
   Widget _searchBar(AppLocalizations l10n) => Positioned(
-    top: 8,
+    top: kToolbarHeight + MediaQuery.paddingOf(context).top + 8,
     left: 12,
     right: 12,
     child: Material(
@@ -417,6 +667,7 @@ class _PdfViewerPageState extends ConsumerState<PdfViewerPage> {
             IconButton(
               onPressed: () {
                 _searcher.resetTextSearch();
+                _chrome.frozen = false;
                 setState(() => _searchVisible = false);
               },
               icon: const Icon(Icons.close_rounded),
@@ -430,7 +681,7 @@ class _PdfViewerPageState extends ConsumerState<PdfViewerPage> {
   Widget _pageBar() => Positioned(
     left: 16,
     right: 16,
-    bottom: 14,
+    bottom: 14 + MediaQuery.paddingOf(context).bottom,
     child: Center(
       child: Material(
         color: Theme.of(context).colorScheme.surface.withValues(alpha: .94),
@@ -562,6 +813,10 @@ class _PdfViewerPageState extends ConsumerState<PdfViewerPage> {
   Future<void> _menu(String action) async {
     if (action == 'night') {
       setState(() => _night = !_night);
+      return;
+    }
+    if (action == 'addPage') {
+      await _addPageFlow();
       return;
     }
     if (action == 'edit') {

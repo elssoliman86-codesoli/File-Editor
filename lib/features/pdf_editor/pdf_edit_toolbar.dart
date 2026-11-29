@@ -102,6 +102,11 @@ class PdfEditToolbar extends StatelessWidget {
                         'toolArrow',
                       ),
                       tool(
+                        MarkTool.whiteout,
+                        Icons.format_color_reset_outlined,
+                        'toolWhiteout',
+                      ),
+                      tool(
                         MarkTool.eraser,
                         Icons.cleaning_services_outlined,
                         'toolEraser',
@@ -175,62 +180,147 @@ class PdfEditToolbar extends StatelessWidget {
   }
 }
 
-/// Asks for the text of a new text mark. Returns null when cancelled.
-Future<({String text, double size})?> showTextMarkDialog(
-  BuildContext context,
-) async {
-  final controller = TextEditingController();
-  var size = 0.035;
-  final result = await showDialog<({String text, double size})>(
+/// What the text dialog returns. [text] is empty when an existing text is to
+/// be deleted. [align] is `left`, `center`, `right` or null (natural).
+typedef TextMarkInput = ({String text, double pt, String? align, bool bold});
+
+/// Asks for the text of a new (or existing) text mark: the words, the size in
+/// points like any word processor, the alignment and the weight. Returns null
+/// when cancelled.
+Future<TextMarkInput?> showTextMarkDialog(
+  BuildContext context, {
+  String initialText = '',
+  double pt = 16,
+  String? align,
+  bool bold = false,
+  bool editing = false,
+}) async {
+  final controller = TextEditingController(text: initialText);
+  var size = pt.clamp(6.0, 120.0);
+  var alignment = align ?? 'auto';
+  var weight = bold;
+  final result = await showDialog<TextMarkInput>(
     context: context,
     builder: (dialogContext) => StatefulBuilder(
-      builder: (context, setState) => AlertDialog(
-        title: Text(context.l10n.t('toolText')),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: controller,
-              autofocus: true,
-              minLines: 1,
-              maxLines: 5,
-              decoration: InputDecoration(
-                hintText: context.l10n.t('textMarkHint'),
-              ),
-            ),
-            const SizedBox(height: 12),
-            Row(
+      builder: (context, setState) {
+        final l10n = context.l10n;
+        return AlertDialog(
+          title: Text(l10n.t('toolText')),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(Icons.text_fields_rounded, size: 18),
-                Expanded(
-                  child: Slider(
-                    value: size,
-                    min: 0.018,
-                    max: 0.08,
-                    onChanged: (value) => setState(() => size = value),
-                  ),
+                TextField(
+                  controller: controller,
+                  autofocus: true,
+                  minLines: 1,
+                  maxLines: 6,
+                  decoration: InputDecoration(hintText: l10n.t('textMarkHint')),
+                ),
+                const SizedBox(height: 14),
+                Text('${l10n.t('fontSize')}: ${size.round()}'),
+                Row(
+                  children: [
+                    IconButton(
+                      onPressed: size > 6
+                          ? () => setState(() => size = (size - 1).clamp(6, 120))
+                          : null,
+                      icon: const Icon(Icons.remove_circle_outline_rounded),
+                    ),
+                    Expanded(
+                      child: Slider(
+                        value: size,
+                        min: 6,
+                        max: 120,
+                        onChanged: (value) =>
+                            setState(() => size = value.roundToDouble()),
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: size < 120
+                          ? () => setState(() => size = (size + 1).clamp(6, 120))
+                          : null,
+                      icon: const Icon(Icons.add_circle_outline_rounded),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    Expanded(
+                      child: SegmentedButton<String>(
+                        showSelectedIcon: false,
+                        segments: const [
+                          ButtonSegment(
+                            value: 'auto',
+                            icon: Icon(Icons.notes_rounded),
+                          ),
+                          ButtonSegment(
+                            value: 'left',
+                            icon: Icon(Icons.format_align_left_rounded),
+                          ),
+                          ButtonSegment(
+                            value: 'center',
+                            icon: Icon(Icons.format_align_center_rounded),
+                          ),
+                          ButtonSegment(
+                            value: 'right',
+                            icon: Icon(Icons.format_align_right_rounded),
+                          ),
+                        ],
+                        selected: {alignment},
+                        onSelectionChanged: (value) =>
+                            setState(() => alignment = value.first),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    IconButton.filledTonal(
+                      isSelected: weight,
+                      tooltip: l10n.t('bold'),
+                      onPressed: () => setState(() => weight = !weight),
+                      icon: const Icon(Icons.format_bold_rounded),
+                    ),
+                  ],
                 ),
               ],
             ),
+          ),
+          actions: [
+            if (editing)
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, (
+                  text: '',
+                  pt: size,
+                  align: null,
+                  bold: weight,
+                )),
+                child: Text(l10n.t('delete')),
+              ),
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text(l10n.t('cancel')),
+            ),
+            FilledButton(
+              onPressed: () {
+                final text = controller.text.trim();
+                Navigator.pop(
+                  dialogContext,
+                  text.isEmpty
+                      ? null
+                      : (
+                          text: text,
+                          pt: size,
+                          align: alignment == 'auto' ? null : alignment,
+                          bold: weight,
+                        ),
+                );
+              },
+              child: Text(l10n.t('done')),
+            ),
           ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: Text(context.l10n.t('cancel')),
-          ),
-          FilledButton(
-            onPressed: () {
-              final text = controller.text.trim();
-              Navigator.pop(
-                dialogContext,
-                text.isEmpty ? null : (text: text, size: size),
-              );
-            },
-            child: Text(context.l10n.t('done')),
-          ),
-        ],
-      ),
+        );
+      },
     ),
   );
   controller.dispose();

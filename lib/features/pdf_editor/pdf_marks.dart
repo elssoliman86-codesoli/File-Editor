@@ -15,6 +15,7 @@ enum MarkTool {
   ellipse,
   line,
   arrow,
+  whiteout,
   eraser,
 }
 
@@ -142,7 +143,9 @@ class InkMark extends PdfMark {
   }
 }
 
-enum ShapeKind { rectangle, ellipse, line, arrow }
+/// [whiteout] is a filled white box that covers old text so new text can be
+/// typed in its place.
+enum ShapeKind { rectangle, ellipse, line, arrow, whiteout }
 
 class ShapeMark extends PdfMark {
   const ShapeMark({
@@ -179,6 +182,7 @@ class ShapeMark extends PdfMark {
     if (kind == ShapeKind.line || kind == ShapeKind.arrow) {
       return _distanceToSegment(point, from, to) <= reach;
     }
+    if (kind == ShapeKind.whiteout) return bounds.inflate(tolerance).contains(point);
     final rect = bounds;
     // Hollow shapes are picked by their outline, not by their empty interior.
     final outer = rect.inflate(reach);
@@ -199,6 +203,13 @@ class ShapeMark extends PdfMark {
     final a = from * size.width;
     final b = to * size.width;
     switch (kind) {
+      case ShapeKind.whiteout:
+        canvas.drawRect(
+          Rect.fromPoints(a, b),
+          Paint()
+            ..color = const Color(0xFFFFFFFF)
+            ..style = PaintingStyle.fill,
+        );
       case ShapeKind.rectangle:
         canvas.drawRect(Rect.fromPoints(a, b), paint);
       case ShapeKind.ellipse:
@@ -223,36 +234,64 @@ class ShapeMark extends PdfMark {
   }
 }
 
-/// A text box. [position] is its top-left corner and [size] the font size,
-/// both in page units. Arabic and other right-to-left text is shaped by
-/// Flutter's text engine, so it renders correctly in the exported PDF too.
+/// A text box. [position] is its top-left corner, [size] the font size and
+/// [width] the box width, all in page units (1.0 = page width). [align] is
+/// `left`, `center`, `right` (visual sides) or null for the natural direction
+/// of the text. Arabic and other right-to-left text is shaped by Flutter's text
+/// engine, so it renders correctly in the exported PDF too.
 class TextMark extends PdfMark {
   TextMark({
     required this.position,
     required this.text,
     required Color color,
     required this.size,
+    this.width,
+    this.align,
+    this.bold = false,
   }) : super(color);
 
   final Offset position;
   final String text;
   final double size;
 
+  /// Box width; null fits the text up to the right margin of the page.
+  final double? width;
+  final String? align;
+  final bool bold;
+
   /// Fixed reference width used to measure the box without a real page size.
   static const _reference = 1000.0;
 
-  TextPainter _layout(double pageWidth) => TextPainter(
-    text: TextSpan(
-      text: text,
-      style: TextStyle(
-        fontFamily: 'NotoNaskhArabic',
-        fontSize: size * pageWidth,
-        height: 1.35,
-        color: color,
+  static TextAlign textAlignOf(String? align) => switch (align) {
+    'center' => TextAlign.center,
+    'left' => TextAlign.left,
+    'right' => TextAlign.right,
+    _ => TextAlign.start,
+  };
+
+  TextPainter _layout(double pageWidth) {
+    final maxWidth = math.max(1.0, (width ?? (1 - position.dx)) * pageWidth);
+    final painter = TextPainter(
+      text: TextSpan(
+        text: text,
+        style: TextStyle(
+          fontFamily: 'NotoNaskhArabic',
+          fontSize: size * pageWidth,
+          fontWeight: bold ? FontWeight.w800 : FontWeight.w400,
+          height: 1.35,
+          color: color,
+        ),
       ),
-    ),
-    textDirection: looksRtl(text) ? TextDirection.rtl : TextDirection.ltr,
-  )..layout(maxWidth: math.max(1, (1 - position.dx) * pageWidth));
+      textAlign: textAlignOf(align),
+      textDirection: looksRtl(text) ? TextDirection.rtl : TextDirection.ltr,
+    );
+    // A fixed width makes alignment meaningful inside the box.
+    painter.layout(
+      minWidth: width == null ? 0 : maxWidth,
+      maxWidth: maxWidth,
+    );
+    return painter;
+  }
 
   @override
   Rect get bounds {
@@ -273,6 +312,26 @@ class TextMark extends PdfMark {
     text: text,
     color: color,
     size: size,
+    width: width,
+    align: align,
+    bold: bold,
+  );
+
+  TextMark copyWith({
+    String? text,
+    Color? color,
+    double? size,
+    double? width,
+    String? align,
+    bool? bold,
+  }) => TextMark(
+    position: position,
+    text: text ?? this.text,
+    color: color ?? this.color,
+    size: size ?? this.size,
+    width: width ?? this.width,
+    align: align ?? this.align,
+    bold: bold ?? this.bold,
   );
 
   @override
@@ -354,6 +413,22 @@ class PdfMarkStore extends ChangeNotifier {
     final step = _redo.removeLast();
     _undo.add((page: step.page, marks: marksFor(step.page)));
     _pages[step.page] = step.marks;
+    notifyListeners();
+  }
+
+  /// Shifts the marks of every page from [at] onwards by [count] pages after
+  /// blank pages were inserted. History refers to old page numbers, so it is
+  /// dropped.
+  void insertPages(int at, int count) {
+    final moved = <int, List<PdfMark>>{};
+    _pages.forEach((page, marks) {
+      moved[page >= at ? page + count : page] = marks;
+    });
+    _pages
+      ..clear()
+      ..addAll(moved);
+    _undo.clear();
+    _redo.clear();
     notifyListeners();
   }
 

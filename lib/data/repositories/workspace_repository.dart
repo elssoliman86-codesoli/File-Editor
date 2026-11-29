@@ -178,6 +178,7 @@ class WorkspaceRepository {
     String text = '',
     List<Map<String, dynamic>> operations = const [],
     bool defaultRtl = true,
+    List<int>? pdfBytes,
   }) async {
     final id = DateTime.now().microsecondsSinceEpoch.toRadixString(36);
     final root = await workspace;
@@ -202,12 +203,14 @@ class WorkspaceRepository {
       bytes = result.bytes;
       await _files.write(payload, utf8.encode(jsonEncode(ops)));
     } else if (kind == DocumentKind.pdf) {
-      bytes = const <int>[];
+      // A real, valid PDF: an empty file cannot be opened or edited.
+      bytes = pdfBytes ?? (throw ArgumentError('A new PDF needs pdfBytes.'));
+      await _files.write(payload, bytes);
     } else {
       bytes = utf8.encode(text);
       await _files.write(payload, bytes);
     }
-    if (kind != DocumentKind.pdf) await _files.write(original, bytes);
+    await _files.write(original, bytes);
     final now = DateTime.now().millisecondsSinceEpoch;
     final record = DocumentRecord(
       id: id,

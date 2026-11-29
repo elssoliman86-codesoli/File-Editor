@@ -7,6 +7,8 @@ import '../../core/providers/app_providers.dart';
 import '../../core/settings/settings_controller.dart';
 import '../../data/models/document_record.dart';
 import '../../l10n/app_localizations.dart';
+import '../pdf_editor/new_pdf_dialog.dart';
+import '../pdf_editor/pdf_page_ops.dart';
 
 Future<void> showError(BuildContext context, Object error) async {
   if (!context.mounted) return;
@@ -59,6 +61,14 @@ Future<void> showNewDocumentSheet(BuildContext context, WidgetRef ref) async {
             ),
             _newTile(
               sheetContext,
+              Icons.picture_as_pdf_outlined,
+              l10n.t('newPdf'),
+              '.pdf — ${l10n.t('newPdfSub')}',
+              DocumentKind.pdf,
+              tileKey: const ValueKey('new-pdf-tile'),
+            ),
+            _newTile(
+              sheetContext,
               Icons.notes_rounded,
               l10n.t('textDocument'),
               '.txt',
@@ -98,6 +108,11 @@ Future<void> createAndOpen(
 ) async {
   try {
     final l10n = context.l10n;
+    NewPdfSpec? pdfSpec;
+    if (kind == DocumentKind.pdf) {
+      pdfSpec = await showNewPdfDialog(context);
+      if (pdfSpec == null || !context.mounted) return;
+    }
     final settings = ref.read(settingsProvider);
     final workspace = ref.read(workspaceProvider);
     final base = l10n.t('newDocumentName');
@@ -106,14 +121,27 @@ Future<void> createAndOpen(
       base,
       kind.defaultExtension,
     );
+    final spec = pdfSpec;
     final record = await workspace.create(
       kind: kind,
       name: name,
       text: kind == DocumentKind.markdown ? '# $base\n\n' : '',
       defaultRtl: settings.defaultRtl,
+      pdfBytes: spec == null
+          ? null
+          : await buildBlankPdf(
+              width: spec.landscape ? spec.paper.height : spec.paper.width,
+              height: spec.landscape ? spec.paper.width : spec.paper.height,
+              pages: spec.pages,
+            ),
     );
     await ref.read(documentsProvider.notifier).refresh();
-    if (context.mounted) await context.push('/document/${record.id}');
+    if (context.mounted) {
+      // A new PDF opens in the editing tools so the user can start typing.
+      await context.push(
+        '/document/${record.id}${kind == DocumentKind.pdf ? '?edit=1' : ''}',
+      );
+    }
   } catch (error) {
     if (context.mounted) await showError(context, error);
   }
@@ -138,9 +166,11 @@ Widget _newTile(
   IconData icon,
   String title,
   String extension,
-  DocumentKind kind,
-) {
+  DocumentKind kind, {
+  Key? tileKey,
+}) {
   return ListTile(
+    key: tileKey,
     contentPadding: EdgeInsets.zero,
     leading: Icon(icon),
     title: Text(title),

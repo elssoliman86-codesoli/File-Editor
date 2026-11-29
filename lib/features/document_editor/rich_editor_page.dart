@@ -17,8 +17,11 @@ import '../../core/settings/settings_controller.dart';
 import '../../data/models/document_record.dart';
 import '../../data/models/editor_session.dart';
 import '../../l10n/app_localizations.dart';
+import '../../shared/widgets/auto_hide_chrome.dart';
 import '../../shared/widgets/compatibility_banner.dart';
 import '../../shared/widgets/search_replace_bar.dart';
+import 'table/table_embed.dart';
+import 'word_ribbon.dart';
 
 class RichEditorPage extends ConsumerStatefulWidget {
   const RichEditorPage({required this.record, super.key});
@@ -31,6 +34,7 @@ class RichEditorPage extends ConsumerStatefulWidget {
 class _RichEditorPageState extends ConsumerState<RichEditorPage> {
   late final QuillController _controller;
   final _focusNode = FocusNode();
+  final _chrome = ChromeController();
   final _scrollController = ScrollController();
   final _nameController = TextEditingController();
   EditorSession? _session;
@@ -48,7 +52,15 @@ class _RichEditorPageState extends ConsumerState<RichEditorPage> {
     super.initState();
     _nameController.text = widget.record.name;
     _controller = QuillController.basic();
+    _focusNode.addListener(_syncChrome);
+    _chrome.show();
     _load();
+  }
+
+  /// The bars stay while typing or searching and fade when only reading.
+  void _syncChrome() {
+    _chrome.frozen = _focusNode.hasFocus || _searchVisible;
+    if (mounted) setState(() {});
   }
 
   Future<void> _load() async {
@@ -118,6 +130,8 @@ class _RichEditorPageState extends ConsumerState<RichEditorPage> {
       );
     }
     _controller.dispose();
+    _focusNode.removeListener(_syncChrome);
+    _chrome.dispose();
     _focusNode.dispose();
     _scrollController.dispose();
     _nameController.dispose();
@@ -149,57 +163,13 @@ class _RichEditorPageState extends ConsumerState<RichEditorPage> {
         if (context.mounted) Navigator.of(context).pop();
       },
       child: Scaffold(
-        appBar: AppBar(
-          titleSpacing: 0,
-          title: TextField(
-            controller: _nameController,
-            decoration: const InputDecoration(
-              border: InputBorder.none,
-              fillColor: Colors.transparent,
-              filled: false,
-              isDense: true,
-            ),
-            style: const TextStyle(fontWeight: FontWeight.w700),
-            onChanged: (_) {
-              _renameTimer?.cancel();
-              _renameTimer = Timer(
-                const Duration(milliseconds: 600),
-                () => ref
-                    .read(workspaceProvider)
-                    .rename(widget.record, _nameController.text),
-              );
-            },
-          ),
-          actions: [
-            IconButton(
-              tooltip: l10n.t('search'),
-              onPressed: () => setState(() => _searchVisible = !_searchVisible),
-              icon: const Icon(Icons.search_rounded),
-            ),
-            IconButton(
-              tooltip: l10n.t('save'),
-              onPressed: _saving ? null : _saveDocx,
-              icon: _saving
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.save_outlined),
-            ),
-            PopupMenuButton<String>(
-              onSelected: _menuAction,
-              itemBuilder: (_) => [
-                PopupMenuItem(value: 'pdf', child: Text(l10n.t('exportPdf'))),
-                PopupMenuItem(value: 'txt', child: Text(l10n.t('exportTxt'))),
-                PopupMenuItem(value: 'share', child: Text(l10n.t('share'))),
-                PopupMenuItem(value: 'print', child: Text(l10n.t('print'))),
-              ],
-            ),
-          ],
-        ),
-        body: SafeArea(
-          child: Column(
+        body: AutoHideBar(
+          controller: _chrome,
+          bar: _buildAppBar(l10n),
+          reserveSpace: _focusNode.hasFocus || _searchVisible,
+          child: SafeArea(
+            bottom: false,
+            child: Column(
             children: [
               CompatibilityBanner(
                 message: l10n.t('docxEditNotice'),
@@ -217,7 +187,10 @@ class _RichEditorPageState extends ConsumerState<RichEditorPage> {
                     ChangeSource.local,
                   ),
                   onReplaceAll: _replaceAll,
-                  onClose: () => setState(() => _searchVisible = false),
+                  onClose: () {
+                    _searchVisible = false;
+                    _syncChrome();
+                  },
                 ),
               Expanded(
                 child: Container(
@@ -267,7 +240,11 @@ class _RichEditorPageState extends ConsumerState<RichEditorPage> {
                                   null,
                                 ),
                               ),
-                              embedBuilders: [const _Base64ImageEmbedBuilder()],
+                              embedBuilders: const [
+                                _Base64ImageEmbedBuilder(),
+                                TableEmbedBuilder(),
+                                PageBreakEmbedBuilder(),
+                              ],
                             ),
                           ),
                         ),
@@ -276,69 +253,98 @@ class _RichEditorPageState extends ConsumerState<RichEditorPage> {
                   ),
                 ),
               ),
-              Material(
-                color: Theme.of(context).colorScheme.surface,
-                elevation: 10,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    SizedBox(
-                      height: 68,
-                      child: SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: QuillSimpleToolbar(
+              ListenableBuilder(
+                listenable: _chrome,
+                builder: (context, _) => AnimatedSize(
+                  duration: const Duration(milliseconds: 180),
+                  alignment: Alignment.bottomCenter,
+                  child: _chrome.visible
+                      ? WordRibbon(
                           controller: _controller,
-                          config: const QuillSimpleToolbarConfig(
-                            multiRowsDisplay: false,
-                            showDividers: false,
-                            showAlignmentButtons: true,
-                            showDirection: true,
-                            showFontFamily: false,
-                            showFontSize: true,
-                            showInlineCode: false,
-                            showCodeBlock: false,
-                            showListCheck: false,
-                            // ignore: experimental_member_use
-                            showClipboardPaste: false,
-                            showSearchButton: false,
-                          ),
-                        ),
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-                      child: Row(
-                        children: [
-                          IconButton.filledTonal(
-                            tooltip: 'Insert image',
-                            onPressed: _insertImage,
-                            icon: const Icon(Icons.image_outlined),
-                          ),
-                          const SizedBox(width: 8),
-                          IconButton.filledTonal(
-                            tooltip: 'Page break',
-                            onPressed: _insertPageBreak,
-                            icon: const Icon(Icons.insert_page_break_outlined),
-                          ),
-                          const Spacer(),
-                          ValueListenableBuilder<TextStatistics>(
-                            valueListenable: _stats,
-                            builder: (context, stats, _) => Text(
-                              '${stats.words} ${l10n.t('words')} · ${stats.characters} ${l10n.t('characters')}',
-                              style: Theme.of(context).textTheme.bodySmall,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
+                          rtl: ref.watch(settingsProvider).defaultRtl,
+                          onInsertImage: _insertImage,
+                        )
+                      : const SizedBox(width: double.infinity),
                 ),
               ),
+              ListenableBuilder(
+                listenable: _chrome,
+                builder: (context, _) => _chrome.visible
+                    ? Container(
+                        color: Theme.of(context).colorScheme.surface,
+                        padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: ValueListenableBuilder<TextStatistics>(
+                          valueListenable: _stats,
+                          builder: (context, stats, _) => Text(
+                            '${stats.words} ${l10n.t('words')} · ${stats.characters} ${l10n.t('characters')}',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ),
+                      )
+                    : const SizedBox.shrink(),
+              ),
             ],
+            ),
           ),
         ),
       ),
     );
+  }
+
+  PreferredSizeWidget _buildAppBar(AppLocalizations l10n) {
+    return AppBar(
+          titleSpacing: 0,
+          title: TextField(
+            controller: _nameController,
+            decoration: const InputDecoration(
+              border: InputBorder.none,
+              fillColor: Colors.transparent,
+              filled: false,
+              isDense: true,
+            ),
+            style: const TextStyle(fontWeight: FontWeight.w700),
+            onChanged: (_) {
+              _renameTimer?.cancel();
+              _renameTimer = Timer(
+                const Duration(milliseconds: 600),
+                () => ref
+                    .read(workspaceProvider)
+                    .rename(widget.record, _nameController.text),
+              );
+            },
+          ),
+          actions: [
+            IconButton(
+              tooltip: l10n.t('search'),
+              onPressed: () {
+                _searchVisible = !_searchVisible;
+                _syncChrome();
+              },
+              icon: const Icon(Icons.search_rounded),
+            ),
+            IconButton(
+              tooltip: l10n.t('save'),
+              onPressed: _saving ? null : _saveDocx,
+              icon: _saving
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.save_outlined),
+            ),
+            PopupMenuButton<String>(
+              onSelected: _menuAction,
+              itemBuilder: (_) => [
+                PopupMenuItem(value: 'pdf', child: Text(l10n.t('exportPdf'))),
+                PopupMenuItem(value: 'txt', child: Text(l10n.t('exportTxt'))),
+                PopupMenuItem(value: 'share', child: Text(l10n.t('share'))),
+                PopupMenuItem(value: 'print', child: Text(l10n.t('print'))),
+              ],
+            ),
+          ],
+        );
   }
 
   Future<void> _insertImage() async {
@@ -361,13 +367,6 @@ class _RichEditorPageState extends ConsumerState<RichEditorPage> {
         TextSelection.collapsed(offset: index + 1),
         ChangeSource.local,
       );
-  }
-
-  void _insertPageBreak() {
-    final index = _controller.selection.extentOffset;
-    _controller
-      ..replaceText(index, 0, '\n', null)
-      ..formatText(index, 1, Attribute.clone(Attribute.blockQuote, true));
   }
 
   void _replaceAll(

@@ -13,6 +13,7 @@ import '../../core/services/document_export_service.dart';
 import '../../data/models/document_record.dart';
 import '../../data/models/editor_session.dart';
 import '../../l10n/app_localizations.dart';
+import '../../shared/widgets/auto_hide_chrome.dart';
 import '../../shared/widgets/markdown_preview.dart';
 import '../../shared/widgets/search_replace_bar.dart';
 
@@ -28,6 +29,8 @@ class _TxtEditorPageState extends ConsumerState<TxtEditorPage> {
   final _textController = TextEditingController();
   final _scrollController = ScrollController();
   final _nameController = TextEditingController();
+  final _focus = FocusNode();
+  final _chrome = ChromeController();
   final _history = _TextHistory();
   EditorSession? _session;
   Timer? _autosave;
@@ -52,7 +55,15 @@ class _TxtEditorPageState extends ConsumerState<TxtEditorPage> {
   void initState() {
     super.initState();
     _nameController.text = widget.record.name;
+    _focus.addListener(_syncChrome);
+    _chrome.show();
     _load();
+  }
+
+  /// The top bar stays while typing or searching and fades when only reading.
+  void _syncChrome() {
+    _chrome.frozen = _focus.hasFocus || _search;
+    if (mounted) setState(() {});
   }
 
   Future<void> _load() async {
@@ -118,6 +129,9 @@ class _TxtEditorPageState extends ConsumerState<TxtEditorPage> {
       );
     }
     if (_session != null) unawaited(_saveRecovery());
+    _focus.removeListener(_syncChrome);
+    _chrome.dispose();
+    _focus.dispose();
     _textController.dispose();
     _scrollController.dispose();
     _nameController.dispose();
@@ -154,71 +168,11 @@ class _TxtEditorPageState extends ConsumerState<TxtEditorPage> {
         child: Focus(
           autofocus: true,
           child: Scaffold(
-            appBar: AppBar(
-              titleSpacing: 0,
-              title: TextField(
-                controller: _nameController,
-                decoration: const InputDecoration(
-                  border: InputBorder.none,
-                  filled: false,
-                  isDense: true,
-                ),
-                style: const TextStyle(fontWeight: FontWeight.w700),
-                onChanged: (_) {
-                  _renameTimer?.cancel();
-                  _renameTimer = Timer(
-                    const Duration(milliseconds: 600),
-                    () => ref
-                        .read(workspaceProvider)
-                        .rename(widget.record, _nameController.text),
-                  );
-                },
-              ),
-              actions: [
-                if (!_preview) ...[
-                  IconButton(
-                    tooltip: l10n.t('undo'),
-                    onPressed: _history.canUndo ? _undo : null,
-                    icon: const Icon(Icons.undo_rounded),
-                  ),
-                  IconButton(
-                    tooltip: l10n.t('redo'),
-                    onPressed: _history.canRedo ? _redo : null,
-                    icon: const Icon(Icons.redo_rounded),
-                  ),
-                  IconButton(
-                    tooltip: l10n.t('search'),
-                    onPressed: () => setState(() => _search = !_search),
-                    icon: const Icon(Icons.search_rounded),
-                  ),
-                ],
-                IconButton(
-                  tooltip: l10n.t('save'),
-                  onPressed: _saving ? null : _saveTxt,
-                  icon: const Icon(Icons.save_outlined),
-                ),
-                PopupMenuButton<String>(
-                  onSelected: _menu,
-                  itemBuilder: (_) => [
-                    PopupMenuItem(
-                      value: 'pdf',
-                      child: Text(l10n.t('exportPdf')),
-                    ),
-                    PopupMenuItem(value: 'share', child: Text(l10n.t('share'))),
-                    PopupMenuItem(value: 'print', child: Text(l10n.t('print'))),
-                    PopupMenuItem(
-                      value: 'rtl',
-                      child: Text(_rtl ? l10n.t('ltr') : l10n.t('rtl')),
-                    ),
-                    PopupMenuItem(
-                      value: 'wrap',
-                      child: Text('Word wrap: ${_wrap ? 'ON' : 'OFF'}'),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-            body: SafeArea(
+            body: AutoHideBar(
+              controller: _chrome,
+              bar: _buildAppBar(l10n),
+              reserveSpace: _focus.hasFocus || _search,
+              child: SafeArea(
               child: Column(
                 children: [
                   if (_isMarkdown)
@@ -261,7 +215,10 @@ class _TxtEditorPageState extends ConsumerState<TxtEditorPage> {
                         );
                         _setText(result);
                       },
-                      onClose: () => setState(() => _search = false),
+                      onClose: () {
+                        _search = false;
+                        _syncChrome();
+                      },
                     ),
                   Expanded(
                     child: Container(
@@ -276,6 +233,7 @@ class _TxtEditorPageState extends ConsumerState<TxtEditorPage> {
                           : _wrap
                           ? TextField(
                               controller: _textController,
+                              focusNode: _focus,
                               scrollController: _scrollController,
                               maxLines: null,
                               expands: true,
@@ -311,6 +269,7 @@ class _TxtEditorPageState extends ConsumerState<TxtEditorPage> {
                                 ),
                                 child: TextField(
                                   controller: _textController,
+                                  focusNode: _focus,
                                   scrollController: _scrollController,
                                   maxLines: null,
                                   textAlignVertical: TextAlignVertical.top,
@@ -348,11 +307,82 @@ class _TxtEditorPageState extends ConsumerState<TxtEditorPage> {
                   ),
                 ],
               ),
+              ),
             ),
           ),
         ),
       ),
     );
+  }
+
+  PreferredSizeWidget _buildAppBar(AppLocalizations l10n) {
+    return AppBar(
+              titleSpacing: 0,
+              title: TextField(
+                controller: _nameController,
+                decoration: const InputDecoration(
+                  border: InputBorder.none,
+                  filled: false,
+                  isDense: true,
+                ),
+                style: const TextStyle(fontWeight: FontWeight.w700),
+                onChanged: (_) {
+                  _renameTimer?.cancel();
+                  _renameTimer = Timer(
+                    const Duration(milliseconds: 600),
+                    () => ref
+                        .read(workspaceProvider)
+                        .rename(widget.record, _nameController.text),
+                  );
+                },
+              ),
+              actions: [
+                if (!_preview) ...[
+                  IconButton(
+                    tooltip: l10n.t('undo'),
+                    onPressed: _history.canUndo ? _undo : null,
+                    icon: const Icon(Icons.undo_rounded),
+                  ),
+                  IconButton(
+                    tooltip: l10n.t('redo'),
+                    onPressed: _history.canRedo ? _redo : null,
+                    icon: const Icon(Icons.redo_rounded),
+                  ),
+                  IconButton(
+                    tooltip: l10n.t('search'),
+                    onPressed: () {
+                      _search = !_search;
+                      _syncChrome();
+                    },
+                    icon: const Icon(Icons.search_rounded),
+                  ),
+                ],
+                IconButton(
+                  tooltip: l10n.t('save'),
+                  onPressed: _saving ? null : _saveTxt,
+                  icon: const Icon(Icons.save_outlined),
+                ),
+                PopupMenuButton<String>(
+                  onSelected: _menu,
+                  itemBuilder: (_) => [
+                    PopupMenuItem(
+                      value: 'pdf',
+                      child: Text(l10n.t('exportPdf')),
+                    ),
+                    PopupMenuItem(value: 'share', child: Text(l10n.t('share'))),
+                    PopupMenuItem(value: 'print', child: Text(l10n.t('print'))),
+                    PopupMenuItem(
+                      value: 'rtl',
+                      child: Text(_rtl ? l10n.t('ltr') : l10n.t('rtl')),
+                    ),
+                    PopupMenuItem(
+                      value: 'wrap',
+                      child: Text('Word wrap: ${_wrap ? 'ON' : 'OFF'}'),
+                    ),
+                  ],
+                ),
+              ],
+            );
   }
 
   void _setText(String value) {

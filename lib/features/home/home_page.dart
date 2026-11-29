@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:document_core/document_core.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/providers/app_providers.dart';
@@ -105,10 +106,12 @@ class HomePage extends ConsumerWidget {
                         const SizedBox(width: 12),
                         Expanded(
                           child: _QuickAction(
+                            key: const ValueKey('home-new-pdf'),
                             icon: Icons.picture_as_pdf_outlined,
-                            label: l10n.t('merge'),
+                            label: l10n.t('newPdf'),
                             color: const Color(0xFFFF7D87),
-                            onTap: () => context.push('/pdf-tool/merge'),
+                            onTap: () =>
+                                createAndOpen(context, ref, DocumentKind.pdf),
                           ),
                         ),
                       ],
@@ -244,6 +247,7 @@ class _HeroCard extends StatelessWidget {
 
 class _QuickAction extends StatelessWidget {
   const _QuickAction({
+    super.key,
     required this.icon,
     required this.label,
     required this.color,

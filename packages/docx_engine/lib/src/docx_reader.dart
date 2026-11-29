@@ -41,13 +41,13 @@ class DocxReader {
     );
     final operations = <Map<String, dynamic>>[];
     final warnings = <String>[];
+    final images = _readImages(package);
     var listCounter = 0;
     for (final block in body.childElements) {
       if (block.name.local == 'p') {
-        _readParagraph(block, operations, ++listCounter);
+        _readParagraph(block, operations, ++listCounter, images);
       } else if (block.name.local == 'tbl') {
         _readTable(block, operations);
-        warnings.add('Tables are preserved but have limited visual editing.');
       } else if (block.name.local != 'sectPr') {
         warnings.add('Unsupported body element preserved: ${block.name.local}');
       }
@@ -72,8 +72,9 @@ class DocxReader {
   void _readParagraph(
     XmlElement paragraph,
     List<Map<String, dynamic>> operations,
-    int listId,
-  ) {
+    int listId, [
+    Map<String, String> images = const {},
+  ]) {
     final pPr = child(paragraph, 'pPr');
     final blockAttributes = <String, dynamic>{};
     final style = pPr == null
@@ -94,6 +95,13 @@ class DocxReader {
     }
     if (enabled(pPr == null ? null : child(pPr, 'bidi'))) {
       blockAttributes['direction'] = 'rtl';
+      // In a right-to-left paragraph Word's left/right mean start/end.
+      final side = blockAttributes['align'];
+      if (side == 'left') {
+        blockAttributes['align'] = 'right';
+      } else if (side == 'right') {
+        blockAttributes['align'] = 'left';
+      }
     }
     if (child(pPr ?? _empty, 'numPr') != null) {
       blockAttributes['list'] = 'bullet';
@@ -119,12 +127,28 @@ class DocxReader {
         case 'tab':
           _insert(operations, '\t', null);
         case 'br' || 'cr':
-          _insert(operations, '\n', null);
+          if (attribute(node, 'type') == 'page') {
+            operations.add(const {
+              'insert': {'midad-pagebreak': '1'},
+            });
+          } else {
+            _insert(operations, '\n', null);
+          }
         case 'drawing' || 'pict':
-          _insert(operations, '[صورة محفوظة]', const {
-            'italic': true,
-            'color': '#A8B3CF',
-          });
+          final blip = node.descendants.whereType<XmlElement>().where(
+            (e) => e.name.local == 'blip',
+          );
+          final source = blip.isEmpty ? null : images[attribute(blip.first, 'embed')];
+          if (source != null) {
+            operations.add({
+              'insert': {'image': source},
+            });
+          } else {
+            _insert(operations, '[صورة محفوظة]', const {
+              'italic': true,
+              'color': '#A8B3CF',
+            });
+          }
         case 'oMath' || 'oMathPara':
           _insert(operations, '[معادلة محفوظة]', const {'italic': true});
       }
@@ -174,21 +198,125 @@ class DocxReader {
     return attrs.isEmpty ? null : attrs;
   }
 
-  void _readTable(XmlElement table, List<Map<String, dynamic>> operations) {
-    for (final row in children(table, 'tr')) {
-      final cells = <String>[];
-      for (final cell in children(row, 'tc')) {
-        cells.add(
-          cell.descendants
-              .whereType<XmlElement>()
-              .where((e) => e.name.local == 't')
-              .map((e) => e.innerText)
-              .join(),
-        );
+  /// Relationship id -> data URI for the images in the package.
+  Map<String, String> _readImages(Map<String, List<int>> package) {
+    final rels = package['word/_rels/document.xml.rels'];
+    if (rels == null) return const {};
+    final result = <String, String>{};
+    var budget = 24 * 1024 * 1024;
+    try {
+      final document = XmlDocument.parse(utf8.decode(rels));
+      for (final rel in document.descendants.whereType<XmlElement>()) {
+        if (rel.name.local != 'Relationship') continue;
+        final type = attribute(rel, 'Type') ?? '';
+        if (!type.endsWith('/image')) continue;
+        final target = attribute(rel, 'Target');
+        final id = attribute(rel, 'Id');
+        if (target == null || id == null) continue;
+        final path = target.startsWith('/')
+            ? target.substring(1)
+            : 'word/$target';
+        final bytes = package[path];
+        if (bytes == null || bytes.length > budget) continue;
+        budget -= bytes.length;
+        final lower = path.toLowerCase();
+        final mime = lower.endsWith('.png')
+            ? 'image/png'
+            : lower.endsWith('.gif')
+            ? 'image/gif'
+            : lower.endsWith('.jpg') || lower.endsWith('.jpeg')
+            ? 'image/jpeg'
+            : null;
+        if (mime == null) continue;
+        result[id] = 'data:$mime;base64,${base64Encode(bytes)}';
       }
-      _insert(operations, cells.join('  |  '), null);
-      _insert(operations, '\n', const {'blockquote': true});
+    } on Object {
+      return const {};
     }
+    return result;
+  }
+
+  void _readTable(XmlElement table, List<Map<String, dynamic>> operations) {
+    final props = child(table, 'tblPr');
+    final rtl = props != null && enabled(child(props, 'bidiVisual'));
+    final rows = <List<Map<String, dynamic>>>[];
+    var header = false;
+    var index = 0;
+    for (final row in children(table, 'tr')) {
+      final rowProps = child(row, 'trPr');
+      if (index == 0 && rowProps != null && child(rowProps, 'tblHeader') != null) {
+        header = true;
+      }
+      index++;
+      final cells = <Map<String, dynamic>>[];
+      for (final cell in children(row, 'tc')) {
+        final cellProps = child(cell, 'tcPr');
+        final shading = cellProps == null ? null : child(cellProps, 'shd');
+        final fill = shading == null ? null : attribute(shading, 'fill');
+        final paragraphs = children(cell, 'p').toList();
+        final text = paragraphs
+            .map(
+              (p) => p.descendants
+                  .whereType<XmlElement>()
+                  .where((e) => e.name.local == 't')
+                  .map((e) => e.innerText)
+                  .join(),
+            )
+            .join('\n');
+        final data = <String, dynamic>{'t': text};
+        if (fill != null && fill != 'auto' && fill.length == 6) {
+          data['bg'] = '#${fill.toUpperCase()}';
+        }
+        final runProps = paragraphs.isEmpty
+            ? null
+            : paragraphs.first.descendants.whereType<XmlElement>().where(
+                (e) => e.name.local == 'rPr',
+              );
+        if (runProps != null && runProps.isNotEmpty) {
+          if (enabled(child(runProps.first, 'b'))) data['b'] = true;
+          final color = attribute(child(runProps.first, 'color') ?? _empty, 'val');
+          if (color != null && color != 'auto') data['c'] = '#${color.toUpperCase()}';
+        }
+        final paragraphProps = paragraphs.isEmpty ? null : child(paragraphs.first, 'pPr');
+        final jc = paragraphProps == null
+            ? null
+            : attribute(child(paragraphProps, 'jc') ?? _empty, 'val');
+        if (jc == 'center') {
+          data['a'] = 'center';
+        } else if (jc == 'left' || jc == 'start') {
+          data['a'] = rtl ? 'right' : 'left';
+        } else if (jc == 'right' || jc == 'end') {
+          data['a'] = rtl ? 'left' : 'right';
+        }
+        cells.add(data);
+        final span = int.tryParse(
+          attribute(cellProps == null ? _empty : child(cellProps, 'gridSpan') ?? _empty, 'val') ?? '',
+        );
+        for (var extra = 1; extra < (span ?? 1) && extra < 64; extra++) {
+          cells.add(<String, dynamic>{'t': ''});
+        }
+      }
+      if (cells.isNotEmpty) rows.add(cells);
+    }
+    if (rows.isEmpty) return;
+    final columns = rows.fold<int>(0, (m, r) => r.length > m ? r.length : m);
+    for (final row in rows) {
+      while (row.length < columns) {
+        row.add(<String, dynamic>{'t': ''});
+      }
+    }
+    operations
+      ..add({
+        'insert': {
+          'midad-table': jsonEncode({
+            'v': 1,
+            'rtl': rtl,
+            'header': header,
+            'rows': rows,
+          }),
+        },
+      })
+      ..add(const {'insert': '\n'});
   }
 
   void _insert(
