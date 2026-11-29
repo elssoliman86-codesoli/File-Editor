@@ -57,7 +57,8 @@ class _WordRibbonState extends State<WordRibbon> {
 
   QuillController get _c => widget.controller;
 
-  Map<String, Attribute<dynamic>> get _style => _c.getSelectionStyle().attributes;
+  Map<String, Attribute<dynamic>> get _style =>
+      _c.getSelectionStyle().attributes;
 
   bool _on(Attribute<dynamic> attribute) => _style.containsKey(attribute.key);
 

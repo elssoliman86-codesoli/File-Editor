@@ -397,7 +397,8 @@ class _TableEditorPageState extends State<TableEditorPage> {
                     Icons.format_bold_rounded,
                     'tableBold',
                     () => _restyle(
-                      (cell) => cell.copyWith(bold: !_table.rows[_row][_column].bold),
+                      (cell) =>
+                          cell.copyWith(bold: !_table.rows[_row][_column].bold),
                     ),
                   ),
                   action(
