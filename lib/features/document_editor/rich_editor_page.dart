@@ -155,221 +155,246 @@ class _RichEditorPageState extends ConsumerState<RichEditorPage> {
       child: AnimatedBuilder(
         animation: _chrome,
         builder: (context, _) => Scaffold(
-        appBar: !_chrome.isVisible
-            ? null
-            : AppBar(
-          titleSpacing: 0,
-          title: TextField(
-            controller: _nameController,
-            decoration: const InputDecoration(
-              border: InputBorder.none,
-              fillColor: Colors.transparent,
-              filled: false,
-              isDense: true,
-            ),
-            style: const TextStyle(fontWeight: FontWeight.w700),
-            onChanged: (_) {
-              _renameTimer?.cancel();
-              _renameTimer = Timer(
-                const Duration(milliseconds: 600),
-                () => ref
-                    .read(workspaceProvider)
-                    .rename(widget.record, _nameController.text),
-              );
-            },
-          ),
-          actions: [
-            IconButton(
-              tooltip: l10n.t('hideToolbar'),
-              onPressed: _chrome.hide,
-              icon: const Icon(Icons.visibility_off_outlined),
-            ),
-            IconButton(
-              tooltip: l10n.t('search'),
-              onPressed: () {
-                _chrome.showPersistent();
-                setState(() => _searchVisible = !_searchVisible);
-              },
-              icon: const Icon(Icons.search_rounded),
-            ),
-            IconButton(
-              tooltip: l10n.t('save'),
-              onPressed: _saving ? null : _saveDocx,
-              icon: _saving
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.save_outlined),
-            ),
-            PopupMenuButton<String>(
-              onSelected: _menuAction,
-              itemBuilder: (_) => [
-                PopupMenuItem(value: 'pdf', child: Text(l10n.t('exportPdf'))),
-                PopupMenuItem(value: 'txt', child: Text(l10n.t('exportTxt'))),
-                PopupMenuItem(value: 'share', child: Text(l10n.t('share'))),
-                PopupMenuItem(value: 'print', child: Text(l10n.t('print'))),
-              ],
-            ),
-          ],
-        ),
-        body: SafeArea(
-          top: _chrome.isVisible,
-          child: Stack(
-            children: [
-              Listener(
-                behavior: HitTestBehavior.translucent,
-                onPointerDown: (_) => _chrome.show(),
-                child: Column(
-            children: [
-              if (_chrome.isVisible)
-                CompatibilityBanner(
-                  message: l10n.t('docxEditNotice'),
-                  onDetails: _showWarnings,
-                ),
-              if (_searchVisible)
-                SearchReplaceBar(
-                  source: _controller.document.toPlainText(),
-                  onChanged: (_) {},
-                  onNavigate: (match) => _controller.updateSelection(
-                    TextSelection(
-                      baseOffset: match.start,
-                      extentOffset: match.end,
+          appBar: !_chrome.isVisible
+              ? null
+              : AppBar(
+                  titleSpacing: 0,
+                  title: TextField(
+                    controller: _nameController,
+                    decoration: const InputDecoration(
+                      border: InputBorder.none,
+                      fillColor: Colors.transparent,
+                      filled: false,
+                      isDense: true,
                     ),
-                    ChangeSource.local,
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                    onChanged: (_) {
+                      _renameTimer?.cancel();
+                      _renameTimer = Timer(
+                        const Duration(milliseconds: 600),
+                        () => ref
+                            .read(workspaceProvider)
+                            .rename(widget.record, _nameController.text),
+                      );
+                    },
                   ),
-                  onReplaceAll: _replaceAll,
-                  onClose: () => setState(() => _searchVisible = false),
-                ),
-              Expanded(
-                child: Container(
-                  color: Theme.of(context).brightness == Brightness.dark
-                      ? const Color(0xFF111827)
-                      : const Color(0xFFE9EDF5),
-                  alignment: Alignment.topCenter,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 12,
+                  actions: [
+                    IconButton(
+                      tooltip: l10n.t('hideToolbar'),
+                      onPressed: _chrome.hide,
+                      icon: const Icon(Icons.visibility_off_outlined),
                     ),
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 820),
-                      child: Material(
-                        color: Colors.white,
-                        elevation: 4,
-                        shadowColor: Colors.black26,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 28,
-                          ),
-                          child: QuillEditor(
-                            controller: _controller,
-                            focusNode: _focusNode,
-                            scrollController: _scrollController,
-                            config: QuillEditorConfig(
-                              scrollable: true,
-                              expands: true,
-                              maxContentWidth: 760,
-                              padding: const EdgeInsets.all(28),
-                              placeholder: l10n.t('selectTemplate'),
-                              customStyles: DefaultStyles(
-                                paragraph: DefaultTextBlockStyle(
-                                  TextStyle(
-                                    fontFamily: 'NotoNaskhArabic',
-                                    fontSize: ref
-                                        .watch(settingsProvider)
-                                        .editorFontSize,
-                                    color: Colors.black87,
-                                    height: 1.7,
-                                  ),
-                                  const HorizontalSpacing(0, 0),
-                                  const VerticalSpacing(0, 8),
-                                  const VerticalSpacing(0, 0),
-                                  null,
-                                ),
-                              ),
-                              embedBuilders: [const _Base64ImageEmbedBuilder()],
-                            ),
-                          ),
+                    IconButton(
+                      tooltip: l10n.t('search'),
+                      onPressed: () {
+                        _chrome.showPersistent();
+                        setState(() => _searchVisible = !_searchVisible);
+                      },
+                      icon: const Icon(Icons.search_rounded),
+                    ),
+                    IconButton(
+                      tooltip: l10n.t('save'),
+                      onPressed: _saving ? null : _saveDocx,
+                      icon: _saving
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.save_outlined),
+                    ),
+                    PopupMenuButton<String>(
+                      onSelected: _menuAction,
+                      itemBuilder: (_) => [
+                        PopupMenuItem(
+                          value: 'pdf',
+                          child: Text(l10n.t('exportPdf')),
                         ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              if (_chrome.isVisible)
-              Material(
-                color: Theme.of(context).colorScheme.surface,
-                elevation: 10,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    SizedBox(
-                      height: 68,
-                      child: SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: QuillSimpleToolbar(
-                          controller: _controller,
-                          config: const QuillSimpleToolbarConfig(
-                            multiRowsDisplay: false,
-                            showDividers: false,
-                            showAlignmentButtons: true,
-                            showDirection: true,
-                            showFontFamily: false,
-                            showFontSize: true,
-                            showInlineCode: false,
-                            showCodeBlock: false,
-                            showListCheck: false,
-                            // ignore: experimental_member_use
-                            showClipboardPaste: false,
-                            showSearchButton: false,
-                          ),
+                        PopupMenuItem(
+                          value: 'txt',
+                          child: Text(l10n.t('exportTxt')),
                         ),
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-                      child: Row(
-                        children: [
-                          IconButton.filledTonal(
-                            tooltip: 'Insert image',
-                            onPressed: _insertImage,
-                            icon: const Icon(Icons.image_outlined),
-                          ),
-                          const SizedBox(width: 8),
-                          IconButton.filledTonal(
-                            tooltip: 'Page break',
-                            onPressed: _insertPageBreak,
-                            icon: const Icon(Icons.insert_page_break_outlined),
-                          ),
-                          const Spacer(),
-                          ValueListenableBuilder<TextStatistics>(
-                            valueListenable: _stats,
-                            builder: (context, stats, _) => Text(
-                              '${stats.words} ${l10n.t('words')} · ${stats.characters} ${l10n.t('characters')}',
-                              style: Theme.of(context).textTheme.bodySmall,
-                            ),
-                          ),
-                          IconButton(
-                            tooltip: l10n.t('hideToolbar'),
-                            onPressed: _chrome.hide,
-                            icon: const Icon(Icons.keyboard_arrow_down_rounded),
-                          ),
-                        ],
-                      ),
+                        PopupMenuItem(
+                          value: 'share',
+                          child: Text(l10n.t('share')),
+                        ),
+                        PopupMenuItem(
+                          value: 'print',
+                          child: Text(l10n.t('print')),
+                        ),
+                      ],
                     ),
                   ],
                 ),
-              ),
-            ],
+          body: SafeArea(
+            top: _chrome.isVisible,
+            child: Stack(
+              children: [
+                Listener(
+                  behavior: HitTestBehavior.translucent,
+                  onPointerDown: (_) => _chrome.show(),
+                  child: Column(
+                    children: [
+                      if (_chrome.isVisible)
+                        CompatibilityBanner(
+                          message: l10n.t('docxEditNotice'),
+                          onDetails: _showWarnings,
+                        ),
+                      if (_searchVisible)
+                        SearchReplaceBar(
+                          source: _controller.document.toPlainText(),
+                          onChanged: (_) {},
+                          onNavigate: (match) => _controller.updateSelection(
+                            TextSelection(
+                              baseOffset: match.start,
+                              extentOffset: match.end,
+                            ),
+                            ChangeSource.local,
+                          ),
+                          onReplaceAll: _replaceAll,
+                          onClose: () => setState(() => _searchVisible = false),
+                        ),
+                      Expanded(
+                        child: Container(
+                          color: Theme.of(context).brightness == Brightness.dark
+                              ? const Color(0xFF111827)
+                              : const Color(0xFFE9EDF5),
+                          alignment: Alignment.topCenter,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 12,
+                            ),
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 820),
+                              child: Material(
+                                color: Colors.white,
+                                elevation: 4,
+                                shadowColor: Colors.black26,
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                    vertical: 28,
+                                  ),
+                                  child: QuillEditor(
+                                    controller: _controller,
+                                    focusNode: _focusNode,
+                                    scrollController: _scrollController,
+                                    config: QuillEditorConfig(
+                                      scrollable: true,
+                                      expands: true,
+                                      maxContentWidth: 760,
+                                      padding: const EdgeInsets.all(28),
+                                      placeholder: l10n.t('selectTemplate'),
+                                      customStyles: DefaultStyles(
+                                        paragraph: DefaultTextBlockStyle(
+                                          TextStyle(
+                                            fontFamily: 'NotoNaskhArabic',
+                                            fontSize: ref
+                                                .watch(settingsProvider)
+                                                .editorFontSize,
+                                            color: Colors.black87,
+                                            height: 1.7,
+                                          ),
+                                          const HorizontalSpacing(0, 0),
+                                          const VerticalSpacing(0, 8),
+                                          const VerticalSpacing(0, 0),
+                                          null,
+                                        ),
+                                      ),
+                                      embedBuilders: [
+                                        const _Base64ImageEmbedBuilder(),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      if (_chrome.isVisible)
+                        Material(
+                          color: Theme.of(context).colorScheme.surface,
+                          elevation: 10,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              SizedBox(
+                                height: 68,
+                                child: SingleChildScrollView(
+                                  scrollDirection: Axis.horizontal,
+                                  child: QuillSimpleToolbar(
+                                    controller: _controller,
+                                    config: const QuillSimpleToolbarConfig(
+                                      multiRowsDisplay: false,
+                                      showDividers: false,
+                                      showAlignmentButtons: true,
+                                      showDirection: true,
+                                      showFontFamily: false,
+                                      showFontSize: true,
+                                      showInlineCode: false,
+                                      showCodeBlock: false,
+                                      showListCheck: false,
+                                      // ignore: experimental_member_use
+                                      showClipboardPaste: false,
+                                      showSearchButton: false,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  12,
+                                  0,
+                                  12,
+                                  8,
+                                ),
+                                child: Row(
+                                  children: [
+                                    IconButton.filledTonal(
+                                      tooltip: 'Insert image',
+                                      onPressed: _insertImage,
+                                      icon: const Icon(Icons.image_outlined),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    IconButton.filledTonal(
+                                      tooltip: 'Page break',
+                                      onPressed: _insertPageBreak,
+                                      icon: const Icon(
+                                        Icons.insert_page_break_outlined,
+                                      ),
+                                    ),
+                                    const Spacer(),
+                                    ValueListenableBuilder<TextStatistics>(
+                                      valueListenable: _stats,
+                                      builder: (context, stats, _) => Text(
+                                        '${stats.words} ${l10n.t('words')} · ${stats.characters} ${l10n.t('characters')}',
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .bodySmall,
+                                      ),
+                                    ),
+                                    IconButton(
+                                      tooltip: l10n.t('hideToolbar'),
+                                      onPressed: _chrome.hide,
+                                      icon: const Icon(
+                                        Icons.keyboard_arrow_down_rounded,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
-              ),
-              if (!_chrome.isVisible) ToolbarRevealStrip(onTap: _chrome.show),
-            ],
+                if (!_chrome.isVisible) ToolbarRevealStrip(onTap: _chrome.show),
+              ],
+            ),
           ),
-        ),
         ),
       ),
     );

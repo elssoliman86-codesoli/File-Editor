@@ -54,7 +54,9 @@ void main() {
   });
 
   test('chrome hides after the idle delay and comes back on demand', () async {
-    final chrome = ChromeVisibility(idleDelay: const Duration(milliseconds: 40));
+    final chrome = ChromeVisibility(
+      idleDelay: const Duration(milliseconds: 40),
+    );
     var notifications = 0;
     chrome.addListener(() => notifications++);
     chrome.start();

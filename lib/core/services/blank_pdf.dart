@@ -26,7 +26,7 @@ Uint8List blankPdfBytes() {
   addObject(
     3,
     '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] '
-        '/Resources << /ProcSet [/PDF /Text] >> /Contents 4 0 R >>',
+    '/Resources << /ProcSet [/PDF /Text] >> /Contents 4 0 R >>',
   );
   addObject(4, '<< /Length 0 >>\nstream\n\nendstream');
 

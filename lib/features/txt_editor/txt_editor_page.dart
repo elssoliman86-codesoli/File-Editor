@@ -187,7 +187,10 @@ class _TxtEditorPageState extends ConsumerState<TxtEditorPage> {
     );
   }
 
-  PreferredSizeWidget _buildAppBar(BuildContext context, AppLocalizations l10n) {
+  PreferredSizeWidget _buildAppBar(
+    BuildContext context,
+    AppLocalizations l10n,
+  ) {
     return AppBar(
       titleSpacing: 0,
       title: TextField(
@@ -202,10 +205,9 @@ class _TxtEditorPageState extends ConsumerState<TxtEditorPage> {
           _renameTimer?.cancel();
           _renameTimer = Timer(
             const Duration(milliseconds: 600),
-            () => ref.read(workspaceProvider).rename(
-              widget.record,
-              _nameController.text,
-            ),
+            () => ref
+                .read(workspaceProvider)
+                .rename(widget.record, _nameController.text),
           );
         },
       ),
@@ -480,7 +482,8 @@ class _TxtEditorPageState extends ConsumerState<TxtEditorPage> {
           rtl: _rtl,
         );
         await exporter.save(
-          name: '${_nameController.text.replaceAll(RegExp(r'\.(txt|md)$'), '')}.pdf',
+          name:
+              '${_nameController.text.replaceAll(RegExp(r'\.(txt|md)$'), '')}.pdf',
           kind: DocumentKind.pdf,
           bytes: bytes,
         );
@@ -499,9 +502,8 @@ class _TxtEditorPageState extends ConsumerState<TxtEditorPage> {
       }
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('$error')));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('$error')));
       }
     }
   }
@@ -547,16 +549,19 @@ class _StatusBar extends StatelessWidget {
                   DropdownButton<String>(
                     value: encoding,
                     underline: const SizedBox(),
-                    items: const [
-                      'utf-8',
-                      'utf-16le',
-                      'utf-16be',
-                      'windows-1256',
-                      'iso-8859-6',
-                      'windows-1252',
-                    ]
-                        .map((e) => DropdownMenuItem(value: e, child: Text(e)))
-                        .toList(),
+                    items:
+                        const [
+                              'utf-8',
+                              'utf-16le',
+                              'utf-16be',
+                              'windows-1256',
+                              'iso-8859-6',
+                              'windows-1252',
+                            ]
+                            .map(
+                              (e) => DropdownMenuItem(value: e, child: Text(e)),
+                            )
+                            .toList(),
                     onChanged: (v) {
                       if (v != null) onEncoding(v);
                     },

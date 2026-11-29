@@ -276,44 +276,44 @@ class _PdfViewerPageState extends ConsumerState<PdfViewerPage> {
       child: AnimatedBuilder(
         animation: _chrome,
         builder: (context, _) => Scaffold(
-        backgroundColor: _night ? Colors.black : const Color(0xFF303642),
-        appBar: _editing
-            ? _editAppBar(l10n)
-            : (_chrome.isVisible ? _viewAppBar(l10n) : null),
-        body: SafeArea(
-          top: _editing || _chrome.isVisible,
-          child: Stack(
-            children: [
-              Positioned.fill(
-                child: GestureDetector(
-                  onTap: _editing ? null : _chrome.show,
-                  child: PdfViewer.file(
-                    widget.record.originalPath,
-                    key: ValueKey('pdf-$_revision'),
-                    controller: _controller,
-                    passwordProvider: _askPassword,
-                    params: _viewerParams(),
+          backgroundColor: _night ? Colors.black : const Color(0xFF303642),
+          appBar: _editing
+              ? _editAppBar(l10n)
+              : (_chrome.isVisible ? _viewAppBar(l10n) : null),
+          body: SafeArea(
+            top: _editing || _chrome.isVisible,
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: GestureDetector(
+                    onTap: _editing ? null : _chrome.show,
+                    child: PdfViewer.file(
+                      widget.record.originalPath,
+                      key: ValueKey('pdf-$_revision'),
+                      controller: _controller,
+                      passwordProvider: _askPassword,
+                      params: _viewerParams(),
+                    ),
                   ),
                 ),
-              ),
-              if (_searchVisible && !_editing) _searchBar(l10n),
-              if (_chrome.isVisible && !_editing) _pageBar(),
-              if (!_chrome.isVisible && !_editing)
-                ToolbarRevealStrip(onTap: _chrome.show),
-              if (_saving)
-                const Positioned.fill(
-                  child: ColoredBox(
-                    color: Color(0x88000000),
-                    child: Center(child: CircularProgressIndicator()),
+                if (_searchVisible && !_editing) _searchBar(l10n),
+                if (_chrome.isVisible && !_editing) _pageBar(),
+                if (!_chrome.isVisible && !_editing)
+                  ToolbarRevealStrip(onTap: _chrome.show),
+                if (_saving)
+                  const Positioned.fill(
+                    child: ColoredBox(
+                      color: Color(0x88000000),
+                      child: Center(child: CircularProgressIndicator()),
+                    ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
+          bottomNavigationBar: _editing
+              ? PdfEditToolbar(settings: _settings, onSignature: _addSignature)
+              : null,
         ),
-        bottomNavigationBar: _editing
-            ? PdfEditToolbar(settings: _settings, onSignature: _addSignature)
-            : null,
-      ),
       ),
     );
   }
