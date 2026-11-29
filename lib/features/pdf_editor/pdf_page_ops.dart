@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:pdf/pdf.dart';
+import 'package:pdf/pdf.dart' as pdf;
 import 'package:pdf/widgets.dart' as pw;
 import 'package:pdfrx/pdfrx.dart';
 
@@ -25,7 +25,7 @@ Future<Uint8List> buildBlankPdf({
   int pages = 1,
 }) async {
   final document = pw.Document(compress: true);
-  final format = PdfPageFormat(width, height, marginAll: 0);
+  final format = pdf.PdfPageFormat(width, height, marginAll: 0);
   for (var i = 0; i < pages; i++) {
     document.addPage(
       pw.Page(

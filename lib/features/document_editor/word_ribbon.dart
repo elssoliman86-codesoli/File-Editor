@@ -57,18 +57,18 @@ class _WordRibbonState extends State<WordRibbon> {
 
   QuillController get _c => widget.controller;
 
-  Map<String, Attribute> get _style => _c.getSelectionStyle().attributes;
+  Map<String, Attribute<dynamic>> get _style => _c.getSelectionStyle().attributes;
 
-  bool _on(Attribute attribute) => _style.containsKey(attribute.key);
+  bool _on(Attribute<dynamic> attribute) => _style.containsKey(attribute.key);
 
-  void _toggle(Attribute attribute) => _c.formatSelection(
+  void _toggle(Attribute<dynamic> attribute) => _c.formatSelection(
     _on(attribute) ? Attribute.clone(attribute, null) : attribute,
   );
 
   void _setAlign(String? value) =>
       _c.formatSelection(Attribute.fromKeyValue('align', value));
 
-  void _toggleList(Attribute list) {
+  void _toggleList(Attribute<dynamic> list) {
     final current = _style['list']?.value;
     _c.formatSelection(
       current == list.value ? Attribute.clone(Attribute.ul, null) : list,

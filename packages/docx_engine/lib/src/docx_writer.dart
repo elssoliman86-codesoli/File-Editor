@@ -291,7 +291,7 @@ class DocxWriter {
     }
     xml.write('</w:tblGrid>');
     for (var r = 0; r < rows.length; r++) {
-      final row = rows[r] is List ? rows[r] as List : const [];
+      final row = rows[r] is List ? rows[r] as List<dynamic> : const <dynamic>[];
       xml.write('<w:tr>');
       if (header && r == 0) xml.write('<w:trPr><w:tblHeader/></w:trPr>');
       for (var c = 0; c < columns; c++) {

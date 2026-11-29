@@ -20,6 +20,7 @@ Future<(PdfMarkStore, ValueNotifier<PdfEditSettings>)> _pump(
             store: store,
             settings: settings,
             onTextRequest: (_, _) {},
+            onTextEdit: (_, _) {},
           ),
         ),
       ),
@@ -97,6 +98,7 @@ void main() {
               page: 3,
               store: store,
               settings: settings,
+              onTextEdit: (_, _) {},
               onTextRequest: (page, position) {
                 expect(page, 3);
                 asked = position;
