@@ -49,7 +49,7 @@ jobs:
           path: build/logs/
           retention-days: 14
       - name: Auto-format (TEMPORARY, removed once the tree is formatted)
-        if: github.ref == 'refs/heads/fix/apk-build-root-cause'
+        if: github.ref == 'refs/heads/fix/apk-build-root-cause' || github.ref == 'refs/heads/assistant/quick-create-auto-hide-bar-v2'
         run: |
           dart format .
           if ! git diff --quiet; then
@@ -57,7 +57,7 @@ jobs:
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add -u
             git commit -m "style: apply dart format"
-            git push origin HEAD:fix/apk-build-root-cause
+            git push origin "HEAD:${GITHUB_REF_NAME}"
           fi
       - name: Format check
         run: dart format --output=none --set-exit-if-changed .
