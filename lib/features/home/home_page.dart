@@ -1,3 +1,4 @@
+import 'package:document_core/document_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -59,6 +60,21 @@ class HomePage extends ConsumerWidget {
                       title: l10n.t('newDocument'),
                       subtitle: l10n.t('saveCopyExplanation'),
                       onTap: () => showNewDocumentSheet(context, ref),
+                    ),
+                    const SizedBox(height: 22),
+                    Text(
+                      l10n.t('createFromScratch'),
+                      style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(child: _CreateCard(icon: Icons.description_outlined, label: l10n.t('newWordDocument'), color: AppPalette.electricBlue, onTap: () => createAndOpen(context, ref, DocumentKind.docx))),
+                        const SizedBox(width: 10),
+                        Expanded(child: _CreateCard(icon: Icons.picture_as_pdf_outlined, label: l10n.t('newPdfDocument'), color: const Color(0xFFFF7D87), onTap: () => createAndOpen(context, ref, DocumentKind.pdf))),
+                        const SizedBox(width: 10),
+                        Expanded(child: _CreateCard(icon: Icons.notes_rounded, label: l10n.t('newTxtDocument'), color: const Color(0xFFB69CFF), onTap: () => createAndOpen(context, ref, DocumentKind.txt))),
+                      ],
                     ),
                     const SizedBox(height: 22),
                     Row(
@@ -162,6 +178,42 @@ class _HeroCard extends StatelessWidget {
               ),
               const SizedBox(width: 12),
               const Icon(Icons.add_circle_outline_rounded, color: Colors.white, size: 36),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CreateCard extends StatelessWidget {
+  const _CreateCard({required this.icon, required this.label, required this.color, required this.onTap});
+  final IconData icon;
+  final String label;
+  final Color color;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: color.withValues(alpha: .12),
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8),
+          child: Column(
+            children: [
+              Icon(icon, color: color, size: 26),
+              const SizedBox(height: 8),
+              Text(
+                label,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, height: 1.35),
+              ),
             ],
           ),
         ),

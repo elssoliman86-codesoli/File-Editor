@@ -17,6 +17,7 @@ import '../../core/settings/settings_controller.dart';
 import '../../data/models/document_record.dart';
 import '../../data/models/editor_session.dart';
 import '../../l10n/app_localizations.dart';
+import '../../shared/widgets/auto_hide_bar.dart';
 import '../../shared/widgets/compatibility_banner.dart';
 import '../../shared/widgets/search_replace_bar.dart';
 
@@ -33,19 +34,20 @@ class _RichEditorPageState extends ConsumerState<RichEditorPage> {
   final _focusNode = FocusNode();
   final _scrollController = ScrollController();
   final _nameController = TextEditingController();
+  final _chrome = ChromeVisibility();
   EditorSession? _session;
   Timer? _autosave;
   Object? _loadError;
   bool _searchVisible = false;
   bool _dirty = false;
   bool _saving = false;
-  int _saveGeneration = 0;
 
   @override
   void initState() {
     super.initState();
     _nameController.text = widget.record.name;
     _controller = QuillController.basic();
+    _chrome.start();
     _load();
   }
 
@@ -65,7 +67,6 @@ class _RichEditorPageState extends ConsumerState<RichEditorPage> {
 
   void _onEdit() {
     if (!_dirty && mounted) setState(() => _dirty = true);
-    _saveGeneration++;
     _scheduleAutosave();
   }
 
@@ -75,22 +76,26 @@ class _RichEditorPageState extends ConsumerState<RichEditorPage> {
     _autosave = Timer(Duration(seconds: seconds), _saveRecovery);
   }
 
+  List<Map<String, dynamic>> get _operations => _controller.document
+      .toDelta()
+      .toJson()
+      .map((item) => Map<String, dynamic>.from(item as Map))
+      .toList();
+
   Future<void> _saveRecovery() async {
     final session = _session;
     if (session == null) return;
     await ref.read(workspaceProvider).saveRecovery(session.record, operations: _operations);
   }
 
-  List<Map<String, dynamic>> get _operations => _controller.document.toDelta().toJson()
-      .map((item) => Map<String, dynamic>.from(item as Map))
-      .toList();
-
   @override
   void dispose() {
     _autosave?.cancel();
-    if (_session != null) {
-      unawaited(ref.read(workspaceProvider).saveRecovery(_session!.record, operations: _operations));
+    final session = _session;
+    if (session != null) {
+      unawaited(ref.read(workspaceProvider).saveRecovery(session.record, operations: _operations));
     }
+    _chrome.dispose();
     _controller.dispose();
     _focusNode.dispose();
     _scrollController.dispose();
@@ -102,9 +107,19 @@ class _RichEditorPageState extends ConsumerState<RichEditorPage> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     if (_loadError != null) {
-      return Scaffold(appBar: AppBar(), body: Center(child: Padding(padding: const EdgeInsets.all(24), child: Text('${l10n.t('errorOpen')}\n$_loadError'))));
+      return Scaffold(
+        appBar: AppBar(),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text('${l10n.t('errorOpen')}\n$_loadError'),
+          ),
+        ),
+      );
     }
-    if (_session == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    if (_session == null) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
     final stats = TextStatistics.from(_controller.document.toPlainText());
     return PopScope(
       canPop: false,
@@ -113,130 +128,208 @@ class _RichEditorPageState extends ConsumerState<RichEditorPage> {
         await _saveRecovery();
         if (context.mounted) Navigator.of(context).pop();
       },
-      child: Scaffold(
-        appBar: AppBar(
-          titleSpacing: 0,
-          title: TextField(
-            controller: _nameController,
-            decoration: const InputDecoration(border: InputBorder.none, fillColor: Colors.transparent, filled: false, isDense: true),
-            style: const TextStyle(fontWeight: FontWeight.w700),
-            onChanged: (_) => ref.read(workspaceProvider).rename(widget.record, _nameController.text),
-          ),
-          actions: [
-            IconButton(tooltip: l10n.t('search'), onPressed: () => setState(() => _searchVisible = !_searchVisible), icon: const Icon(Icons.search_rounded)),
-            IconButton(tooltip: l10n.t('save'), onPressed: _saving ? null : _saveDocx, icon: _saving ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.save_outlined)),
-            PopupMenuButton<String>(
-              onSelected: _menuAction,
-              itemBuilder: (_) => [
-                PopupMenuItem(value: 'pdf', child: Text(l10n.t('exportPdf'))),
-                PopupMenuItem(value: 'txt', child: Text(l10n.t('exportTxt'))),
-                PopupMenuItem(value: 'share', child: Text(l10n.t('share'))),
-                PopupMenuItem(value: 'print', child: Text(l10n.t('print'))),
+      child: AnimatedBuilder(
+        animation: _chrome,
+        builder: (context, _) => Scaffold(
+          appBar: !_chrome.isVisible ? null : _buildAppBar(context, l10n),
+          body: SafeArea(
+            top: _chrome.isVisible,
+            child: Stack(
+              children: [
+                Positioned.fill(child: _buildEditor(context, l10n, stats)),
+                if (!_chrome.isVisible) ToolbarRevealStrip(onTap: _chrome.show),
               ],
             ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  PreferredSizeWidget _buildAppBar(BuildContext context, AppLocalizations l10n) {
+    return AppBar(
+      titleSpacing: 0,
+      title: TextField(
+        controller: _nameController,
+        decoration: const InputDecoration(
+          border: InputBorder.none,
+          fillColor: Colors.transparent,
+          filled: false,
+          isDense: true,
+        ),
+        style: const TextStyle(fontWeight: FontWeight.w700),
+        onChanged: (_) => ref.read(workspaceProvider).rename(widget.record, _nameController.text),
+      ),
+      actions: [
+        IconButton(
+          tooltip: l10n.t('hideToolbar'),
+          onPressed: _chrome.hide,
+          icon: const Icon(Icons.visibility_off_outlined),
+        ),
+        IconButton(
+          tooltip: l10n.t('search'),
+          onPressed: () {
+            _chrome.showPersistent();
+            setState(() => _searchVisible = !_searchVisible);
+          },
+          icon: const Icon(Icons.search_rounded),
+        ),
+        IconButton(
+          tooltip: l10n.t('save'),
+          onPressed: _saving ? null : _saveDocx,
+          icon: _saving
+              ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+              : const Icon(Icons.save_outlined),
+        ),
+        PopupMenuButton<String>(
+          onSelected: _menuAction,
+          itemBuilder: (_) => [
+            PopupMenuItem(value: 'pdf', child: Text(l10n.t('exportPdf'))),
+            PopupMenuItem(value: 'txt', child: Text(l10n.t('exportTxt'))),
+            PopupMenuItem(value: 'share', child: Text(l10n.t('share'))),
+            PopupMenuItem(value: 'print', child: Text(l10n.t('print'))),
           ],
         ),
-        body: SafeArea(
-          child: Column(
-            children: [
-              CompatibilityBanner(message: l10n.t('docxEditNotice'), onDetails: _showWarnings),
-              if (_searchVisible)
-                SearchReplaceBar(
-                  source: _controller.document.toPlainText(),
-                  onChanged: (_) {},
-                  onNavigate: (match) => _controller.updateSelection(TextSelection(baseOffset: match.start, extentOffset: match.end), ChangeSource.local),
-                  onReplaceAll: _replaceAll,
-                  onClose: () => setState(() => _searchVisible = false),
-                ),
-              Expanded(
-                child: Container(
-                  color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF111827) : const Color(0xFFE9EDF5),
-                  alignment: Alignment.topCenter,
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 18),
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 820),
-                      child: Material(
-                        color: Colors.white,
-                        elevation: 4,
-                        shadowColor: Colors.black26,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 28),
-                          child: QuillEditor(
-                            controller: _controller,
-                            focusNode: _focusNode,
-                            scrollController: _scrollController,
-                            config: QuillEditorConfig(
-                              scrollable: true,
-                              expands: false,
-                              minHeight: 720,
-                              maxContentWidth: 760,
-                              padding: const EdgeInsets.all(28),
-                              placeholder: l10n.t('selectTemplate'),
-                              customStyles: DefaultStyles(
-                                paragraph: DefaultTextBlockStyle(
-                                  TextStyle(fontFamily: 'NotoNaskhArabic', fontSize: ref.watch(settingsProvider).editorFontSize, color: Colors.black87, height: 1.7),
-                                  const HorizontalSpacing(0, 0),
-                                  const VerticalSpacing(0, 8),
-                                  const VerticalSpacing(0, 0),
-                                  null,
-                                ),
+      ],
+    );
+  }
+
+  Widget _buildEditor(BuildContext context, AppLocalizations l10n, TextStatistics stats) {
+    return Listener(
+      behavior: HitTestBehavior.translucent,
+      onPointerDown: (_) => _chrome.show(),
+      child: Column(
+        children: [
+          if (_chrome.isVisible)
+            CompatibilityBanner(message: l10n.t('docxEditNotice'), onDetails: _showWarnings),
+          if (_searchVisible)
+            SearchReplaceBar(
+              source: _controller.document.toPlainText(),
+              onChanged: (_) {},
+              onNavigate: (match) => _controller.updateSelection(
+                TextSelection(baseOffset: match.start, extentOffset: match.end),
+                ChangeSource.local,
+              ),
+              onReplaceAll: _replaceAll,
+              onClose: () {
+                setState(() => _searchVisible = false);
+                _chrome.show();
+              },
+            ),
+          Expanded(
+            child: Container(
+              color: Theme.of(context).brightness == Brightness.dark
+                  ? const Color(0xFF111827)
+                  : const Color(0xFFE9EDF5),
+              alignment: Alignment.topCenter,
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 18),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 820),
+                  child: Material(
+                    color: Colors.white,
+                    elevation: 4,
+                    shadowColor: Colors.black26,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 28),
+                      child: QuillEditor(
+                        controller: _controller,
+                        focusNode: _focusNode,
+                        scrollController: _scrollController,
+                        config: QuillEditorConfig(
+                          scrollable: true,
+                          expands: false,
+                          minHeight: 720,
+                          maxContentWidth: 760,
+                          padding: const EdgeInsets.all(28),
+                          placeholder: l10n.t('notes'),
+                          customStyles: DefaultStyles(
+                            paragraph: DefaultTextBlockStyle(
+                              TextStyle(
+                                fontFamily: 'NotoNaskhArabic',
+                                fontSize: ref.watch(settingsProvider).editorFontSize,
+                                color: Colors.black87,
+                                height: 1.7,
                               ),
-                              embedBuilders: [const _Base64ImageEmbedBuilder()],
+                              const HorizontalSpacing(0, 0),
+                              const VerticalSpacing(0, 8),
+                              const VerticalSpacing(0, 0),
+                              null,
                             ),
                           ),
+                          embedBuilders: [const _Base64ImageEmbedBuilder()],
                         ),
                       ),
                     ),
                   ),
                 ),
               ),
-              Material(
-                color: Theme.of(context).colorScheme.surface,
-                elevation: 10,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    SizedBox(
-                      height: 68,
-                      child: SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: QuillSimpleToolbar(
-                          controller: _controller,
-                          config: const QuillSimpleToolbarConfig(
-                            multiRowsDisplay: false,
-                            showDividers: false,
-                            showAlignmentButtons: true,
-                            showDirection: true,
-                            showFontFamily: false,
-                            showFontSize: true,
-                            showInlineCode: false,
-                            showCodeBlock: false,
-                            showListCheck: false,
-                            showClipboardPaste: false,
-                            showSearchButton: false,
-                          ),
-                        ),
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-                      child: Row(
-                        children: [
-                          IconButton.filledTonal(tooltip: 'Insert image', onPressed: _insertImage, icon: const Icon(Icons.image_outlined)),
-                          const SizedBox(width: 8),
-                          IconButton.filledTonal(tooltip: 'Page break', onPressed: _insertPageBreak, icon: const Icon(Icons.insert_page_break_outlined)),
-                          const Spacer(),
-                          Text('${stats.words} ${l10n.t('words')} · ${stats.characters} ${l10n.t('characters')}', style: Theme.of(context).textTheme.bodySmall),
-                        ],
-                      ),
-                    ),
-                  ],
+            ),
+          ),
+          if (_chrome.isVisible) _buildToolbar(context, l10n, stats),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildToolbar(BuildContext context, AppLocalizations l10n, TextStatistics stats) {
+    return Material(
+      color: Theme.of(context).colorScheme.surface,
+      elevation: 10,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox(
+            height: 68,
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: QuillSimpleToolbar(
+                controller: _controller,
+                config: const QuillSimpleToolbarConfig(
+                  multiRowsDisplay: false,
+                  showDividers: false,
+                  showAlignmentButtons: true,
+                  showDirection: true,
+                  showFontFamily: false,
+                  showFontSize: true,
+                  showInlineCode: false,
+                  showCodeBlock: false,
+                  showListCheck: false,
+                  showClipboardPaste: false,
+                  showSearchButton: false,
                 ),
               ),
-            ],
+            ),
           ),
-        ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 8, 4),
+            child: Row(
+              children: [
+                IconButton.filledTonal(
+                  tooltip: 'Insert image',
+                  onPressed: _insertImage,
+                  icon: const Icon(Icons.image_outlined),
+                ),
+                const SizedBox(width: 8),
+                IconButton.filledTonal(
+                  tooltip: 'Page break',
+                  onPressed: _insertPageBreak,
+                  icon: const Icon(Icons.insert_page_break_outlined),
+                ),
+                const Spacer(),
+                Text(
+                  '${stats.words} ${l10n.t('words')} · ${stats.characters} ${l10n.t('characters')}',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                IconButton(
+                  tooltip: l10n.t('hideToolbar'),
+                  onPressed: _chrome.hide,
+                  icon: const Icon(Icons.keyboard_arrow_down_rounded),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -269,25 +362,39 @@ class _RichEditorPageState extends ConsumerState<RichEditorPage> {
     final updated = <Map<String, dynamic>>[];
     for (final op in ops) {
       final insert = op['insert'];
-      if (insert is! String) { updated.add(op); logical++; continue; }
+      if (insert is! String) {
+        updated.add(op);
+        logical++;
+        continue;
+      }
       final end = logical + insert.length;
       final relevant = matches.where((m) => m.start >= logical && m.end <= end).toList();
-      if (relevant.isEmpty) { updated.add(op); logical = end; continue; }
+      if (relevant.isEmpty) {
+        updated.add(op);
+        logical = end;
+        continue;
+      }
       var cursor = 0;
       for (final match in relevant) {
         final start = match.start - logical;
         final stop = match.end - logical;
         if (start < cursor) continue;
-        if (start > cursor) updated.add({'insert': insert.substring(cursor, start), if (op['attributes'] != null) 'attributes': op['attributes']});
+        if (start > cursor) {
+          updated.add({'insert': insert.substring(cursor, start), if (op['attributes'] != null) 'attributes': op['attributes']});
+        }
         updated.add({'insert': request.replacement, if (op['attributes'] != null) 'attributes': op['attributes']});
         cursor = stop;
       }
-      if (cursor < insert.length) updated.add({'insert': insert.substring(cursor), if (op['attributes'] != null) 'attributes': op['attributes']});
+      if (cursor < insert.length) {
+        updated.add({'insert': insert.substring(cursor), if (op['attributes'] != null) 'attributes': op['attributes']});
+      }
       logical = end;
     }
     _controller.document = Document.fromJson(updated);
     setState(() => _dirty = true);
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${matches.length} ${context.l10n.t('replace')}')));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('${matches.length} ${context.l10n.t('replace')}')),
+    );
   }
 
   Future<void> _menuAction(String action) async {
@@ -306,7 +413,11 @@ class _RichEditorPageState extends ConsumerState<RichEditorPage> {
         await exporter.printText(title: _nameController.text, text: text);
       }
     } catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${context.l10n.t('errorSave')}\n$error')));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('${context.l10n.t('errorSave')}\n$error')),
+        );
+      }
     }
   }
 
@@ -324,15 +435,27 @@ class _RichEditorPageState extends ConsumerState<RichEditorPage> {
       await ref.read(workspaceProvider).markExported(widget.record, bytes);
       if (mounted) setState(() => _dirty = false);
     } catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${context.l10n.t('errorSave')}\n$error')));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('${context.l10n.t('errorSave')}\n$error')),
+        );
+      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }
   }
 
   Future<void> _saveBytes(String name, DocumentKind kind, Uint8List bytes) async {
-    final receipt = await DocumentExportService(ref.read(storageChannelProvider)).save(name: name, kind: kind, bytes: bytes);
-    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${context.l10n.t('savedVerified')} · ${receipt.byteCount} bytes')));
+    final receipt = await DocumentExportService(ref.read(storageChannelProvider)).save(
+      name: name,
+      kind: kind,
+      bytes: bytes,
+    );
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('${context.l10n.t('savedVerified')} · ${receipt.byteCount} bytes')),
+      );
+    }
   }
 
   String _baseName() {
@@ -342,7 +465,16 @@ class _RichEditorPageState extends ConsumerState<RichEditorPage> {
   }
 
   void _showWarnings() {
-    showDialog<void>(context: context, builder: (context) => AlertDialog(title: Text(context.l10n.t('compatibility')), content: Text([...?_session?.originalDocx?.warnings, context.l10n.t('docxEditNotice')].join('\n\n')), actions: [TextButton(onPressed: () => Navigator.pop(context), child: Text(context.l10n.t('close')))]));
+    showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(context.l10n.t('compatibility')),
+        content: Text([...?_session?.originalDocx?.warnings, context.l10n.t('docxEditNotice')].join('\n\n')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: Text(context.l10n.t('close'))),
+        ],
+      ),
+    );
   }
 }
 

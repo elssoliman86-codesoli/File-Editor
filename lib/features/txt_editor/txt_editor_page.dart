@@ -12,6 +12,7 @@ import '../../core/services/document_export_service.dart';
 import '../../data/models/document_record.dart';
 import '../../data/models/editor_session.dart';
 import '../../l10n/app_localizations.dart';
+import '../../shared/widgets/auto_hide_bar.dart';
 import '../../shared/widgets/search_replace_bar.dart';
 
 class TxtEditorPage extends ConsumerStatefulWidget {
@@ -27,6 +28,7 @@ class _TxtEditorPageState extends ConsumerState<TxtEditorPage> {
   final _scrollController = ScrollController();
   final _nameController = TextEditingController();
   final _history = _TextHistory();
+  final _chrome = ChromeVisibility();
   EditorSession? _session;
   Timer? _autosave;
   Object? _loadError;
@@ -44,6 +46,7 @@ class _TxtEditorPageState extends ConsumerState<TxtEditorPage> {
   void initState() {
     super.initState();
     _nameController.text = widget.record.name;
+    _chrome.start();
     _load();
   }
 
@@ -77,14 +80,21 @@ class _TxtEditorPageState extends ConsumerState<TxtEditorPage> {
   }
 
   Future<void> _saveRecovery() async {
-    if (_session == null) return;
-    await ref.read(workspaceProvider).saveRecovery(_session!.record, text: _textController.text, encoding: _encoding, eol: _eol);
+    final session = _session;
+    if (session == null) return;
+    await ref.read(workspaceProvider).saveRecovery(
+      session.record,
+      text: _textController.text,
+      encoding: _encoding,
+      eol: _eol,
+    );
   }
 
   @override
   void dispose() {
     _autosave?.cancel();
     if (_session != null) unawaited(_saveRecovery());
+    _chrome.dispose();
     _textController.dispose();
     _scrollController.dispose();
     _nameController.dispose();
@@ -94,8 +104,15 @@ class _TxtEditorPageState extends ConsumerState<TxtEditorPage> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    if (_loadError != null) return Scaffold(appBar: AppBar(), body: Center(child: Text('${l10n.t('errorOpen')}\n$_loadError')));
-    if (_session == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    if (_loadError != null) {
+      return Scaffold(
+        appBar: AppBar(),
+        body: Center(child: Text('${l10n.t('errorOpen')}\n$_loadError')),
+      );
+    }
+    if (_session == null) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
     final stats = TextStatistics.from(_textController.text);
     return PopScope(
       canPop: false,
@@ -113,87 +130,168 @@ class _TxtEditorPageState extends ConsumerState<TxtEditorPage> {
         },
         child: Focus(
           autofocus: true,
-          child: Scaffold(
-            appBar: AppBar(
-              titleSpacing: 0,
-              title: TextField(controller: _nameController, decoration: const InputDecoration(border: InputBorder.none, filled: false, isDense: true), style: const TextStyle(fontWeight: FontWeight.w700), onChanged: (_) => ref.read(workspaceProvider).rename(widget.record, _nameController.text)),
-              actions: [
-                IconButton(tooltip: l10n.t('undo'), onPressed: _history.canUndo ? _undo : null, icon: const Icon(Icons.undo_rounded)),
-                IconButton(tooltip: l10n.t('redo'), onPressed: _history.canRedo ? _redo : null, icon: const Icon(Icons.redo_rounded)),
-                IconButton(tooltip: l10n.t('search'), onPressed: () => setState(() => _search = !_search), icon: const Icon(Icons.search_rounded)),
-                IconButton(tooltip: l10n.t('save'), onPressed: _saving ? null : _saveTxt, icon: const Icon(Icons.save_outlined)),
-                PopupMenuButton<String>(
-                  onSelected: _menu,
-                  itemBuilder: (_) => [
-                    PopupMenuItem(value: 'pdf', child: Text(l10n.t('exportPdf'))),
-                    PopupMenuItem(value: 'share', child: Text(l10n.t('share'))),
-                    PopupMenuItem(value: 'print', child: Text(l10n.t('print'))),
-                    PopupMenuItem(value: 'rtl', child: Text(_rtl ? l10n.t('ltr') : l10n.t('rtl'))),
-                    PopupMenuItem(value: 'wrap', child: Text('Word wrap: ${_wrap ? 'ON' : 'OFF'}')),
-                  ],
-                ),
-              ],
-            ),
-            body: SafeArea(
-              child: Column(
-                children: [
-                  if (_search)
-                    SearchReplaceBar(
-                      source: _textController.text,
-                      onChanged: (_) {},
-                      onNavigate: (match) => _textController.selection = TextSelection(baseOffset: match.start, extentOffset: match.end),
-                      onReplaceAll: (request) {
-                        final result = const TextSearchEngine().replaceAll(_textController.text, request.query, request.replacement, options: request.options);
-                        _setText(result);
-                      },
-                      onClose: () => setState(() => _search = false),
-                    ),
-                  Expanded(
-                    child: Container(
-                      color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF0D1424) : Colors.white,
-                      child: _wrap ? TextField(
-                        controller: _textController,
-                        scrollController: _scrollController,
-                        maxLines: null,
-                        expands: true,
-                        textAlignVertical: TextAlignVertical.top,
-                        textDirection: _rtl ? TextDirection.rtl : TextDirection.ltr,
-                        textAlign: _rtl ? TextAlign.right : TextAlign.left,
-                        keyboardType: TextInputType.multiline,
-                        style: TextStyle(fontFamily: 'NotoNaskhArabic', fontSize: 18, height: 1.7, color: Theme.of(context).colorScheme.onSurface),
-                        decoration: InputDecoration(contentPadding: const EdgeInsets.all(20), border: InputBorder.none, filled: false, hintText: l10n.t('notes'), hintTextDirection: _rtl ? TextDirection.rtl : TextDirection.ltr),
-                      ) : SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(minWidth: 1600),
-                          child: TextField(
-                            controller: _textController,
-                            scrollController: _scrollController,
-                            maxLines: null,
-                            textAlignVertical: TextAlignVertical.top,
-                            textDirection: _rtl ? TextDirection.rtl : TextDirection.ltr,
-                            textAlign: _rtl ? TextAlign.right : TextAlign.left,
-                            keyboardType: TextInputType.multiline,
-                            style: const TextStyle(fontFamily: 'NotoNaskhArabic', fontSize: 18, height: 1.7),
-                            decoration: const InputDecoration(contentPadding: EdgeInsets.all(20), border: InputBorder.none, filled: false),
-                          ),
+          child: AnimatedBuilder(
+            animation: _chrome,
+            builder: (context, _) => Scaffold(
+              appBar: !_chrome.isVisible ? null : _buildAppBar(context, l10n),
+              body: SafeArea(
+                top: _chrome.isVisible,
+                child: Stack(
+                  children: [
+                    Positioned.fill(
+                      child: Listener(
+                        behavior: HitTestBehavior.translucent,
+                        onPointerDown: (_) => _chrome.show(),
+                        child: Column(
+                          children: [
+                            if (_search)
+                              SearchReplaceBar(
+                                source: _textController.text,
+                                onChanged: (_) {},
+                                onNavigate: (match) => _textController.selection =
+                                    TextSelection(baseOffset: match.start, extentOffset: match.end),
+                                onReplaceAll: (request) {
+                                  final result = const TextSearchEngine().replaceAll(
+                                    _textController.text,
+                                    request.query,
+                                    request.replacement,
+                                    options: request.options,
+                                  );
+                                  _setText(result);
+                                },
+                                onClose: () {
+                                  setState(() => _search = false);
+                                  _chrome.show();
+                                },
+                              ),
+                            Expanded(child: _buildEditor(context, l10n)),
+                            AutoHideBar(
+                              visible: _chrome.isVisible,
+                              alignment: 1,
+                              child: _StatusBar(
+                                stats: stats,
+                                encoding: _encoding,
+                                eol: _eol,
+                                onEncoding: _changeEncoding,
+                                onEol: (value) => setState(() => _eol = value),
+                                onHide: _chrome.hide,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
-                  ),
-                  _StatusBar(
-                    stats: stats,
-                    encoding: _encoding,
-                    eol: _eol,
-                    onEncoding: _changeEncoding,
-                    onEol: (value) => setState(() => _eol = value),
-                  ),
-                ],
+                    if (!_chrome.isVisible) ToolbarRevealStrip(onTap: _chrome.show),
+                  ],
+                ),
               ),
             ),
           ),
         ),
       ),
+    );
+  }
+
+  PreferredSizeWidget _buildAppBar(BuildContext context, AppLocalizations l10n) {
+    return AppBar(
+      titleSpacing: 0,
+      title: TextField(
+        controller: _nameController,
+        decoration: const InputDecoration(border: InputBorder.none, filled: false, isDense: true),
+        style: const TextStyle(fontWeight: FontWeight.w700),
+        onChanged: (_) => ref.read(workspaceProvider).rename(widget.record, _nameController.text),
+      ),
+      actions: [
+        IconButton(
+          tooltip: l10n.t('undo'),
+          onPressed: _history.canUndo ? _undo : null,
+          icon: const Icon(Icons.undo_rounded),
+        ),
+        IconButton(
+          tooltip: l10n.t('redo'),
+          onPressed: _history.canRedo ? _redo : null,
+          icon: const Icon(Icons.redo_rounded),
+        ),
+        IconButton(
+          tooltip: l10n.t('search'),
+          onPressed: () {
+            _chrome.showPersistent();
+            setState(() => _search = !_search);
+          },
+          icon: const Icon(Icons.search_rounded),
+        ),
+        IconButton(
+          tooltip: l10n.t('save'),
+          onPressed: _saving ? null : _saveTxt,
+          icon: const Icon(Icons.save_outlined),
+        ),
+        IconButton(
+          tooltip: l10n.t('hideToolbar'),
+          onPressed: _chrome.hide,
+          icon: const Icon(Icons.visibility_off_outlined),
+        ),
+        PopupMenuButton<String>(
+          onSelected: _menu,
+          itemBuilder: (_) => [
+            PopupMenuItem(value: 'pdf', child: Text(l10n.t('exportPdf'))),
+            PopupMenuItem(value: 'share', child: Text(l10n.t('share'))),
+            PopupMenuItem(value: 'print', child: Text(l10n.t('print'))),
+            PopupMenuItem(value: 'rtl', child: Text(_rtl ? l10n.t('ltr') : l10n.t('rtl'))),
+            PopupMenuItem(value: 'wrap', child: Text(_wrap ? 'Word wrap: ON' : 'Word wrap: OFF')),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildEditor(BuildContext context, AppLocalizations l10n) {
+    return Container(
+      color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF0D1424) : Colors.white,
+      child: _wrap
+          ? TextField(
+              controller: _textController,
+              scrollController: _scrollController,
+              maxLines: null,
+              expands: true,
+              textAlignVertical: TextAlignVertical.top,
+              textDirection: _rtl ? TextDirection.rtl : TextDirection.ltr,
+              textAlign: _rtl ? TextAlign.right : TextAlign.left,
+              keyboardType: TextInputType.multiline,
+              style: TextStyle(
+                fontFamily: 'NotoNaskhArabic',
+                fontSize: 18,
+                height: 1.7,
+                color: Theme.of(context).colorScheme.onSurface,
+              ),
+              decoration: InputDecoration(
+                contentPadding: const EdgeInsets.all(20),
+                border: InputBorder.none,
+                filled: false,
+                hintText: l10n.t('notes'),
+                hintTextDirection: _rtl ? TextDirection.rtl : TextDirection.ltr,
+              ),
+            )
+          : SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: 1600),
+                child: TextField(
+                  controller: _textController,
+                  scrollController: _scrollController,
+                  maxLines: null,
+                  textAlignVertical: TextAlignVertical.top,
+                  textDirection: _rtl ? TextDirection.rtl : TextDirection.ltr,
+                  textAlign: _rtl ? TextAlign.right : TextAlign.left,
+                  keyboardType: TextInputType.multiline,
+                  style: const TextStyle(fontFamily: 'NotoNaskhArabic', fontSize: 18, height: 1.7),
+                  decoration: const InputDecoration(
+                    contentPadding: EdgeInsets.all(20),
+                    border: InputBorder.none,
+                    filled: false,
+                  ),
+                ),
+              ),
+            ),
     );
   }
 
@@ -203,33 +301,59 @@ class _TxtEditorPageState extends ConsumerState<TxtEditorPage> {
     setState(() => _dirty = true);
   }
 
-  void _undo() { final value = _history.undo(_textController.text); if (value != null) _setTextFromHistory(value); }
-  void _redo() { final value = _history.redo(_textController.text); if (value != null) _setTextFromHistory(value); }
-  void _setTextFromHistory(String value) { _textController.text = value; setState(() {}); }
+  void _undo() {
+    final value = _history.undo(_textController.text);
+    if (value != null) _setTextFromHistory(value);
+  }
+
+  void _redo() {
+    final value = _history.redo(_textController.text);
+    if (value != null) _setTextFromHistory(value);
+  }
+
+  void _setTextFromHistory(String value) {
+    _textController.text = value;
+    setState(() {});
+  }
 
   Future<void> _changeEncoding(String encoding) async {
     setState(() => _encoding = encoding);
     await _saveRecovery();
   }
 
-  Future<Uint8List> _bytes() => ref.read(workspaceProvider).buildDocument(_session!, text: _textController.text, encoding: _encoding, eol: _eol, bom: _bom);
+  Future<Uint8List> _bytes() => ref.read(workspaceProvider).buildDocument(
+    _session!,
+    text: _textController.text,
+    encoding: _encoding,
+    eol: _eol,
+    bom: _bom,
+  );
 
   Future<void> _saveTxt() async {
     setState(() => _saving = true);
     try {
       final bytes = await _bytes();
       final decoded = const TextCodec().decode(bytes, requestedEncoding: _encoding);
-      if (decoded.text.replaceAll('\r\n', '\n').replaceAll('\r', '\n') != _textController.text.replaceAll('\r\n', '\n').replaceAll('\r', '\n')) {
+      final normalized = _textController.text.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
+      if (decoded.text.replaceAll('\r\n', '\n').replaceAll('\r', '\n') != normalized) {
         throw const FormatException('Text read-back differs from the editor.');
       }
-      await DocumentExportService(ref.read(storageChannelProvider)).save(name: _nameController.text, kind: DocumentKind.txt, bytes: bytes);
+      await DocumentExportService(ref.read(storageChannelProvider)).save(
+        name: _nameController.text,
+        kind: DocumentKind.txt,
+        bytes: bytes,
+      );
       await ref.read(workspaceProvider).markExported(widget.record, bytes);
       if (mounted) {
         setState(() => _dirty = false);
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.l10n.t('savedVerified'))));
       }
     } catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${context.l10n.t('errorSave')}\n$error')));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('${context.l10n.t('errorSave')}\n$error')),
+        );
+      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -237,12 +361,22 @@ class _TxtEditorPageState extends ConsumerState<TxtEditorPage> {
 
   Future<void> _menu(String action) async {
     final exporter = DocumentExportService(ref.read(storageChannelProvider));
-    if (action == 'rtl') { setState(() => _rtl = !_rtl); return; }
-    if (action == 'wrap') { setState(() => _wrap = !_wrap); return; }
+    if (action == 'rtl') {
+      setState(() => _rtl = !_rtl);
+      return;
+    }
+    if (action == 'wrap') {
+      setState(() => _wrap = !_wrap);
+      return;
+    }
     try {
       if (action == 'pdf') {
         final bytes = await exporter.textToPdf(title: _nameController.text, text: _textController.text, rtl: _rtl);
-        await exporter.save(name: '${_nameController.text.replaceAll(RegExp(r'\.txt$'), '')}.pdf', kind: DocumentKind.pdf, bytes: bytes);
+        await exporter.save(
+          name: '${_nameController.text.replaceAll(RegExp(r'\.txt$'), '')}.pdf',
+          kind: DocumentKind.pdf,
+          bytes: bytes,
+        );
       } else if (action == 'share') {
         await exporter.share(_nameController.text, await _bytes(), DocumentKind.txt.mimeType);
       } else if (action == 'print') {
@@ -255,12 +389,21 @@ class _TxtEditorPageState extends ConsumerState<TxtEditorPage> {
 }
 
 class _StatusBar extends StatelessWidget {
-  const _StatusBar({required this.stats, required this.encoding, required this.eol, required this.onEncoding, required this.onEol});
+  const _StatusBar({
+    required this.stats,
+    required this.encoding,
+    required this.eol,
+    required this.onEncoding,
+    required this.onEol,
+    required this.onHide,
+  });
+
   final TextStatistics stats;
   final String encoding;
   final String eol;
   final ValueChanged<String> onEncoding;
   final ValueChanged<String> onEol;
+  final VoidCallback onHide;
 
   @override
   Widget build(BuildContext context) {
@@ -268,15 +411,51 @@ class _StatusBar extends StatelessWidget {
       color: Theme.of(context).colorScheme.surfaceContainerHigh,
       child: SizedBox(
         height: 46,
-        child: ListView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 12),
+        child: Row(
           children: [
-            Center(child: Text('${stats.lines} ${context.l10n.t('lines')} · ${stats.words} ${context.l10n.t('words')} · ${stats.characters} ${context.l10n.t('characters')}', style: Theme.of(context).textTheme.bodySmall)),
-            const SizedBox(width: 18),
-            DropdownButton<String>(value: encoding, underline: const SizedBox(), items: const ['utf-8', 'utf-16le', 'utf-16be', 'windows-1256', 'iso-8859-6', 'windows-1252'].map((e) => DropdownMenuItem(value: e, child: Text(e))).toList(), onChanged: (v) { if (v != null) onEncoding(v); }),
-            const SizedBox(width: 18),
-            DropdownButton<String>(value: eol, underline: const SizedBox(), items: const [DropdownMenuItem(value: '\n', child: Text('LF')), DropdownMenuItem(value: '\r\n', child: Text('CRLF')), DropdownMenuItem(value: '\r', child: Text('CR'))], onChanged: (v) { if (v != null) onEol(v); }),
+            Expanded(
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                children: [
+                  Center(
+                    child: Text(
+                      '${stats.lines} ${context.l10n.t('lines')} · ${stats.words} ${context.l10n.t('words')} · ${stats.characters} ${context.l10n.t('characters')}',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
+                  const SizedBox(width: 18),
+                  DropdownButton<String>(
+                    value: encoding,
+                    underline: const SizedBox(),
+                    items: const ['utf-8', 'utf-16le', 'utf-16be', 'windows-1256', 'iso-8859-6', 'windows-1252']
+                        .map((e) => DropdownMenuItem(value: e, child: Text(e)))
+                        .toList(),
+                    onChanged: (v) {
+                      if (v != null) onEncoding(v);
+                    },
+                  ),
+                  const SizedBox(width: 18),
+                  DropdownButton<String>(
+                    value: eol,
+                    underline: const SizedBox(),
+                    items: const [
+                      DropdownMenuItem(value: '\n', child: Text('LF')),
+                      DropdownMenuItem(value: '\r\n', child: Text('CRLF')),
+                      DropdownMenuItem(value: '\r', child: Text('CR')),
+                    ],
+                    onChanged: (v) {
+                      if (v != null) onEol(v);
+                    },
+                  ),
+                ],
+              ),
+            ),
+            IconButton(
+              tooltip: context.l10n.t('hideToolbar'),
+              onPressed: onHide,
+              icon: const Icon(Icons.keyboard_arrow_down_rounded),
+            ),
           ],
         ),
       ),
@@ -287,16 +466,30 @@ class _StatusBar extends StatelessWidget {
 class _TextHistory {
   final List<String> _undo = [];
   final List<String> _redo = [];
+
   bool get canUndo => _undo.isNotEmpty;
   bool get canRedo => _redo.isNotEmpty;
-  void reset(String text) { _undo..clear()..add(text); _redo.clear(); }
-  void push(String text) { if (_undo.isEmpty || _undo.last != text) _undo.add(text); if (_undo.length > 60) _undo.removeAt(0); _redo.clear(); }
+
+  void reset(String text) {
+    _undo
+      ..clear()
+      ..add(text);
+    _redo.clear();
+  }
+
+  void push(String text) {
+    if (_undo.isEmpty || _undo.last != text) _undo.add(text);
+    if (_undo.length > 60) _undo.removeAt(0);
+    _redo.clear();
+  }
+
   String? undo(String current) {
     if (_undo.length < 2) return null;
     _redo.add(current);
     _undo.removeLast();
     return _undo.last;
   }
+
   String? redo(String current) {
     if (_redo.isEmpty) return null;
     _undo.add(current);
