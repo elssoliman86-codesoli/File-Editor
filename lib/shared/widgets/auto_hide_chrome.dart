@@ -103,9 +103,7 @@ class AutoHideBar extends StatelessWidget {
             onPointerDown: (_) => controller.show(),
             child: AnimatedPadding(
               duration: const Duration(milliseconds: 180),
-              padding: EdgeInsets.only(
-                top: reserveSpace ? kToolbarHeight : 0,
-              ),
+              padding: EdgeInsets.only(top: reserveSpace ? kToolbarHeight : 0),
               child: child,
             ),
           ),

@@ -35,7 +35,8 @@ class TableEmbedBuilder extends EmbedBuilder {
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: () => editTable(context, embedContext.controller, embedContext.node),
+        onTap: () =>
+            editTable(context, embedContext.controller, embedContext.node),
         child: Stack(
           children: [
             TableView(data: table),

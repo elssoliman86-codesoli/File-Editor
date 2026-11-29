@@ -420,8 +420,8 @@ class _Parser {
     if (failed) return null;
     return switch (name) {
       'SUM' => values.fold<double>(0, (a, b) => a + b),
-      'AVERAGE' ||
-      'AVG' => values.isEmpty ? null : values.reduce((a, b) => a + b) / values.length,
+      'AVERAGE' || 'AVG' =>
+        values.isEmpty ? null : values.reduce((a, b) => a + b) / values.length,
       'MIN' => values.isEmpty ? null : values.reduce((a, b) => a < b ? a : b),
       'MAX' => values.isEmpty ? null : values.reduce((a, b) => a > b ? a : b),
       'COUNT' => values.length.toDouble(),

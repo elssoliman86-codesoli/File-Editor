@@ -170,7 +170,8 @@ class AppLocalizations {
     'saveCopyExplanation': 'سيُنشئ مِداد ملفاً جديداً في المكان الذي تختاره ويتحقق منه بعد الكتابة.',
     'tableEdit': 'تحرير الجدول',
     'tableDelete': 'حذف الجدول',
-    'tableHint': 'اكتب في الخانات. يمكنك كتابة معادلة مثل =C2*D2 أو =SUM(E2:E6)',
+    'tableHint':
+        'اكتب في الخانات. يمكنك كتابة معادلة مثل =C2*D2 أو =SUM(E2:E6)',
     'scopecell': 'الخانة',
     'scoperow': 'الصف',
     'scopecolumn': 'العمود',

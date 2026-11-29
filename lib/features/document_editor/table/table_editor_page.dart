@@ -186,10 +186,8 @@ class _TableEditorPageState extends State<TableEditorPage> {
         actions: [
           IconButton(
             tooltip: l10n.t('tableDelete'),
-            onPressed: () => Navigator.pop(
-              context,
-              const TableEditResult.removed(),
-            ),
+            onPressed: () =>
+                Navigator.pop(context, const TableEditResult.removed()),
             icon: const Icon(Icons.delete_outline_rounded),
           ),
           IconButton(
@@ -208,7 +206,11 @@ class _TableEditorPageState extends State<TableEditorPage> {
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
             child: Row(
               children: [
-                Icon(Icons.info_outline_rounded, size: 16, color: scheme.primary),
+                Icon(
+                  Icons.info_outline_rounded,
+                  size: 16,
+                  color: scheme.primary,
+                ),
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
@@ -311,11 +313,8 @@ class _TableEditorPageState extends State<TableEditorPage> {
   }
 
   Widget _toolbar(AppLocalizations l10n, ColorScheme scheme) {
-    Widget action(IconData icon, String key, VoidCallback? onTap) => IconButton(
-      tooltip: l10n.t(key),
-      onPressed: onTap,
-      icon: Icon(icon),
-    );
+    Widget action(IconData icon, String key, VoidCallback? onTap) =>
+        IconButton(tooltip: l10n.t(key), onPressed: onTap, icon: Icon(icon));
     Widget swatch(String? hex, void Function(String?) onPick) {
       final color = colorFromHex(hex);
       return Padding(
@@ -331,7 +330,11 @@ class _TableEditorPageState extends State<TableEditorPage> {
               border: Border.all(color: scheme.outline),
             ),
             child: color == null
-                ? const Icon(Icons.block_rounded, size: 16, color: Colors.black45)
+                ? const Icon(
+                    Icons.block_rounded,
+                    size: 16,
+                    color: Colors.black45,
+                  )
                 : null,
           ),
         ),
@@ -393,22 +396,27 @@ class _TableEditorPageState extends State<TableEditorPage> {
                   action(
                     Icons.format_bold_rounded,
                     'tableBold',
-                    () => _restyle((cell) => cell.copyWith(bold: !selected.bold)),
+                    () =>
+                        _restyle((cell) => cell.copyWith(bold: !selected.bold)),
                   ),
                   action(
                     Icons.format_align_left_rounded,
                     'tableAlignLeft',
-                    () => _restyle((cell) => cell.copyWith(align: () => 'left')),
+                    () =>
+                        _restyle((cell) => cell.copyWith(align: () => 'left')),
                   ),
                   action(
                     Icons.format_align_center_rounded,
                     'tableAlignCenter',
-                    () => _restyle((cell) => cell.copyWith(align: () => 'center')),
+                    () => _restyle(
+                      (cell) => cell.copyWith(align: () => 'center'),
+                    ),
                   ),
                   action(
                     Icons.format_align_right_rounded,
                     'tableAlignRight',
-                    () => _restyle((cell) => cell.copyWith(align: () => 'right')),
+                    () =>
+                        _restyle((cell) => cell.copyWith(align: () => 'right')),
                   ),
                   action(
                     _table.header

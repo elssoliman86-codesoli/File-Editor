@@ -184,10 +184,8 @@ class _PdfViewerPageState extends ConsumerState<PdfViewerPage> {
     const left = 0.06;
     const right = 0.94;
     return switch (align) {
-      'center' || 'right' => (
-        position: Offset(left, tap.dy),
-        width: right - left,
-      ),
+      'center' ||
+      'right' => (position: Offset(left, tap.dy), width: right - left),
       'left' => (
         position: tap,
         width: (right - tap.dx).clamp(0.12, right - left).toDouble(),
@@ -309,7 +307,9 @@ class _PdfViewerPageState extends ConsumerState<PdfViewerPage> {
                   ),
                   SizedBox(width: 28, child: Center(child: Text('$count'))),
                   IconButton(
-                    onPressed: count < 20 ? () => setState(() => count++) : null,
+                    onPressed: count < 20
+                        ? () => setState(() => count++)
+                        : null,
                     icon: const Icon(Icons.add_circle_outline_rounded),
                   ),
                 ],
@@ -434,9 +434,7 @@ class _PdfViewerPageState extends ConsumerState<PdfViewerPage> {
         RegExp(r'\.pdf$', caseSensitive: false),
         '',
       );
-      await DocumentExportService(
-        ref.read(storageChannelProvider),
-      ).save(
+      await DocumentExportService(ref.read(storageChannelProvider)).save(
         name: widget.startEditing || (_structureChanged && !hadMarks)
             ? '$base.pdf'
             : '$base (edited).pdf',

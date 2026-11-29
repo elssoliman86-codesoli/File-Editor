@@ -138,7 +138,9 @@ class DocxReader {
           final blip = node.descendants.whereType<XmlElement>().where(
             (e) => e.name.local == 'blip',
           );
-          final source = blip.isEmpty ? null : images[attribute(blip.first, 'embed')];
+          final source = blip.isEmpty
+              ? null
+              : images[attribute(blip.first, 'embed')];
           if (source != null) {
             operations.add({
               'insert': {'image': source},
@@ -244,7 +246,9 @@ class DocxReader {
     var index = 0;
     for (final row in children(table, 'tr')) {
       final rowProps = child(row, 'trPr');
-      if (index == 0 && rowProps != null && child(rowProps, 'tblHeader') != null) {
+      if (index == 0 &&
+          rowProps != null &&
+          child(rowProps, 'tblHeader') != null) {
         header = true;
       }
       index++;
@@ -274,10 +278,16 @@ class DocxReader {
               );
         if (runProps != null && runProps.isNotEmpty) {
           if (enabled(child(runProps.first, 'b'))) data['b'] = true;
-          final color = attribute(child(runProps.first, 'color') ?? _empty, 'val');
-          if (color != null && color != 'auto') data['c'] = '#${color.toUpperCase()}';
+          final color = attribute(
+            child(runProps.first, 'color') ?? _empty,
+            'val',
+          );
+          if (color != null && color != 'auto')
+            data['c'] = '#${color.toUpperCase()}';
         }
-        final paragraphProps = paragraphs.isEmpty ? null : child(paragraphs.first, 'pPr');
+        final paragraphProps = paragraphs.isEmpty
+            ? null
+            : child(paragraphs.first, 'pPr');
         final jc = paragraphProps == null
             ? null
             : attribute(child(paragraphProps, 'jc') ?? _empty, 'val');
@@ -290,7 +300,13 @@ class DocxReader {
         }
         cells.add(data);
         final span = int.tryParse(
-          attribute(cellProps == null ? _empty : child(cellProps, 'gridSpan') ?? _empty, 'val') ?? '',
+          attribute(
+                cellProps == null
+                    ? _empty
+                    : child(cellProps, 'gridSpan') ?? _empty,
+                'val',
+              ) ??
+              '',
         );
         for (var extra = 1; extra < (span ?? 1) && extra < 64; extra++) {
           cells.add(<String, dynamic>{'t': ''});

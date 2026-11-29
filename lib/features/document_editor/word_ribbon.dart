@@ -92,8 +92,7 @@ class _WordRibbonState extends State<WordRibbon> {
   /// Inserts a whole block (invoice, price list...) at the end of the page.
   void _insertOps(List<Map<String, dynamic>> ops) {
     final end = _c.document.length - 1;
-    final needsBreak =
-        end > 0 && _c.document.getPlainText(end - 1, 1) != '\n';
+    final needsBreak = end > 0 && _c.document.getPlainText(end - 1, 1) != '\n';
     final delta = Delta()..retain(end);
     if (needsBreak) delta.insert('\n');
     for (final op in ops) {
@@ -103,11 +102,7 @@ class _WordRibbonState extends State<WordRibbon> {
           : Map<String, dynamic>.from(op['attributes'] as Map);
       delta.insert(insert, attributes);
     }
-    _c.compose(
-      delta,
-      TextSelection.collapsed(offset: end),
-      ChangeSource.local,
-    );
+    _c.compose(delta, TextSelection.collapsed(offset: end), ChangeSource.local);
   }
 
   Future<void> _pickColor({
@@ -142,7 +137,10 @@ class _WordRibbonState extends State<WordRibbon> {
                       backgroundColor: Colors.white,
                       child: Tooltip(
                         message: l10n.t('noColor'),
-                        child: const Icon(Icons.block_rounded, color: Colors.black54),
+                        child: const Icon(
+                          Icons.block_rounded,
+                          color: Colors.black54,
+                        ),
                       ),
                     ),
                   ),
@@ -184,7 +182,10 @@ class _WordRibbonState extends State<WordRibbon> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(l10n.t('fontSize'), style: Theme.of(sheet).textTheme.titleMedium),
+              Text(
+                l10n.t('fontSize'),
+                style: Theme.of(sheet).textTheme.titleMedium,
+              ),
               const SizedBox(height: 12),
               Wrap(
                 spacing: 8,
@@ -219,10 +220,17 @@ class _WordRibbonState extends State<WordRibbon> {
             for (final level in const [0, 1, 2, 3])
               ListTile(
                 title: Text(
-                  level == 0 ? l10n.t('normalText') : '${l10n.t('heading')} $level',
+                  level == 0
+                      ? l10n.t('normalText')
+                      : '${l10n.t('heading')} $level',
                   style: TextStyle(
                     fontWeight: level == 0 ? FontWeight.w400 : FontWeight.w800,
-                    fontSize: switch (level) { 1 => 24.0, 2 => 20.0, 3 => 17.0, _ => 15.0 },
+                    fontSize: switch (level) {
+                      1 => 24.0,
+                      2 => 20.0,
+                      3 => 17.0,
+                      _ => 15.0,
+                    },
                   ),
                 ),
                 onTap: () => Navigator.pop(sheet, level),
@@ -253,7 +261,11 @@ class _WordRibbonState extends State<WordRibbon> {
             mainAxisSize: MainAxisSize.min,
             children: [
               _stepper(l10n.t('rows'), rows, (v) => setLocal(() => rows = v)),
-              _stepper(l10n.t('columns'), columns, (v) => setLocal(() => columns = v)),
+              _stepper(
+                l10n.t('columns'),
+                columns,
+                (v) => setLocal(() => columns = v),
+              ),
             ],
           ),
           actions: [
@@ -317,27 +329,58 @@ class _WordRibbonState extends State<WordRibbon> {
         );
         Widget gap() => SizedBox(
           width: 10,
-          child: VerticalDivider(width: 10, indent: 10, endIndent: 10, color: scheme.outlineVariant),
+          child: VerticalDivider(
+            width: 10,
+            indent: 10,
+            endIndent: 10,
+            color: scheme.outlineVariant,
+          ),
         );
 
         final home = <Widget>[
           tool(Icons.undo_rounded, 'undo', _c.hasUndo ? _c.undo : null),
           tool(Icons.redo_rounded, 'redo', _c.hasRedo ? _c.redo : null),
           gap(),
-          tool(Icons.format_bold_rounded, 'bold', () => _toggle(Attribute.bold), active: _on(Attribute.bold)),
-          tool(Icons.format_italic_rounded, 'italic', () => _toggle(Attribute.italic), active: _on(Attribute.italic)),
-          tool(Icons.format_underline_rounded, 'underline', () => _toggle(Attribute.underline), active: _on(Attribute.underline)),
-          tool(Icons.strikethrough_s_rounded, 'strike', () => _toggle(Attribute.strikeThrough), active: _on(Attribute.strikeThrough)),
+          tool(
+            Icons.format_bold_rounded,
+            'bold',
+            () => _toggle(Attribute.bold),
+            active: _on(Attribute.bold),
+          ),
+          tool(
+            Icons.format_italic_rounded,
+            'italic',
+            () => _toggle(Attribute.italic),
+            active: _on(Attribute.italic),
+          ),
+          tool(
+            Icons.format_underline_rounded,
+            'underline',
+            () => _toggle(Attribute.underline),
+            active: _on(Attribute.underline),
+          ),
+          tool(
+            Icons.strikethrough_s_rounded,
+            'strike',
+            () => _toggle(Attribute.strikeThrough),
+            active: _on(Attribute.strikeThrough),
+          ),
           gap(),
           tool(Icons.format_size_rounded, 'fontSize', _pickSize),
-          tool(Icons.title_rounded, 'heading', _pickHeading, active: _on(Attribute.header)),
+          tool(
+            Icons.title_rounded,
+            'heading',
+            _pickHeading,
+            active: _on(Attribute.header),
+          ),
           tool(
             Icons.format_color_text_rounded,
             'textColor',
             () => _pickColor(
               title: l10n.t('textColor'),
               colors: _palette,
-              onPick: (hex) => _c.formatSelection(Attribute.fromKeyValue('color', hex)),
+              onPick: (hex) =>
+                  _c.formatSelection(Attribute.fromKeyValue('color', hex)),
             ),
           ),
           tool(
@@ -346,24 +389,64 @@ class _WordRibbonState extends State<WordRibbon> {
             () => _pickColor(
               title: l10n.t('highlight'),
               colors: _marker,
-              onPick: (hex) => _c.formatSelection(Attribute.fromKeyValue('background', hex)),
+              onPick: (hex) =>
+                  _c.formatSelection(Attribute.fromKeyValue('background', hex)),
             ),
           ),
           gap(),
-          tool(Icons.format_align_left_rounded, 'alignLeft', () => _setAlign('left'), active: align == 'left'),
-          tool(Icons.format_align_center_rounded, 'alignCenter', () => _setAlign('center'), active: align == 'center'),
-          tool(Icons.format_align_right_rounded, 'alignRight', () => _setAlign('right'), active: align == 'right'),
-          tool(Icons.format_align_justify_rounded, 'alignJustify', () => _setAlign('justify'), active: align == 'justify'),
+          tool(
+            Icons.format_align_left_rounded,
+            'alignLeft',
+            () => _setAlign('left'),
+            active: align == 'left',
+          ),
+          tool(
+            Icons.format_align_center_rounded,
+            'alignCenter',
+            () => _setAlign('center'),
+            active: align == 'center',
+          ),
+          tool(
+            Icons.format_align_right_rounded,
+            'alignRight',
+            () => _setAlign('right'),
+            active: align == 'right',
+          ),
+          tool(
+            Icons.format_align_justify_rounded,
+            'alignJustify',
+            () => _setAlign('justify'),
+            active: align == 'justify',
+          ),
           gap(),
-          tool(Icons.format_list_bulleted_rounded, 'bulletList', () => _toggleList(Attribute.ul), active: list == 'bullet'),
-          tool(Icons.format_list_numbered_rounded, 'numberList', () => _toggleList(Attribute.ol), active: list == 'ordered'),
-          tool(Icons.format_indent_increase_rounded, 'indent', () => _c.indentSelection(true)),
-          tool(Icons.format_indent_decrease_rounded, 'outdent', () => _c.indentSelection(false)),
+          tool(
+            Icons.format_list_bulleted_rounded,
+            'bulletList',
+            () => _toggleList(Attribute.ul),
+            active: list == 'bullet',
+          ),
+          tool(
+            Icons.format_list_numbered_rounded,
+            'numberList',
+            () => _toggleList(Attribute.ol),
+            active: list == 'ordered',
+          ),
+          tool(
+            Icons.format_indent_increase_rounded,
+            'indent',
+            () => _c.indentSelection(true),
+          ),
+          tool(
+            Icons.format_indent_decrease_rounded,
+            'outdent',
+            () => _c.indentSelection(false),
+          ),
           gap(),
           tool(
             Icons.format_textdirection_r_to_l_rounded,
             'directionRtl',
-            () => _c.formatSelection(Attribute.fromKeyValue('direction', 'rtl')),
+            () =>
+                _c.formatSelection(Attribute.fromKeyValue('direction', 'rtl')),
             active: style['direction']?.value == 'rtl',
           ),
           tool(
@@ -371,15 +454,11 @@ class _WordRibbonState extends State<WordRibbon> {
             'directionLtr',
             () => _c.formatSelection(Attribute.fromKeyValue('direction', null)),
           ),
-          tool(
-            Icons.format_clear_rounded,
-            'clearFormat',
-            () {
-              for (final attribute in _style.values.toList()) {
-                _c.formatSelection(Attribute.clone(attribute, null));
-              }
-            },
-          ),
+          tool(Icons.format_clear_rounded, 'clearFormat', () {
+            for (final attribute in _style.values.toList()) {
+              _c.formatSelection(Attribute.clone(attribute, null));
+            }
+          }),
         ];
 
         final insert = <Widget>[
@@ -430,18 +509,19 @@ class _WordRibbonState extends State<WordRibbon> {
             'pageBreak',
             () => _insertEmbed(const PageBreakBlockEmbed()),
           ),
-          tool(
-            Icons.event_rounded,
-            'insertDate',
-            () {
-              final now = DateTime.now();
-              final text =
-                  '${now.year}/${now.month.toString().padLeft(2, '0')}/${now.day.toString().padLeft(2, '0')}';
-              final selection = _c.selection;
-              final index = selection.isValid ? selection.extentOffset : 0;
-              _c.replaceText(index, 0, text, TextSelection.collapsed(offset: index + text.length));
-            },
-          ),
+          tool(Icons.event_rounded, 'insertDate', () {
+            final now = DateTime.now();
+            final text =
+                '${now.year}/${now.month.toString().padLeft(2, '0')}/${now.day.toString().padLeft(2, '0')}';
+            final selection = _c.selection;
+            final index = selection.isValid ? selection.extentOffset : 0;
+            _c.replaceText(
+              index,
+              0,
+              text,
+              TextSelection.collapsed(offset: index + text.length),
+            );
+          }),
         ];
 
         final layout = <Widget>[
@@ -489,7 +569,10 @@ class _WordRibbonState extends State<WordRibbon> {
                     children: [
                       for (var i = 0; i < tabs.length; i++)
                         Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 5),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 3,
+                            vertical: 5,
+                          ),
                           child: ChoiceChip(
                             key: ValueKey('ribbon-tab-$i'),
                             label: Text(tabs[i].$1),

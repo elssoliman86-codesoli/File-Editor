@@ -60,12 +60,16 @@ Future<NewPdfSpec?> showNewPdfDialog(BuildContext context) {
                   children: [
                     Expanded(child: Text(l10n.t('pagesCount'))),
                     IconButton(
-                      onPressed: pages > 1 ? () => setState(() => pages--) : null,
+                      onPressed: pages > 1
+                          ? () => setState(() => pages--)
+                          : null,
                       icon: const Icon(Icons.remove_circle_outline_rounded),
                     ),
                     SizedBox(width: 28, child: Center(child: Text('$pages'))),
                     IconButton(
-                      onPressed: pages < 50 ? () => setState(() => pages++) : null,
+                      onPressed: pages < 50
+                          ? () => setState(() => pages++)
+                          : null,
                       icon: const Icon(Icons.add_circle_outline_rounded),
                     ),
                   ],

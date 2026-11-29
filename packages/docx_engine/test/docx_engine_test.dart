@@ -134,7 +134,10 @@ void main() {
       {'insert': 'بعد\n'},
     ]);
     final xml = utf8.decode(
-      ZipDecoder().decodeBytes(saved.bytes).findFile('word/document.xml')!.content
+      ZipDecoder()
+              .decodeBytes(saved.bytes)
+              .findFile('word/document.xml')!
+              .content
           as List<int>,
     );
     expect(xml, contains('<w:tbl>'));
@@ -143,10 +146,13 @@ void main() {
 
     final reopened = engine.open(saved.bytes);
     final embed = reopened.operations.firstWhere(
-      (op) => op['insert'] is Map && (op['insert'] as Map).containsKey('midad-table'),
+      (op) =>
+          op['insert'] is Map &&
+          (op['insert'] as Map).containsKey('midad-table'),
     );
-    final data = jsonDecode((embed['insert'] as Map)['midad-table'] as String)
-        as Map<String, dynamic>;
+    final data = jsonDecode(
+      (embed['insert'] as Map)['midad-table'] as String,
+    ) as Map<String, dynamic>;
     final rows = data['rows'] as List;
     expect(rows, hasLength(2));
     expect((rows[0] as List)[0]['t'], 'الصنف');
@@ -168,14 +174,19 @@ void main() {
       {'insert': 'صفحة ٢\n'},
     ]);
     final xml = utf8.decode(
-      ZipDecoder().decodeBytes(saved.bytes).findFile('word/document.xml')!.content
+      ZipDecoder()
+              .decodeBytes(saved.bytes)
+              .findFile('word/document.xml')!
+              .content
           as List<int>,
     );
     expect(xml, contains('<w:br w:type="page"/>'));
     final reopened = engine.open(saved.bytes);
     expect(
       reopened.operations.any(
-        (op) => op['insert'] is Map && (op['insert'] as Map).containsKey('midad-pagebreak'),
+        (op) =>
+            op['insert'] is Map &&
+            (op['insert'] as Map).containsKey('midad-pagebreak'),
       ),
       isTrue,
     );

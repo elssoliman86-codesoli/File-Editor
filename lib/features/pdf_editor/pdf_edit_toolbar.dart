@@ -224,7 +224,8 @@ Future<TextMarkInput?> showTextMarkDialog(
                   children: [
                     IconButton(
                       onPressed: size > 6
-                          ? () => setState(() => size = (size - 1).clamp(6, 120))
+                          ? () =>
+                                setState(() => size = (size - 1).clamp(6, 120))
                           : null,
                       icon: const Icon(Icons.remove_circle_outline_rounded),
                     ),
@@ -239,7 +240,8 @@ Future<TextMarkInput?> showTextMarkDialog(
                     ),
                     IconButton(
                       onPressed: size < 120
-                          ? () => setState(() => size = (size + 1).clamp(6, 120))
+                          ? () =>
+                                setState(() => size = (size + 1).clamp(6, 120))
                           : null,
                       icon: const Icon(Icons.add_circle_outline_rounded),
                     ),

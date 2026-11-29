@@ -132,7 +132,9 @@ class DocxWriter {
         body.write(_tableXml(paragraph['table']));
         // Word needs a paragraph after a table when it ends the body or is
         // followed by another table.
-        final next = index + 1 < paragraphs.length ? paragraphs[index + 1] : null;
+        final next = index + 1 < paragraphs.length
+            ? paragraphs[index + 1]
+            : null;
         if (next == null || next['table'] != null) body.write('<w:p/>');
         continue;
       }
@@ -245,7 +247,6 @@ class DocxWriter {
     return '<w:p>$pPr$runs</w:p>';
   }
 
-
   /// Writes a `midad-table` embed (JSON) as a Word table.
   String _tableXml(dynamic source) {
     Map<String, dynamic> data;
@@ -275,7 +276,9 @@ class DocxWriter {
       'insideH',
       'insideV',
     ]) {
-      xml.write('<w:$side w:val="single" w:sz="4" w:space="0" w:color="9AA4B5"/>');
+      xml.write(
+        '<w:$side w:val="single" w:sz="4" w:space="0" w:color="9AA4B5"/>',
+      );
     }
     xml.write(
       '</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar>'
@@ -314,7 +317,9 @@ class DocxWriter {
       _ => null,
     };
     final size = halfPoints(cell['s'], 24);
-    final xml = StringBuffer('<w:tc><w:tcPr><w:tcW w:w="$width" w:type="dxa"/>');
+    final xml = StringBuffer(
+      '<w:tc><w:tcPr><w:tcW w:w="$width" w:type="dxa"/>',
+    );
     if (fill != null) {
       xml.write('<w:shd w:val="clear" w:color="auto" w:fill="$fill"/>');
     }
@@ -324,8 +329,10 @@ class DocxWriter {
       if (rtl) xml.write('<w:bidi/>');
       xml.write('<w:spacing w:before="0" w:after="0"/>');
       if (side != null) xml.write('<w:jc w:val="$side"/>');
-      xml.write('</w:pPr><w:r><w:rPr><w:rFonts w:ascii="Noto Naskh Arabic" '
-          'w:hAnsi="Noto Naskh Arabic" w:cs="Noto Naskh Arabic"/>');
+      xml.write(
+        '</w:pPr><w:r><w:rPr><w:rFonts w:ascii="Noto Naskh Arabic" '
+        'w:hAnsi="Noto Naskh Arabic" w:cs="Noto Naskh Arabic"/>',
+      );
       if (cell['b'] == true) xml.write('<w:b/><w:bCs/>');
       if (color != null) xml.write('<w:color w:val="$color"/>');
       xml.write('<w:sz w:val="$size"/><w:szCs w:val="$size"/>');
@@ -348,8 +355,10 @@ class DocxWriter {
         bytes[1] == 0x50 &&
         bytes[2] == 0x4E &&
         bytes[3] == 0x47) {
-      width = (bytes[16] << 24) | (bytes[17] << 16) | (bytes[18] << 8) | bytes[19];
-      height = (bytes[20] << 24) | (bytes[21] << 16) | (bytes[22] << 8) | bytes[23];
+      width =
+          (bytes[16] << 24) | (bytes[17] << 16) | (bytes[18] << 8) | bytes[19];
+      height =
+          (bytes[20] << 24) | (bytes[21] << 16) | (bytes[22] << 8) | bytes[23];
     } else if (bytes.length > 4 && bytes[0] == 0xFF && bytes[1] == 0xD8) {
       var i = 2;
       while (i + 9 < bytes.length) {

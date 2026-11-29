@@ -170,81 +170,82 @@ class _RichEditorPageState extends ConsumerState<RichEditorPage> {
           child: SafeArea(
             bottom: false,
             child: Column(
-            children: [
-              CompatibilityBanner(
-                message: l10n.t('docxEditNotice'),
-                onDetails: _showWarnings,
-              ),
-              if (_searchVisible)
-                SearchReplaceBar(
-                  source: _controller.document.toPlainText(),
-                  onChanged: (_) {},
-                  onNavigate: (match) => _controller.updateSelection(
-                    TextSelection(
-                      baseOffset: match.start,
-                      extentOffset: match.end,
-                    ),
-                    ChangeSource.local,
-                  ),
-                  onReplaceAll: _replaceAll,
-                  onClose: () {
-                    _searchVisible = false;
-                    _syncChrome();
-                  },
+              children: [
+                CompatibilityBanner(
+                  message: l10n.t('docxEditNotice'),
+                  onDetails: _showWarnings,
                 ),
-              Expanded(
-                child: Container(
-                  color: Theme.of(context).brightness == Brightness.dark
-                      ? const Color(0xFF111827)
-                      : const Color(0xFFE9EDF5),
-                  alignment: Alignment.topCenter,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 12,
+                if (_searchVisible)
+                  SearchReplaceBar(
+                    source: _controller.document.toPlainText(),
+                    onChanged: (_) {},
+                    onNavigate: (match) => _controller.updateSelection(
+                      TextSelection(
+                        baseOffset: match.start,
+                        extentOffset: match.end,
+                      ),
+                      ChangeSource.local,
                     ),
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 820),
-                      child: Material(
-                        color: Colors.white,
-                        elevation: 4,
-                        shadowColor: Colors.black26,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 28,
-                          ),
-                          child: QuillEditor(
-                            controller: _controller,
-                            focusNode: _focusNode,
-                            scrollController: _scrollController,
-                            config: QuillEditorConfig(
-                              scrollable: true,
-                              expands: true,
-                              maxContentWidth: 760,
-                              padding: const EdgeInsets.all(28),
-                              placeholder: l10n.t('selectTemplate'),
-                              customStyles: DefaultStyles(
-                                paragraph: DefaultTextBlockStyle(
-                                  TextStyle(
-                                    fontFamily: 'NotoNaskhArabic',
-                                    fontSize: ref
-                                        .watch(settingsProvider)
-                                        .editorFontSize,
-                                    color: Colors.black87,
-                                    height: 1.7,
+                    onReplaceAll: _replaceAll,
+                    onClose: () {
+                      _searchVisible = false;
+                      _syncChrome();
+                    },
+                  ),
+                Expanded(
+                  child: Container(
+                    color: Theme.of(context).brightness == Brightness.dark
+                        ? const Color(0xFF111827)
+                        : const Color(0xFFE9EDF5),
+                    alignment: Alignment.topCenter,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 12,
+                      ),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 820),
+                        child: Material(
+                          color: Colors.white,
+                          elevation: 4,
+                          shadowColor: Colors.black26,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 28,
+                            ),
+                            child: QuillEditor(
+                              controller: _controller,
+                              focusNode: _focusNode,
+                              scrollController: _scrollController,
+                              config: QuillEditorConfig(
+                                scrollable: true,
+                                expands: true,
+                                maxContentWidth: 760,
+                                padding: const EdgeInsets.all(28),
+                                placeholder: l10n.t('selectTemplate'),
+                                customStyles: DefaultStyles(
+                                  paragraph: DefaultTextBlockStyle(
+                                    TextStyle(
+                                      fontFamily: 'NotoNaskhArabic',
+                                      fontSize: ref
+                                          .watch(settingsProvider)
+                                          .editorFontSize,
+                                      color: Colors.black87,
+                                      height: 1.7,
+                                    ),
+                                    const HorizontalSpacing(0, 0),
+                                    const VerticalSpacing(0, 8),
+                                    const VerticalSpacing(0, 0),
+                                    null,
                                   ),
-                                  const HorizontalSpacing(0, 0),
-                                  const VerticalSpacing(0, 8),
-                                  const VerticalSpacing(0, 0),
-                                  null,
                                 ),
+                                embedBuilders: const [
+                                  _Base64ImageEmbedBuilder(),
+                                  TableEmbedBuilder(),
+                                  PageBreakEmbedBuilder(),
+                                ],
                               ),
-                              embedBuilders: const [
-                                _Base64ImageEmbedBuilder(),
-                                TableEmbedBuilder(),
-                                PageBreakEmbedBuilder(),
-                              ],
                             ),
                           ),
                         ),
@@ -252,39 +253,38 @@ class _RichEditorPageState extends ConsumerState<RichEditorPage> {
                     ),
                   ),
                 ),
-              ),
-              ListenableBuilder(
-                listenable: _chrome,
-                builder: (context, _) => AnimatedSize(
-                  duration: const Duration(milliseconds: 180),
-                  alignment: Alignment.bottomCenter,
-                  child: _chrome.visible
-                      ? WordRibbon(
-                          controller: _controller,
-                          rtl: ref.watch(settingsProvider).defaultRtl,
-                          onInsertImage: _insertImage,
-                        )
-                      : const SizedBox(width: double.infinity),
+                ListenableBuilder(
+                  listenable: _chrome,
+                  builder: (context, _) => AnimatedSize(
+                    duration: const Duration(milliseconds: 180),
+                    alignment: Alignment.bottomCenter,
+                    child: _chrome.visible
+                        ? WordRibbon(
+                            controller: _controller,
+                            rtl: ref.watch(settingsProvider).defaultRtl,
+                            onInsertImage: _insertImage,
+                          )
+                        : const SizedBox(width: double.infinity),
+                  ),
                 ),
-              ),
-              ListenableBuilder(
-                listenable: _chrome,
-                builder: (context, _) => _chrome.visible
-                    ? Container(
-                        color: Theme.of(context).colorScheme.surface,
-                        padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
-                        alignment: AlignmentDirectional.centerEnd,
-                        child: ValueListenableBuilder<TextStatistics>(
-                          valueListenable: _stats,
-                          builder: (context, stats, _) => Text(
-                            '${stats.words} ${l10n.t('words')} · ${stats.characters} ${l10n.t('characters')}',
-                            style: Theme.of(context).textTheme.bodySmall,
+                ListenableBuilder(
+                  listenable: _chrome,
+                  builder: (context, _) => _chrome.visible
+                      ? Container(
+                          color: Theme.of(context).colorScheme.surface,
+                          padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
+                          alignment: AlignmentDirectional.centerEnd,
+                          child: ValueListenableBuilder<TextStatistics>(
+                            valueListenable: _stats,
+                            builder: (context, stats, _) => Text(
+                              '${stats.words} ${l10n.t('words')} · ${stats.characters} ${l10n.t('characters')}',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
                           ),
-                        ),
-                      )
-                    : const SizedBox.shrink(),
-              ),
-            ],
+                        )
+                      : const SizedBox.shrink(),
+                ),
+              ],
             ),
           ),
         ),
@@ -294,57 +294,57 @@ class _RichEditorPageState extends ConsumerState<RichEditorPage> {
 
   PreferredSizeWidget _buildAppBar(AppLocalizations l10n) {
     return AppBar(
-          titleSpacing: 0,
-          title: TextField(
-            controller: _nameController,
-            decoration: const InputDecoration(
-              border: InputBorder.none,
-              fillColor: Colors.transparent,
-              filled: false,
-              isDense: true,
-            ),
-            style: const TextStyle(fontWeight: FontWeight.w700),
-            onChanged: (_) {
-              _renameTimer?.cancel();
-              _renameTimer = Timer(
-                const Duration(milliseconds: 600),
-                () => ref
-                    .read(workspaceProvider)
-                    .rename(widget.record, _nameController.text),
-              );
-            },
-          ),
-          actions: [
-            IconButton(
-              tooltip: l10n.t('search'),
-              onPressed: () {
-                _searchVisible = !_searchVisible;
-                _syncChrome();
-              },
-              icon: const Icon(Icons.search_rounded),
-            ),
-            IconButton(
-              tooltip: l10n.t('save'),
-              onPressed: _saving ? null : _saveDocx,
-              icon: _saving
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.save_outlined),
-            ),
-            PopupMenuButton<String>(
-              onSelected: _menuAction,
-              itemBuilder: (_) => [
-                PopupMenuItem(value: 'pdf', child: Text(l10n.t('exportPdf'))),
-                PopupMenuItem(value: 'txt', child: Text(l10n.t('exportTxt'))),
-                PopupMenuItem(value: 'share', child: Text(l10n.t('share'))),
-                PopupMenuItem(value: 'print', child: Text(l10n.t('print'))),
-              ],
-            ),
+      titleSpacing: 0,
+      title: TextField(
+        controller: _nameController,
+        decoration: const InputDecoration(
+          border: InputBorder.none,
+          fillColor: Colors.transparent,
+          filled: false,
+          isDense: true,
+        ),
+        style: const TextStyle(fontWeight: FontWeight.w700),
+        onChanged: (_) {
+          _renameTimer?.cancel();
+          _renameTimer = Timer(
+            const Duration(milliseconds: 600),
+            () => ref
+                .read(workspaceProvider)
+                .rename(widget.record, _nameController.text),
+          );
+        },
+      ),
+      actions: [
+        IconButton(
+          tooltip: l10n.t('search'),
+          onPressed: () {
+            _searchVisible = !_searchVisible;
+            _syncChrome();
+          },
+          icon: const Icon(Icons.search_rounded),
+        ),
+        IconButton(
+          tooltip: l10n.t('save'),
+          onPressed: _saving ? null : _saveDocx,
+          icon: _saving
+              ? const SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.save_outlined),
+        ),
+        PopupMenuButton<String>(
+          onSelected: _menuAction,
+          itemBuilder: (_) => [
+            PopupMenuItem(value: 'pdf', child: Text(l10n.t('exportPdf'))),
+            PopupMenuItem(value: 'txt', child: Text(l10n.t('exportTxt'))),
+            PopupMenuItem(value: 'share', child: Text(l10n.t('share'))),
+            PopupMenuItem(value: 'print', child: Text(l10n.t('print'))),
           ],
-        );
+        ),
+      ],
+    );
   }
 
   Future<void> _insertImage() async {

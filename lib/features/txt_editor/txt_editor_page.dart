@@ -173,140 +173,142 @@ class _TxtEditorPageState extends ConsumerState<TxtEditorPage> {
               bar: _buildAppBar(l10n),
               reserveSpace: _focus.hasFocus || _search,
               child: SafeArea(
-              child: Column(
-                children: [
-                  if (_isMarkdown)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-                      child: SegmentedButton<bool>(
-                        showSelectedIcon: false,
-                        segments: [
-                          ButtonSegment(
-                            value: false,
-                            icon: const Icon(Icons.edit_outlined),
-                            label: Text(l10n.t('edit')),
-                          ),
-                          ButtonSegment(
-                            value: true,
-                            icon: const Icon(Icons.visibility_outlined),
-                            label: Text(l10n.t('preview')),
-                          ),
-                        ],
-                        selected: {_preview},
-                        onSelectionChanged: (value) =>
-                            setState(() => _preview = value.first),
+                child: Column(
+                  children: [
+                    if (_isMarkdown)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+                        child: SegmentedButton<bool>(
+                          showSelectedIcon: false,
+                          segments: [
+                            ButtonSegment(
+                              value: false,
+                              icon: const Icon(Icons.edit_outlined),
+                              label: Text(l10n.t('edit')),
+                            ),
+                            ButtonSegment(
+                              value: true,
+                              icon: const Icon(Icons.visibility_outlined),
+                              label: Text(l10n.t('preview')),
+                            ),
+                          ],
+                          selected: {_preview},
+                          onSelectionChanged: (value) =>
+                              setState(() => _preview = value.first),
+                        ),
                       ),
-                    ),
-                  if (_search && !_preview)
-                    SearchReplaceBar(
-                      source: _textController.text,
-                      onChanged: (_) {},
-                      onNavigate: (match) =>
-                          _textController.selection = TextSelection(
-                            baseOffset: match.start,
-                            extentOffset: match.end,
-                          ),
-                      onReplaceAll: (request) {
-                        final result = const TextSearchEngine().replaceAll(
-                          _textController.text,
-                          request.query,
-                          request.replacement,
-                          options: request.options,
-                        );
-                        _setText(result);
-                      },
-                      onClose: () {
-                        _search = false;
-                        _syncChrome();
-                      },
-                    ),
-                  Expanded(
-                    child: Container(
-                      color: Theme.of(context).brightness == Brightness.dark
-                          ? const Color(0xFF0D1424)
-                          : Colors.white,
-                      child: _preview
-                          ? MarkdownPreview(
-                              data: _textController.text,
-                              rtl: _rtl,
-                            )
-                          : _wrap
-                          ? TextField(
-                              controller: _textController,
-                              focusNode: _focus,
-                              scrollController: _scrollController,
-                              maxLines: null,
-                              expands: true,
-                              textAlignVertical: TextAlignVertical.top,
-                              textDirection: _rtl
-                                  ? TextDirection.rtl
-                                  : TextDirection.ltr,
-                              textAlign: _rtl
-                                  ? TextAlign.right
-                                  : TextAlign.left,
-                              keyboardType: TextInputType.multiline,
-                              style: TextStyle(
-                                fontFamily: 'NotoNaskhArabic',
-                                fontSize: 18,
-                                height: 1.7,
-                                color: Theme.of(context).colorScheme.onSurface,
-                              ),
-                              decoration: InputDecoration(
-                                contentPadding: const EdgeInsets.all(20),
-                                border: InputBorder.none,
-                                filled: false,
-                                hintText: l10n.t('notes'),
-                                hintTextDirection: _rtl
+                    if (_search && !_preview)
+                      SearchReplaceBar(
+                        source: _textController.text,
+                        onChanged: (_) {},
+                        onNavigate: (match) =>
+                            _textController.selection = TextSelection(
+                              baseOffset: match.start,
+                              extentOffset: match.end,
+                            ),
+                        onReplaceAll: (request) {
+                          final result = const TextSearchEngine().replaceAll(
+                            _textController.text,
+                            request.query,
+                            request.replacement,
+                            options: request.options,
+                          );
+                          _setText(result);
+                        },
+                        onClose: () {
+                          _search = false;
+                          _syncChrome();
+                        },
+                      ),
+                    Expanded(
+                      child: Container(
+                        color: Theme.of(context).brightness == Brightness.dark
+                            ? const Color(0xFF0D1424)
+                            : Colors.white,
+                        child: _preview
+                            ? MarkdownPreview(
+                                data: _textController.text,
+                                rtl: _rtl,
+                              )
+                            : _wrap
+                            ? TextField(
+                                controller: _textController,
+                                focusNode: _focus,
+                                scrollController: _scrollController,
+                                maxLines: null,
+                                expands: true,
+                                textAlignVertical: TextAlignVertical.top,
+                                textDirection: _rtl
                                     ? TextDirection.rtl
                                     : TextDirection.ltr,
-                              ),
-                            )
-                          : SingleChildScrollView(
-                              scrollDirection: Axis.horizontal,
-                              child: ConstrainedBox(
-                                constraints: const BoxConstraints(
-                                  minWidth: 1600,
+                                textAlign: _rtl
+                                    ? TextAlign.right
+                                    : TextAlign.left,
+                                keyboardType: TextInputType.multiline,
+                                style: TextStyle(
+                                  fontFamily: 'NotoNaskhArabic',
+                                  fontSize: 18,
+                                  height: 1.7,
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurface,
                                 ),
-                                child: TextField(
-                                  controller: _textController,
-                                  focusNode: _focus,
-                                  scrollController: _scrollController,
-                                  maxLines: null,
-                                  textAlignVertical: TextAlignVertical.top,
-                                  textDirection: _rtl
+                                decoration: InputDecoration(
+                                  contentPadding: const EdgeInsets.all(20),
+                                  border: InputBorder.none,
+                                  filled: false,
+                                  hintText: l10n.t('notes'),
+                                  hintTextDirection: _rtl
                                       ? TextDirection.rtl
                                       : TextDirection.ltr,
-                                  textAlign: _rtl
-                                      ? TextAlign.right
-                                      : TextAlign.left,
-                                  keyboardType: TextInputType.multiline,
-                                  style: const TextStyle(
-                                    fontFamily: 'NotoNaskhArabic',
-                                    fontSize: 18,
-                                    height: 1.7,
+                                ),
+                              )
+                            : SingleChildScrollView(
+                                scrollDirection: Axis.horizontal,
+                                child: ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    minWidth: 1600,
                                   ),
-                                  decoration: const InputDecoration(
-                                    contentPadding: EdgeInsets.all(20),
-                                    border: InputBorder.none,
-                                    filled: false,
+                                  child: TextField(
+                                    controller: _textController,
+                                    focusNode: _focus,
+                                    scrollController: _scrollController,
+                                    maxLines: null,
+                                    textAlignVertical: TextAlignVertical.top,
+                                    textDirection: _rtl
+                                        ? TextDirection.rtl
+                                        : TextDirection.ltr,
+                                    textAlign: _rtl
+                                        ? TextAlign.right
+                                        : TextAlign.left,
+                                    keyboardType: TextInputType.multiline,
+                                    style: const TextStyle(
+                                      fontFamily: 'NotoNaskhArabic',
+                                      fontSize: 18,
+                                      height: 1.7,
+                                    ),
+                                    decoration: const InputDecoration(
+                                      contentPadding: EdgeInsets.all(20),
+                                      border: InputBorder.none,
+                                      filled: false,
+                                    ),
                                   ),
                                 ),
                               ),
-                            ),
+                      ),
                     ),
-                  ),
-                  ValueListenableBuilder<TextStatistics>(
-                    valueListenable: _stats,
-                    builder: (context, stats, _) => _StatusBar(
-                      stats: stats,
-                      encoding: _encoding,
-                      eol: _eol,
-                      onEncoding: _changeEncoding,
-                      onEol: (value) => setState(() => _eol = value),
+                    ValueListenableBuilder<TextStatistics>(
+                      valueListenable: _stats,
+                      builder: (context, stats, _) => _StatusBar(
+                        stats: stats,
+                        encoding: _encoding,
+                        eol: _eol,
+                        onEncoding: _changeEncoding,
+                        onEol: (value) => setState(() => _eol = value),
+                      ),
                     ),
-                  ),
-                ],
-              ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -317,72 +319,69 @@ class _TxtEditorPageState extends ConsumerState<TxtEditorPage> {
 
   PreferredSizeWidget _buildAppBar(AppLocalizations l10n) {
     return AppBar(
-              titleSpacing: 0,
-              title: TextField(
-                controller: _nameController,
-                decoration: const InputDecoration(
-                  border: InputBorder.none,
-                  filled: false,
-                  isDense: true,
-                ),
-                style: const TextStyle(fontWeight: FontWeight.w700),
-                onChanged: (_) {
-                  _renameTimer?.cancel();
-                  _renameTimer = Timer(
-                    const Duration(milliseconds: 600),
-                    () => ref
-                        .read(workspaceProvider)
-                        .rename(widget.record, _nameController.text),
-                  );
-                },
-              ),
-              actions: [
-                if (!_preview) ...[
-                  IconButton(
-                    tooltip: l10n.t('undo'),
-                    onPressed: _history.canUndo ? _undo : null,
-                    icon: const Icon(Icons.undo_rounded),
-                  ),
-                  IconButton(
-                    tooltip: l10n.t('redo'),
-                    onPressed: _history.canRedo ? _redo : null,
-                    icon: const Icon(Icons.redo_rounded),
-                  ),
-                  IconButton(
-                    tooltip: l10n.t('search'),
-                    onPressed: () {
-                      _search = !_search;
-                      _syncChrome();
-                    },
-                    icon: const Icon(Icons.search_rounded),
-                  ),
-                ],
-                IconButton(
-                  tooltip: l10n.t('save'),
-                  onPressed: _saving ? null : _saveTxt,
-                  icon: const Icon(Icons.save_outlined),
-                ),
-                PopupMenuButton<String>(
-                  onSelected: _menu,
-                  itemBuilder: (_) => [
-                    PopupMenuItem(
-                      value: 'pdf',
-                      child: Text(l10n.t('exportPdf')),
-                    ),
-                    PopupMenuItem(value: 'share', child: Text(l10n.t('share'))),
-                    PopupMenuItem(value: 'print', child: Text(l10n.t('print'))),
-                    PopupMenuItem(
-                      value: 'rtl',
-                      child: Text(_rtl ? l10n.t('ltr') : l10n.t('rtl')),
-                    ),
-                    PopupMenuItem(
-                      value: 'wrap',
-                      child: Text('Word wrap: ${_wrap ? 'ON' : 'OFF'}'),
-                    ),
-                  ],
-                ),
-              ],
-            );
+      titleSpacing: 0,
+      title: TextField(
+        controller: _nameController,
+        decoration: const InputDecoration(
+          border: InputBorder.none,
+          filled: false,
+          isDense: true,
+        ),
+        style: const TextStyle(fontWeight: FontWeight.w700),
+        onChanged: (_) {
+          _renameTimer?.cancel();
+          _renameTimer = Timer(
+            const Duration(milliseconds: 600),
+            () => ref
+                .read(workspaceProvider)
+                .rename(widget.record, _nameController.text),
+          );
+        },
+      ),
+      actions: [
+        if (!_preview) ...[
+          IconButton(
+            tooltip: l10n.t('undo'),
+            onPressed: _history.canUndo ? _undo : null,
+            icon: const Icon(Icons.undo_rounded),
+          ),
+          IconButton(
+            tooltip: l10n.t('redo'),
+            onPressed: _history.canRedo ? _redo : null,
+            icon: const Icon(Icons.redo_rounded),
+          ),
+          IconButton(
+            tooltip: l10n.t('search'),
+            onPressed: () {
+              _search = !_search;
+              _syncChrome();
+            },
+            icon: const Icon(Icons.search_rounded),
+          ),
+        ],
+        IconButton(
+          tooltip: l10n.t('save'),
+          onPressed: _saving ? null : _saveTxt,
+          icon: const Icon(Icons.save_outlined),
+        ),
+        PopupMenuButton<String>(
+          onSelected: _menu,
+          itemBuilder: (_) => [
+            PopupMenuItem(value: 'pdf', child: Text(l10n.t('exportPdf'))),
+            PopupMenuItem(value: 'share', child: Text(l10n.t('share'))),
+            PopupMenuItem(value: 'print', child: Text(l10n.t('print'))),
+            PopupMenuItem(
+              value: 'rtl',
+              child: Text(_rtl ? l10n.t('ltr') : l10n.t('rtl')),
+            ),
+            PopupMenuItem(
+              value: 'wrap',
+              child: Text('Word wrap: ${_wrap ? 'ON' : 'OFF'}'),
+            ),
+          ],
+        ),
+      ],
+    );
   }
 
   void _setText(String value) {

@@ -117,7 +117,9 @@ class WordBlocks {
       amount(formula, bg: bg),
     ];
     var next = rows + 1;
-    table.rows.add(total(_t(rtl, 'الإجمالي الفرعي', 'Subtotal'), '=SUM(E2:E$lastItem)'));
+    table.rows.add(
+      total(_t(rtl, 'الإجمالي الفرعي', 'Subtotal'), '=SUM(E2:E$lastItem)'),
+    );
     if (tax) {
       table.rows.add(total(_t(rtl, 'الضريبة 14%', 'Tax 14%'), '=E$next*0.14'));
       next++;
@@ -148,7 +150,9 @@ class WordBlocks {
       table.rows[r][2] = const TableCellData(align: 'center');
       if (r.isEven) {
         for (var c = 0; c < 3; c++) {
-          table.rows[r][c] = table.rows[r][c].copyWith(background: () => '#F3F6FC');
+          table.rows[r][c] = table.rows[r][c].copyWith(
+            background: () => '#F3F6FC',
+          );
         }
       }
     }
@@ -157,7 +161,12 @@ class WordBlocks {
 
   /// Items list: #, item, quantity, notes.
   static TableData itemsTable(bool rtl, {int rows = 8}) {
-    final table = TableData.blank(rows + 1, 4, rtl: rtl, headerColor: '#0F766E');
+    final table = TableData.blank(
+      rows + 1,
+      4,
+      rtl: rtl,
+      headerColor: '#0F766E',
+    );
     final head = [
       '#',
       _t(rtl, 'الصنف', 'Item'),
@@ -181,45 +190,150 @@ class WordBlocks {
   // --- Whole documents --------------------------------------------------
 
   static List<Map<String, dynamic>> invoiceDocument(bool rtl) => [
-    ..._para(_t(rtl, 'فاتورة', 'Invoice'), bold: true, size: 28, color: _navy, rtl: rtl, align: 'center'),
-    ..._para(_t(rtl, 'رقم الفاتورة: INV-0001', 'Invoice no: INV-0001'), rtl: rtl),
-    ..._para(_t(rtl, 'تاريخ الإصدار: [التاريخ]', 'Issue date: [date]'), rtl: rtl),
+    ..._para(
+      _t(rtl, 'فاتورة', 'Invoice'),
+      bold: true,
+      size: 28,
+      color: _navy,
+      rtl: rtl,
+      align: 'center',
+    ),
+    ..._para(
+      _t(rtl, 'رقم الفاتورة: INV-0001', 'Invoice no: INV-0001'),
+      rtl: rtl,
+    ),
+    ..._para(
+      _t(rtl, 'تاريخ الإصدار: [التاريخ]', 'Issue date: [date]'),
+      rtl: rtl,
+    ),
     ..._para(''),
-    ..._para(_t(rtl, 'بيانات المورد', 'Supplier'), bold: true, size: 18, rtl: rtl),
-    ..._para(_t(rtl, 'الاسم: [اسم النشاط]  |  العنوان: [العنوان]  |  الرقم الضريبي: [الرقم]', 'Name: [business]  |  Address: [address]  |  Tax ID: [id]'), rtl: rtl),
-    ..._para(_t(rtl, 'بيانات العميل', 'Bill to'), bold: true, size: 18, rtl: rtl),
-    ..._para(_t(rtl, 'الاسم: [اسم العميل]  |  العنوان: [العنوان]', 'Name: [customer]  |  Address: [address]'), rtl: rtl),
+    ..._para(
+      _t(rtl, 'بيانات المورد', 'Supplier'),
+      bold: true,
+      size: 18,
+      rtl: rtl,
+    ),
+    ..._para(
+      _t(
+        rtl,
+        'الاسم: [اسم النشاط]  |  العنوان: [العنوان]  |  الرقم الضريبي: [الرقم]',
+        'Name: [business]  |  Address: [address]  |  Tax ID: [id]',
+      ),
+      rtl: rtl,
+    ),
+    ..._para(
+      _t(rtl, 'بيانات العميل', 'Bill to'),
+      bold: true,
+      size: 18,
+      rtl: rtl,
+    ),
+    ..._para(
+      _t(
+        rtl,
+        'الاسم: [اسم العميل]  |  العنوان: [العنوان]',
+        'Name: [customer]  |  Address: [address]',
+      ),
+      rtl: rtl,
+    ),
     ..._para(''),
     embed(invoiceTable(rtl)),
     ..._para(''),
-    ..._para(_t(rtl, 'طريقة الدفع: [تحويل بنكي / نقدي]', 'Payment: [bank transfer / cash]'), rtl: rtl),
-    ..._para(_t(rtl, 'شكراً لتعاملكم معنا.', 'Thank you for your business.'), rtl: rtl, align: 'center'),
+    ..._para(
+      _t(
+        rtl,
+        'طريقة الدفع: [تحويل بنكي / نقدي]',
+        'Payment: [bank transfer / cash]',
+      ),
+      rtl: rtl,
+    ),
+    ..._para(
+      _t(rtl, 'شكراً لتعاملكم معنا.', 'Thank you for your business.'),
+      rtl: rtl,
+      align: 'center',
+    ),
   ];
 
   static List<Map<String, dynamic>> priceListDocument(bool rtl) => [
-    ..._para(_t(rtl, 'قائمة الأسعار', 'Price list'), bold: true, size: 28, color: _navy, rtl: rtl, align: 'center'),
-    ..._para(_t(rtl, 'سارية من: [التاريخ]', 'Valid from: [date]'), rtl: rtl, align: 'center'),
+    ..._para(
+      _t(rtl, 'قائمة الأسعار', 'Price list'),
+      bold: true,
+      size: 28,
+      color: _navy,
+      rtl: rtl,
+      align: 'center',
+    ),
+    ..._para(
+      _t(rtl, 'سارية من: [التاريخ]', 'Valid from: [date]'),
+      rtl: rtl,
+      align: 'center',
+    ),
     ..._para(''),
     embed(priceTable(rtl)),
     ..._para(''),
-    ..._para(_t(rtl, 'الأسعار شاملة / غير شاملة الضريبة.', 'Prices include / exclude tax.'), rtl: rtl),
+    ..._para(
+      _t(
+        rtl,
+        'الأسعار شاملة / غير شاملة الضريبة.',
+        'Prices include / exclude tax.',
+      ),
+      rtl: rtl,
+    ),
   ];
 
   static List<Map<String, dynamic>> itemsListDocument(bool rtl) => [
-    ..._para(_t(rtl, 'قائمة الأصناف', 'Items list'), bold: true, size: 28, color: _navy, rtl: rtl, align: 'center'),
+    ..._para(
+      _t(rtl, 'قائمة الأصناف', 'Items list'),
+      bold: true,
+      size: 28,
+      color: _navy,
+      rtl: rtl,
+      align: 'center',
+    ),
     ..._para(''),
     embed(itemsTable(rtl)),
     ..._para(''),
   ];
 
   static List<Map<String, dynamic>> quotationDocument(bool rtl) => [
-    ..._para(_t(rtl, 'عرض سعر', 'Quotation'), bold: true, size: 28, color: _navy, rtl: rtl, align: 'center'),
-    ..._para(_t(rtl, 'رقم العرض: Q-0001  |  صالح حتى: [التاريخ]', 'Quote no: Q-0001  |  Valid until: [date]'), rtl: rtl),
-    ..._para(_t(rtl, 'السادة / [اسم العميل] المحترمين', 'To: [customer]'), bold: true, rtl: rtl),
-    ..._para(_t(rtl, 'نتشرف بتقديم عرض السعر التالي:', 'We are pleased to offer the following:'), rtl: rtl),
+    ..._para(
+      _t(rtl, 'عرض سعر', 'Quotation'),
+      bold: true,
+      size: 28,
+      color: _navy,
+      rtl: rtl,
+      align: 'center',
+    ),
+    ..._para(
+      _t(
+        rtl,
+        'رقم العرض: Q-0001  |  صالح حتى: [التاريخ]',
+        'Quote no: Q-0001  |  Valid until: [date]',
+      ),
+      rtl: rtl,
+    ),
+    ..._para(
+      _t(rtl, 'السادة / [اسم العميل] المحترمين', 'To: [customer]'),
+      bold: true,
+      rtl: rtl,
+    ),
+    ..._para(
+      _t(
+        rtl,
+        'نتشرف بتقديم عرض السعر التالي:',
+        'We are pleased to offer the following:',
+      ),
+      rtl: rtl,
+    ),
     ..._para(''),
     embed(invoiceTable(rtl, items: 6)),
     ..._para(''),
-    ..._para(_t(rtl, 'الشروط: [مدة التوريد، طريقة الدفع، الضمان]', 'Terms: [delivery, payment, warranty]'), rtl: rtl),
+    ..._para(
+      _t(
+        rtl,
+        'الشروط: [مدة التوريد، طريقة الدفع، الضمان]',
+        'Terms: [delivery, payment, warranty]',
+      ),
+      rtl: rtl,
+    ),
   ];
 }

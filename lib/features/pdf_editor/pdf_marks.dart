@@ -182,7 +182,8 @@ class ShapeMark extends PdfMark {
     if (kind == ShapeKind.line || kind == ShapeKind.arrow) {
       return _distanceToSegment(point, from, to) <= reach;
     }
-    if (kind == ShapeKind.whiteout) return bounds.inflate(tolerance).contains(point);
+    if (kind == ShapeKind.whiteout)
+      return bounds.inflate(tolerance).contains(point);
     final rect = bounds;
     // Hollow shapes are picked by their outline, not by their empty interior.
     final outer = rect.inflate(reach);
@@ -286,10 +287,7 @@ class TextMark extends PdfMark {
       textDirection: looksRtl(text) ? TextDirection.rtl : TextDirection.ltr,
     );
     // A fixed width makes alignment meaningful inside the box.
-    painter.layout(
-      minWidth: width == null ? 0 : maxWidth,
-      maxWidth: maxWidth,
-    );
+    painter.layout(minWidth: width == null ? 0 : maxWidth, maxWidth: maxWidth);
     return painter;
   }
 
