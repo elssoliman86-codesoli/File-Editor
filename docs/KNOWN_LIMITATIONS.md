@@ -13,3 +13,20 @@
 11. `packages/arabic_text` and `packages/document_core` have no tests yet; CI reports a warning for each instead of failing. Only `docx_engine` (4 tests), `txt_engine` (10) and the app (1 smoke test) are covered.
 12. The app module still applies the Kotlin Gradle Plugin. Flutter 3.50 prints a warning that this will fail in a future release; migrating to AGP built-in Kotlin means dropping `org.jetbrains.kotlin.android` and `android.builtInKotlin=false`, and needs its own verification.
 13. With file_picker 13 the picker returns a private cache copy. Only a `content://` URI is recorded as a document's source, so a picked file is not written back to its original location.
+
+## Word tables and PDF editing (v0.2.0)
+
+- Tables are stored in the document as one block and written to DOCX as real
+  Word tables (cell colours, bold, alignment, header row, formulas computed and
+  saved as values). Merged cells, borders styles and column widths are not
+  editable yet; tables from other DOCX files keep text and shading only.
+- A page break is a real DOCX page break. Headers/footers and page numbers are
+  not editable.
+- PDF editing flattens only the pages that carry marks (text/shapes/ink become
+  part of the page image, so those pages lose selectable text). Pages without
+  marks are copied untouched. Added blank pages keep the neighbouring page size.
+- New PDFs are created blank with the chosen paper size; typed text is part of
+  the page image after saving, not live text.
+- The app has one package id (`com.elssoliman.midad`) and one signing key for
+  debug and release builds, so installing any build updates the same app.
+  An older copy installed with the former `.debug` id must be uninstalled once.
