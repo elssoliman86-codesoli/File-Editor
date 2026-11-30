@@ -17,4 +17,4 @@ jobs:
           flutter pub get > /dev/null
           P=$(ls -d $HOME/.pub-cache/hosted/pub.dev/pdfrx-3* | head -1)
           echo "PDFRX=$P"
-          grep -rn -i "doubletap\|double tap\|onGeneralTap\|enableZoom\|scaleEnabled" $P/lib | cut -c1-200 | head -40
+          sed -n 1590,1640p $P/lib/src/widgets/pdf_viewer_params.dart; sed -n 4020,4060p $P/lib/src/widgets/pdf_viewer.dart; sed -n 1835,1860p $P/lib/src/widgets/pdf_viewer_params.dart
