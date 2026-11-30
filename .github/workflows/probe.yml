@@ -1,0 +1,20 @@
+name: probe-api
+on:
+  push:
+    paths: ['.github/workflows/probe.yml']
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
+        with: {distribution: temurin, java-version: '17'}
+      - uses: subosito/flutter-action@v2
+        with: {flutter-version: '3.50.1', channel: stable, cache: true}
+      - name: Probe pdfrx
+        run: |
+          bash tools/fetch_fonts.sh
+          flutter pub get > /dev/null
+          P=$(ls -d $HOME/.pub-cache/hosted/pub.dev/pdfrx-3* | head -1)
+          echo "PDFRX=$P"
+          grep -rn -i "doubletap\|double tap\|onGeneralTap\|enableZoom\|scaleEnabled" $P/lib | cut -c1-200 | head -40
