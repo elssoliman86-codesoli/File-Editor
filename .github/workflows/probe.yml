@@ -17,5 +17,8 @@ jobs:
           flutter pub get > /dev/null
           P=$(ls -d $HOME/.pub-cache/hosted/pub.dev/pdfrx-3* | head -1)
           echo "PDFRX=$P"
-          grep -n "oom\|Zoom\|fit\|Fit\|viewSize\|minScale" $P/lib/src/widgets/pdf_viewer_params.dart | cut -c1-170 | head -60
-          echo "=== controller"; grep -n "viewSize\|get \(.*\)Zoom\|fitZoom\|coverZoom\|Future<void> setZoom\|Future<void> goTo\|alternativeFitScale\|minScale\|calcFit" $P/lib/src/widgets/pdf_viewer.dart | cut -c1-170 | head -50
+          sed -n 105,135p $P/lib/src/widgets/pdf_viewer_params.dart
+          echo "=== fit mode"; grep -n "class\|enum\|static\|const\|factory\|  [a-z]*,$" $P/lib/src/widgets/layout/pdf_fit_mode.dart | cut -c1-170 | head -50
+          ls $P/lib/src/widgets/layout/
+          grep -n "fitMode\|PdfFitMode" -r $P/lib/src/widgets/layout/*.dart | cut -c1-170 | head -30
+          echo "=== initial zoom use"; grep -n "calculateInitialZoom\|PdfViewerCalculateZoomFunction" -r $P/lib | cut -c1-170 | head
