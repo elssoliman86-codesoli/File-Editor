@@ -122,12 +122,9 @@ class _PdfViewerPageState extends ConsumerState<PdfViewerPage> {
       pageImageColorFilter: _night ? _invert : null,
       maxImageBytesCachedOnMemory: 64 * 1024 * 1024,
       panEnabled: pan,
-      // Open at the page width in landscape (the whole page would otherwise be
-      // a small strip in the middle); portrait keeps the fit-to-screen view.
-      calculateInitialZoom: (document, controller, fitZoom, coverZoom) =>
-          controller.viewSize.width > controller.viewSize.height
-          ? coverZoom
-          : fitZoom,
+      // Every page fills the screen width, so a landscape phone shows readable
+      // text instead of a small whole-page thumbnail.
+      layoutStrategy: const SequentialPagesLayout(fitMode: PdfFitMode.fill),
       pagePaintCallbacks: [_searcher.pageTextMatchPaintCallback],
       pageOverlaysBuilder: overlays ? _pageOverlays : null,
       onPageChanged: (pageNumber) => _pageNumber.value = pageNumber ?? 1,
