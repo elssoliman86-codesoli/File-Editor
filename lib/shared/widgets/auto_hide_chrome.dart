@@ -7,10 +7,7 @@ import 'package:flutter/services.dart';
 /// is toggled by the user (double tap, focus-mode button); it only hides by
 /// itself when an [idle] time is given.
 class ChromeController extends ChangeNotifier {
-  ChromeController({
-    this.idle,
-    this.immersive = false,
-  });
+  ChromeController({this.idle, this.immersive = false});
 
   final Duration? idle;
 
