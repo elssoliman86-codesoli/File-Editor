@@ -122,6 +122,12 @@ class _PdfViewerPageState extends ConsumerState<PdfViewerPage> {
       pageImageColorFilter: _night ? _invert : null,
       maxImageBytesCachedOnMemory: 64 * 1024 * 1024,
       panEnabled: pan,
+      // Open at the page width in landscape (the whole page would otherwise be
+      // a small strip in the middle); portrait keeps the fit-to-screen view.
+      calculateInitialZoom: (document, controller, fitZoom, coverZoom) =>
+          controller.viewSize.width > controller.viewSize.height
+          ? coverZoom
+          : fitZoom,
       pagePaintCallbacks: [_searcher.pageTextMatchPaintCallback],
       pageOverlaysBuilder: overlays ? _pageOverlays : null,
       onPageChanged: (pageNumber) => _pageNumber.value = pageNumber ?? 1,
@@ -686,7 +692,7 @@ class _PdfViewerPageState extends ConsumerState<PdfViewerPage> {
         borderRadius: BorderRadius.circular(28),
         elevation: 8,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+          padding: const EdgeInsets.symmetric(horizontal: 4),
           child: ValueListenableBuilder<int>(
             valueListenable: _pageCount,
             builder: (context, count, _) => ValueListenableBuilder<int>(
@@ -702,6 +708,7 @@ class _PdfViewerPageState extends ConsumerState<PdfViewerPage> {
                         );
                       }
                     },
+                    visualDensity: VisualDensity.compact,
                     icon: const Icon(Icons.chevron_right_rounded),
                   ),
                   InkWell(
@@ -710,6 +717,8 @@ class _PdfViewerPageState extends ConsumerState<PdfViewerPage> {
                       padding: const EdgeInsets.all(10),
                       child: Text(
                         '$page / ${count == 0 ? '…' : count}',
+                        // The numbers must read "1 / 3" even in an RTL app.
+                        textDirection: TextDirection.ltr,
                         style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
                     ),
@@ -722,18 +731,21 @@ class _PdfViewerPageState extends ConsumerState<PdfViewerPage> {
                         );
                       }
                     },
+                    visualDensity: VisualDensity.compact,
                     icon: const Icon(Icons.chevron_left_rounded),
                   ),
                   IconButton(
                     onPressed: () {
                       if (_controller.isReady) _controller.zoomDown();
                     },
+                    visualDensity: VisualDensity.compact,
                     icon: const Icon(Icons.zoom_out_rounded),
                   ),
                   IconButton(
                     onPressed: () {
                       if (_controller.isReady) _controller.zoomUp();
                     },
+                    visualDensity: VisualDensity.compact,
                     icon: const Icon(Icons.zoom_in_rounded),
                   ),
                 ],
