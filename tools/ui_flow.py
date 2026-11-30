@@ -37,9 +37,20 @@ def back():
     time.sleep(1.5)
 
 
+HOME = "سيُنشئ مِداد"  # subtitle of the home hero card (titles may also say "مستند جديد")
+
+
+def go_home():
+    for _ in range(5):
+        if has(HOME):
+            return True
+        back()
+    return has(HOME)
+
+
 def create(kind_label):
-    expect(wait_for("مستند جديد"), "home shows the new-document button")
-    tap("مستند جديد")
+    expect(wait_for(HOME), "home shows the new-document button")
+    tap(HOME)
     time.sleep(2)
     expect(has(kind_label), f"sheet lists {kind_label}")
     tap(kind_label)
@@ -75,13 +86,12 @@ if tap("الوصف", required=False):
     expect(has("تحرير الجدول") or has("صف العناوين", "إضافة صف"), "tapping the table opens the table editor")
     back()
     time.sleep(1)
-back()
-back() if not has("مستند جديد") else None
+go_home()
 time.sleep(2)
 
 # 2b. New PDF from scratch, then add a page
-expect(wait_for("مستند جديد"), "home is back before creating a PDF")
-tap("مستند جديد")
+expect(wait_for(HOME), "home is back before creating a PDF")
+tap(HOME)
 time.sleep(2)
 expect(has("PDF جديد"), "the new-document sheet offers a new PDF")
 tap("PDF جديد")
@@ -98,17 +108,14 @@ tap("تم")
 time.sleep(4)
 show("after adding a page")
 expect(has("تمت إضافة الصفحة") or has("تعديل PDF"), "page insertion finished without leaving the editor")
-back()
-time.sleep(1)
-back() if not has("مستند جديد") else None
+go_home()
 time.sleep(2)
 
 # 3. TXT
 create("مستند نصي")
 show("after creating TXT")
 expect(has("حفظ نسخة", "سطر", "كلمة"), "text editor opened after creating a document")
-back()
-back() if not has("مستند جديد") else None
+go_home()
 time.sleep(2)
 
 # 4. Markdown: type a heading, switch to preview, expect rendered text
