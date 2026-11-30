@@ -1,0 +1,16 @@
+name: probe-api
+on:
+  push:
+    paths: ['.github/workflows/probe.yml']
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: {flutter-version: '3.50.1', channel: stable, cache: true}
+      - name: Show formatter output
+        run: |
+          cp lib/shared/widgets/auto_hide_chrome.dart /tmp/a.dart
+          dart format /tmp/a.dart >/dev/null 2>&1
+          diff /tmp/a.dart lib/shared/widgets/auto_hide_chrome.dart || true
