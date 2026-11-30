@@ -241,6 +241,9 @@ class AppLocalizations {
     'pageAdded': 'تمت إضافة الصفحة',
     'pageAddFailed': 'تعذرت إضافة الصفحة',
     'savePdfNoMarks': 'حفظ نسخة PDF',
+    'focusMode': 'وضع التركيز (إخفاء القوائم)',
+    'pageThumbnails': 'مصغّرات الصفحات',
+    'focusHint': 'اضغط مرتين على الشاشة لإظهار القوائم',
   };
 
   static const _en = <String, String>{
@@ -464,6 +467,9 @@ class AppLocalizations {
     'pageAdded': 'Page added',
     'pageAddFailed': 'Could not add the page',
     'savePdfNoMarks': 'Save PDF copy',
+    'focusMode': 'Focus mode (hide bars)',
+    'pageThumbnails': 'Page thumbnails',
+    'focusHint': 'Double-tap the screen to bring the bars back',
   };
 }
 

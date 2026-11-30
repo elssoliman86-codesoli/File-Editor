@@ -166,7 +166,7 @@ class _RichEditorPageState extends ConsumerState<RichEditorPage> {
         body: AutoHideBar(
           controller: _chrome,
           bar: _buildAppBar(l10n),
-          reserveSpace: _focusNode.hasFocus || _searchVisible,
+          reserveSpace: true,
           child: SafeArea(
             bottom: false,
             child: Column(

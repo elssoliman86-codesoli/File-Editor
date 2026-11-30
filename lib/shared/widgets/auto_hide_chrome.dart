@@ -3,15 +3,16 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-/// Shows a top bar while the user is touching the screen and hides it after a
-/// few idle seconds, so documents get the whole screen.
+/// Shows or hides the top bar so documents can take the whole screen. The bar
+/// is toggled by the user (double tap, focus-mode button); it only hides by
+/// itself when an [idle] time is given.
 class ChromeController extends ChangeNotifier {
   ChromeController({
-    this.idle = const Duration(seconds: 4),
+    this.idle,
     this.immersive = false,
   });
 
-  final Duration idle;
+  final Duration? idle;
 
   /// Also hides the Android status and navigation bars while hidden.
   final bool immersive;
@@ -39,6 +40,14 @@ class ChromeController extends ChangeNotifier {
     _restart();
   }
 
+  void toggle() {
+    if (_visible) {
+      hide();
+    } else {
+      show();
+    }
+  }
+
   void hide() {
     if (_frozen) return;
     _timer?.cancel();
@@ -47,8 +56,9 @@ class ChromeController extends ChangeNotifier {
 
   void _restart() {
     _timer?.cancel();
-    if (_frozen) return;
-    _timer = Timer(idle, hide);
+    final wait = idle;
+    if (_frozen || wait == null) return;
+    _timer = Timer(wait, hide);
   }
 
   void _set(bool value) {
@@ -73,14 +83,15 @@ class ChromeController extends ChangeNotifier {
 }
 
 /// Lays [bar] over the top of [child] and slides it away when [controller]
-/// says so. Any touch on [child] brings it back (the touch itself still
-/// reaches [child]).
+/// says so. With [revealOnTouch] any touch on [child] brings it back (the
+/// touch itself still reaches [child]).
 class AutoHideBar extends StatelessWidget {
   const AutoHideBar({
     required this.controller,
     required this.bar,
     required this.child,
     this.reserveSpace = false,
+    this.revealOnTouch = false,
     super.key,
   });
 
@@ -88,6 +99,7 @@ class AutoHideBar extends StatelessWidget {
   /// handle the status-bar inset itself). Used while the user is typing, so the
   /// bar never covers the line being edited).
   final bool reserveSpace;
+  final bool revealOnTouch;
 
   final ChromeController controller;
   final PreferredSizeWidget bar;
@@ -100,7 +112,7 @@ class AutoHideBar extends StatelessWidget {
         Positioned.fill(
           child: Listener(
             behavior: HitTestBehavior.translucent,
-            onPointerDown: (_) => controller.show(),
+            onPointerDown: revealOnTouch ? (_) => controller.show() : null,
             child: AnimatedPadding(
               duration: const Duration(milliseconds: 180),
               padding: EdgeInsets.only(top: reserveSpace ? kToolbarHeight : 0),

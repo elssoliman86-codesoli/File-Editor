@@ -171,7 +171,7 @@ class _TxtEditorPageState extends ConsumerState<TxtEditorPage> {
             body: AutoHideBar(
               controller: _chrome,
               bar: _buildAppBar(l10n),
-              reserveSpace: _focus.hasFocus || _search,
+              reserveSpace: true,
               child: SafeArea(
                 child: Column(
                   children: [

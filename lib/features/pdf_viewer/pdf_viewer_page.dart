@@ -122,6 +122,7 @@ class _PdfViewerPageState extends ConsumerState<PdfViewerPage> {
       pageImageColorFilter: _night ? _invert : null,
       maxImageBytesCachedOnMemory: 64 * 1024 * 1024,
       panEnabled: pan,
+      onGeneralTap: _onGeneralTap,
       // Every page fills the screen width, so a landscape phone shows readable
       // text instead of a small whole-page thumbnail.
       layoutStrategy: const SequentialPagesLayout(fitMode: PdfFitMode.fill),
@@ -130,6 +131,34 @@ class _PdfViewerPageState extends ConsumerState<PdfViewerPage> {
       onPageChanged: (pageNumber) => _pageNumber.value = pageNumber ?? 1,
       onDocumentChanged: _onDocumentChanged,
     );
+  }
+
+  /// Double tap hides or shows the bars (reading mode), like other readers.
+  bool _onGeneralTap(
+    BuildContext context,
+    PdfViewerController controller,
+    PdfViewerGeneralTapHandlerDetails details,
+  ) {
+    if (details.type != PdfViewerGeneralTapType.doubleTap || _editing) {
+      return false;
+    }
+    _chrome.toggle();
+    return true;
+  }
+
+  /// Hides every bar so the page can only be scrolled.
+  void _enterFocusMode() {
+    setState(() => _searchVisible = false);
+    _chrome.frozen = false;
+    _chrome.hide();
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(context.l10n.t('focusHint')),
+          duration: const Duration(seconds: 3),
+        ),
+      );
   }
 
   Future<void> _onDocumentChanged(PdfDocument? document) async {
@@ -567,16 +596,24 @@ class _PdfViewerPageState extends ConsumerState<PdfViewerPage> {
         icon: const Icon(Icons.search_rounded),
       ),
       IconButton(
-        tooltip: l10n.t('organize'),
-        onPressed: () => context.push('/pdf-organize/${widget.record.id}'),
-        icon: const Icon(Icons.grid_view_rounded),
+        key: const ValueKey('pdf-focus-mode'),
+        tooltip: l10n.t('focusMode'),
+        onPressed: _enterFocusMode,
+        icon: const Icon(Icons.visibility_outlined),
       ),
       PopupMenuButton<String>(
         onSelected: _menu,
         itemBuilder: (_) => [
           PopupMenuItem(value: 'addPage', child: Text(l10n.t('addPage'))),
           PopupMenuItem(value: 'outline', child: Text(l10n.t('documents'))),
-          PopupMenuItem(value: 'thumbnails', child: Text(l10n.t('organize'))),
+          PopupMenuItem(
+            value: 'organizePages',
+            child: Text(l10n.t('organize')),
+          ),
+          PopupMenuItem(
+            value: 'thumbnails',
+            child: Text(l10n.t('pageThumbnails')),
+          ),
           PopupMenuItem(value: 'text', child: Text(l10n.t('extractText'))),
           PopupMenuItem(value: 'night', child: Text(l10n.t('darkMode'))),
           PopupMenuItem(value: 'share', child: Text(l10n.t('share'))),
@@ -828,6 +865,10 @@ class _PdfViewerPageState extends ConsumerState<PdfViewerPage> {
     }
     if (action == 'edit') {
       setState(() => _editing = true);
+      return;
+    }
+    if (action == 'organizePages') {
+      context.push('/pdf-organize/${widget.record.id}');
       return;
     }
     if (action == 'thumbnails') {
