@@ -161,7 +161,10 @@ expect(has("اختبار الاتصال وجلب الموديلات"), "AI setti
 # points to the settings as well).
 go_home()
 time.sleep(2)
-menus = [n for n in nodes(dump()) if "القائمة" in (n["label"] or "") or "menu" in (n["label"] or "").lower()]
+MENU_LABELS = ("عرض القائمة", "إظهار القائمة", "Show menu")
+menus = [n for n in nodes(dump()) if (n["label"] or "") in MENU_LABELS]
+if not menus:
+    print("labels on screen:", labels())
 if menus:
     x, y = menus[0]["center"]
     adb("shell", "input", "tap", str(x), str(y))
