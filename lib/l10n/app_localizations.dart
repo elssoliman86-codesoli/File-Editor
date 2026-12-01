@@ -300,6 +300,21 @@ class AppLocalizations {
     'aiKeepGoing': 'متابعة الإنشاء',
     'aiStop': 'إيقاف',
     'accentColor': 'لون التطبيق',
+    'aiAssistant': 'مساعد الذكاء الاصطناعي',
+    'aiAssistLabel': 'نسخة ذكية',
+    'aiEditLabel': 'تعديل',
+    'originalLabel': 'أساسي',
+    'filesCount': 'ملفات',
+    'aiNoTextFile': 'هذا النوع من الملفات ليس فيه نص يمكن للمساعد العمل عليه.',
+    'aiEmptyFile': 'الملف فارغ، لا يوجد نص للمساعد.',
+    'aiQuickSummary': 'لخّص الملف بالكامل',
+    'aiQuickSolve': 'حل الأسئلة وضع الإجابة تحت كل سؤال',
+    'aiQuickSteps': 'حل الأسئلة بالخطوات',
+    'aiQuickFix': 'صحّح الأخطاء اللغوية والإملائية',
+    'aiQuickTranslate': 'ترجم الملف إلى الإنجليزية',
+    'aiAssistAsk': 'ماذا تريد من المساعد في هذا الملف؟',
+    'aiAssistHint': 'مثال: اقرأ الملف ولخّصه، أو حل كل سؤال بالخطوات…',
+    'aiAssistNote': 'الملف الأصلي لا يتغيّر، وتظهر النتيجة كملف جديد تحته في القائمة.',
   };
 
   static const _en = <String, String>{
@@ -581,6 +596,21 @@ class AppLocalizations {
     'aiKeepGoing': 'Keep going',
     'aiStop': 'Stop',
     'accentColor': 'App colour',
+    'aiAssistant': 'AI assistant',
+    'aiAssistLabel': 'AI copy',
+    'aiEditLabel': 'Edit',
+    'originalLabel': 'Original',
+    'filesCount': 'files',
+    'aiNoTextFile': 'This kind of file has no text the assistant can work on.',
+    'aiEmptyFile': 'The file is empty, there is no text for the assistant.',
+    'aiQuickSummary': 'Summarize the whole file',
+    'aiQuickSolve': 'Solve the questions, answer under each one',
+    'aiQuickSteps': 'Solve the questions step by step',
+    'aiQuickFix': 'Fix spelling and grammar',
+    'aiQuickTranslate': 'Translate the file to English',
+    'aiAssistAsk': 'What should the assistant do with this file?',
+    'aiAssistHint': 'e.g. read and summarize it, or solve every question step by step…',
+    'aiAssistNote': 'The original is never changed; the result appears as a new file under it in the list.',
   };
 }
 

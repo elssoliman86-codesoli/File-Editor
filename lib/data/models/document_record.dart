@@ -15,6 +15,8 @@ class DocumentRecord {
     required this.eol,
     this.sourceUri,
     this.lastSavedHash,
+    this.parentId,
+    this.label,
   });
 
   final String id;
@@ -30,6 +32,13 @@ class DocumentRecord {
   final String eol;
   final String? sourceUri;
   final String? lastSavedHash;
+
+  /// The document this one was derived from by the AI (summary, solution,
+  /// edit). Null for ordinary documents.
+  final String? parentId;
+
+  /// Short name of what the AI did ("ملخص", "حل الإجابات", "تعديل").
+  final String? label;
 
   factory DocumentRecord.fromMap(Map<String, Object?> map) => DocumentRecord(
     id: map['id']! as String,
@@ -48,6 +57,8 @@ class DocumentRecord {
         .replaceAll('CR', '\r'),
     sourceUri: map['source_uri'] as String?,
     lastSavedHash: map['last_saved_hash'] as String?,
+    parentId: map['parent_id'] as String?,
+    label: map['label'] as String?,
   );
 
   Map<String, Object?> toMap() => {
@@ -68,6 +79,8 @@ class DocumentRecord {
     },
     'source_uri': sourceUri,
     'last_saved_hash': lastSavedHash,
+    'parent_id': parentId,
+    'label': label,
   };
 
   DocumentRecord copyWith({
@@ -93,5 +106,7 @@ class DocumentRecord {
     eol: eol ?? this.eol,
     sourceUri: sourceUri,
     lastSavedHash: lastSavedHash ?? this.lastSavedHash,
+    parentId: parentId,
+    label: label,
   );
 }

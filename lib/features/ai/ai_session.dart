@@ -9,7 +9,9 @@ import '../../data/models/document_record.dart';
 import '../../data/repositories/workspace_repository.dart';
 import 'ai_blocks.dart';
 import 'ai_diagram.dart';
+import 'ai_helper.dart';
 import 'ai_planner.dart';
+import 'ai_prompts.dart';
 import 'ai_render.dart';
 import 'ai_render_pdf.dart';
 import 'ai_web.dart';
@@ -27,12 +29,26 @@ enum AiPhase {
 /// One generation: plan → single questions form → research → live writing →
 /// photos and diagrams → saved document. Also handles later revisions.
 class AiSession extends ChangeNotifier {
-  AiSession({required this.planner, required this.request, AiWeb? web})
-    : _web = web ?? planner.web;
+  AiSession({
+    required this.planner,
+    required this.request,
+    this.assist,
+    this.helper,
+    AiWeb? web,
+  }) : _web = web ?? planner.web;
 
   final AiPlanner planner;
   final AiRequest request;
+
+  /// Set when this run works on an existing file (AI assistant).
+  final AiAssistTask? assist;
+
+  /// Optional web chat that researches first (null = API model only).
+  final AiHelper? helper;
   final AiWeb _web;
+
+  /// Why the helper chat was skipped, if it failed (shown, not fatal).
+  Object? helperError;
 
   AiPhase phase = AiPhase.analyzing;
   AiAnalysis analysis = const AiAnalysis();
@@ -75,6 +91,32 @@ class AiSession extends ChangeNotifier {
     blocks.clear();
     try {
       _set(AiPhase.analyzing);
+      final task = assist;
+      if (task != null) {
+        analysis = AiAnalysis(
+          language: RegExp(r'[\u0600-\u06FF]').hasMatch(task.sourceText)
+              ? 'ar'
+              : 'en',
+        );
+        var helped = '';
+        if (helper != null) {
+          _set(AiPhase.researching);
+          helped = await _askHelper(
+            AiPrompts.helperForAssist(
+              instruction: task.instruction,
+              source: task.sourceText,
+            ),
+          );
+          if (_cancelled) return;
+        }
+        _set(AiPhase.writing);
+        await _consume(planner.assist(request, task, helper: helped));
+        if (_cancelled) return;
+        _set(AiPhase.finishing);
+        await _finishMedia();
+        _set(AiPhase.done);
+        return;
+      }
       analysis = await planner.analyze(request);
       if (_cancelled) return;
       if (analysis.questions.isNotEmpty) {
@@ -86,9 +128,21 @@ class AiSession extends ChangeNotifier {
       _set(AiPhase.researching);
       final sources = await planner.research(analysis);
       if (_cancelled) return;
+      final helped = helper == null
+          ? ''
+          : await _askHelper(
+              planner.helperQuestion(request, analysis, _answers),
+            );
+      if (_cancelled) return;
       _set(AiPhase.writing);
       await _consume(
-        planner.generate(request, analysis, _answers, sources: sources),
+        planner.generate(
+          request,
+          analysis,
+          _answers,
+          sources: sources,
+          helper: helped,
+        ),
       );
       if (_cancelled) return;
       _set(AiPhase.finishing);
@@ -100,6 +154,27 @@ class AiSession extends ChangeNotifier {
     } finally {
       _busy = false;
     }
+  }
+
+  /// Asks the web chat; a failure never stops the run, the API model simply
+  /// writes without the extra material.
+  Future<String> _askHelper(String prompt) async {
+    helperError = null;
+    try {
+      return (await helper!.ask(prompt)).trim();
+    } on Object catch (e) {
+      helperError = e;
+      notifyListeners();
+      return '';
+    }
+  }
+
+  /// The short name of the result chosen by the model ("ملخص"), if any.
+  String get label {
+    for (final block in blocks) {
+      if (block is MetaBlock && block.label.isNotEmpty) return block.label;
+    }
+    return '';
   }
 
   /// The single questions form was filled in.
@@ -238,14 +313,18 @@ class AiSession extends ChangeNotifier {
   /// returns its record.
   Future<DocumentRecord> persist(
     WorkspaceRepository workspace,
-    String fileName,
-  ) async {
+    String fileName, {
+    String? parentId,
+    String? label,
+  }) async {
     final s = style;
     switch (request.format) {
       case AiFormat.docx || AiFormat.sheet:
         return workspace.create(
           kind: DocumentKind.docx,
           name: fileName,
+          parentId: parentId,
+          label: label,
           operations: AiRender.word(blocks, s),
           defaultRtl: s.rtl,
         );
@@ -253,18 +332,24 @@ class AiSession extends ChangeNotifier {
         return workspace.create(
           kind: DocumentKind.pdf,
           name: fileName,
+          parentId: parentId,
+          label: label,
           pdfBytes: await buildBytes(),
         );
       case AiFormat.markdown:
         return workspace.create(
           kind: DocumentKind.markdown,
           name: fileName,
+          parentId: parentId,
+          label: label,
           text: AiRender.markdown(blocks, s),
         );
       case AiFormat.txt:
         return workspace.create(
           kind: DocumentKind.txt,
           name: fileName,
+          parentId: parentId,
+          label: label,
           text: AiRender.plainText(blocks, s),
         );
     }

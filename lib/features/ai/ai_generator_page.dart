@@ -9,6 +9,7 @@ import '../../core/providers/app_providers.dart';
 import '../../core/services/document_export_service.dart';
 import '../../data/models/document_record.dart';
 import '../../l10n/app_localizations.dart';
+import '../../data/models/document_group.dart';
 import '../documents/document_actions.dart';
 import 'ai_block_view.dart';
 import 'ai_client.dart';
@@ -17,13 +18,28 @@ import 'ai_planner.dart';
 import 'ai_session.dart';
 import 'ai_thinking.dart';
 
+/// Route arguments of `/ai-generate`.
+class AiRunArgs {
+  const AiRunArgs(this.request, {this.assist});
+  final AiRequest request;
+  final AiAssistTask? assist;
+}
+
 /// Runs one generation and shows it: animation while the model plans, a single
 /// questions form, then the document being written live, then Save / Share /
 /// Edit.
 class AiGeneratorPage extends ConsumerStatefulWidget {
-  const AiGeneratorPage({super.key, required this.request, this.session});
+  const AiGeneratorPage({
+    super.key,
+    required this.request,
+    this.assist,
+    this.session,
+  });
 
   final AiRequest request;
+
+  /// Set when the AI assistant works on an existing file.
+  final AiAssistTask? assist;
 
   /// Injected by tests.
   final AiSession? session;
@@ -37,6 +53,11 @@ class _AiGeneratorPageState extends ConsumerState<AiGeneratorPage> {
   final _scroll = ScrollController();
   final _answers = <String, TextEditingController>{};
   DocumentRecord? _record;
+
+  /// The first saved document of a generation; chat edits become derived
+  /// files next to it.
+  DocumentRecord? _base;
+  bool _revised = false;
   bool _needsPersist = true;
   bool _persisting = false;
   bool _working = false;
@@ -50,6 +71,7 @@ class _AiGeneratorPageState extends ConsumerState<AiGeneratorPage> {
         AiSession(
           planner: AiPlanner(AiClient(ref.read(aiConfigProvider))),
           request: widget.request,
+          assist: widget.assist,
         );
     _session.addListener(_onChange);
     _session.start();
@@ -93,21 +115,39 @@ class _AiGeneratorPageState extends ConsumerState<AiGeneratorPage> {
     _needsPersist = false;
     try {
       final workspace = ref.read(workspaceProvider);
+      final l10n = context.l10n;
+      final assist = widget.assist;
+      // Assistant results hang under the file they came from. A chat edit of a
+      // generated document hangs under the first version.
+      final parentId = assist?.sourceId ?? (_revised ? _base?.id : null);
+      final label = assist != null
+          ? (_session.label.isEmpty ? l10n.t('aiAssistLabel') : _session.label)
+          : (_revised ? l10n.t('aiEditLabel') : null);
+      // The previous derived version is replaced, the original never is.
       final old = _record;
-      if (old != null) {
+      if (old != null && old.id != _base?.id) {
         await workspace.remove(old);
         await ref.read(documentsProvider.notifier).refresh();
       }
+      final baseTitle = assist != null
+          ? baseName(assist.sourceName)
+          : widget.request.name;
       final name = uniqueDocumentName(
         ref.read(documentsProvider),
-        widget.request.name,
+        label == null ? baseTitle : '$label - $baseTitle',
         widget.request.format.extension,
       );
-      final record = await _session.persist(workspace, name);
+      final record = await _session.persist(
+        workspace,
+        name,
+        parentId: parentId,
+        label: label,
+      );
       await ref.read(documentsProvider.notifier).refresh();
       if (mounted) {
         setState(() {
           _record = record;
+          if (assist == null && !_revised) _base = record;
           _persistError = null;
         });
       }
@@ -214,6 +254,7 @@ class _AiGeneratorPageState extends ConsumerState<AiGeneratorPage> {
     controller.dispose();
     if (text == null || text.isEmpty) return;
     _needsPersist = true;
+    _revised = true;
     await _session.revise(text);
     if (_session.error != null && mounted) {
       ScaffoldMessenger.of(context)
@@ -269,7 +310,20 @@ class _AiGeneratorPageState extends ConsumerState<AiGeneratorPage> {
       },
       child: Scaffold(
         appBar: AppBar(
-          title: Text(widget.request.name),
+          title: widget.assist == null
+              ? Text(widget.request.name)
+              : Row(
+                  children: [
+                    const Icon(Icons.auto_awesome_rounded, size: 20),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        baseName(widget.assist!.sourceName),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
           actions: [
             if (phase == AiPhase.writing || phase == AiPhase.finishing)
               Padding(

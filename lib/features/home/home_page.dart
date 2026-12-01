@@ -6,7 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_palette.dart';
 import '../../l10n/app_localizations.dart';
-import '../../shared/widgets/document_tile.dart';
+import '../../data/models/document_group.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/section_header.dart';
 import '../documents/document_actions.dart';
@@ -148,20 +148,13 @@ class HomePage extends ConsumerWidget {
                 SliverPadding(
                   padding: const EdgeInsets.symmetric(horizontal: 20),
                   sliver: SliverList.separated(
-                    itemCount: documents.length > 5 ? 5 : documents.length,
+                    itemCount: groupDocuments(documents).take(5).length,
                     separatorBuilder: (_, _) => const SizedBox(height: 10),
-                    itemBuilder: (context, index) {
-                      final record = documents[index];
-                      return DocumentTile(
-                        record: record,
-                        onOpen: () => context.push('/document/${record.id}'),
-                        onFavorite: () => ref
-                            .read(documentsProvider.notifier)
-                            .toggleFavorite(record),
-                        onDelete: () =>
-                            confirmRemoveDocument(context, ref, record),
-                      );
-                    },
+                    itemBuilder: (context, index) => documentGroupItem(
+                      context,
+                      ref,
+                      groupDocuments(documents).take(5).toList()[index],
+                    ),
                   ),
                 ),
               const SliverPadding(padding: EdgeInsets.only(bottom: 28)),

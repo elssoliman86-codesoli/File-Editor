@@ -7,8 +7,15 @@ import '../../core/providers/app_providers.dart';
 import '../../core/settings/settings_controller.dart';
 import '../../data/models/document_record.dart';
 import '../../l10n/app_localizations.dart';
+import '../../data/models/document_group.dart';
+import '../../shared/widgets/document_group_card.dart';
+import '../ai/ai_assist_dialog.dart';
+import '../ai/ai_client.dart';
 import '../ai/ai_config.dart';
+import '../ai/ai_generator_page.dart';
+import '../ai/ai_planner.dart';
 import '../ai/ai_request_dialog.dart';
+import '../ai/ai_source_text.dart';
 import '../pdf_editor/new_pdf_dialog.dart';
 import '../pdf_editor/pdf_page_ops.dart';
 
@@ -125,9 +132,9 @@ Future<void> showNewDocumentSheet(BuildContext context, WidgetRef ref) async {
 
 /// Opens the "AI Generator" form. Without a saved connection (Base URL, key
 /// and main model) it sends the user to the settings instead.
-Future<void> startAiGenerator(BuildContext context, WidgetRef ref) async {
+Future<bool> ensureAiConfigured(BuildContext context, WidgetRef ref) async {
   final config = await ref.read(aiConfigProvider.notifier).loaded();
-  if (!context.mounted) return;
+  if (!context.mounted) return false;
   if (!config.ready) {
     final l10n = context.l10n;
     final open = await showDialog<bool>(
@@ -149,11 +156,80 @@ Future<void> startAiGenerator(BuildContext context, WidgetRef ref) async {
       ),
     );
     if (open == true && context.mounted) await context.push('/ai-settings');
-    return;
+    return false;
   }
+  return true;
+}
+
+Future<void> startAiGenerator(BuildContext context, WidgetRef ref) async {
+  if (!await ensureAiConfigured(context, ref) || !context.mounted) return;
   final request = await showAiRequestDialog(context);
   if (request == null || !context.mounted) return;
-  await context.push('/ai-generate', extra: request);
+  await context.push('/ai-generate', extra: AiRunArgs(request));
+}
+
+/// "AI assistant" in a file's menu: asks what to do with the file, reads its
+/// text and opens the live generation page. The original is never changed;
+/// the result is a new file listed under it.
+Future<void> startAiAssistant(
+  BuildContext context,
+  WidgetRef ref,
+  DocumentRecord record,
+) async {
+  if (record.kind == DocumentKind.image) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(context.l10n.t('aiNoTextFile'))),
+    );
+    return;
+  }
+  if (!await ensureAiConfigured(context, ref) || !context.mounted) return;
+  final instruction = await showAiAssistDialog(context, record);
+  if (instruction == null || !context.mounted) return;
+  final String text;
+  try {
+    text = await readDocumentText(record);
+  } on Object catch (e) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e is AiException ? e.message : '$e')),
+      );
+    }
+    return;
+  }
+  if (text.trim().isEmpty) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.l10n.t('aiEmptyFile'))),
+      );
+    }
+    return;
+  }
+  final (clipped, truncated) = clipSource(text);
+  final format = switch (record.kind) {
+    DocumentKind.pdf => AiFormat.pdf,
+    DocumentKind.docx => AiFormat.docx,
+    DocumentKind.markdown => AiFormat.markdown,
+    _ => AiFormat.txt,
+  };
+  if (!context.mounted) return;
+  await context.push(
+    '/ai-generate',
+    extra: AiRunArgs(
+      AiRequest(
+        name: baseName(record.name),
+        format: format,
+        pages: 0,
+        prompt: instruction,
+      ),
+      assist: AiAssistTask(
+        sourceId: record.id,
+        sourceName: record.name,
+        instruction: instruction,
+        sourceText: clipped,
+        truncated: truncated,
+      ),
+    ),
+  );
 }
 
 /// Creates an empty document of [kind] and opens it in its editor.
@@ -260,4 +336,31 @@ Future<void> confirmRemoveDocument(
   );
   if (confirmed == true)
     await ref.read(documentsProvider.notifier).remove(record);
+}
+
+/// One entry of the documents list: a plain tile for an untouched file, a
+/// card listing the original and its AI-made files for an edited one.
+Widget documentGroupItem(
+  BuildContext context,
+  WidgetRef ref,
+  DocumentGroup group,
+) {
+  void open(DocumentRecord r) => context.push('/document/${r.id}');
+  if (group.isGroup) {
+    return DocumentGroupCard(
+      group: group,
+      onOpen: open,
+      onAssist: (r) => startAiAssistant(context, ref, r),
+      onDelete: (r) => confirmRemoveDocument(context, ref, r),
+    );
+  }
+  final record = group.root;
+  return DocumentTile(
+    record: record,
+    onOpen: () => open(record),
+    onFavorite: () =>
+        ref.read(documentsProvider.notifier).toggleFavorite(record),
+    onDelete: () => confirmRemoveDocument(context, ref, record),
+    onAssist: () => startAiAssistant(context, ref, record),
+  );
 }

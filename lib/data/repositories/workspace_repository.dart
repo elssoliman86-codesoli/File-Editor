@@ -179,6 +179,8 @@ class WorkspaceRepository {
     List<Map<String, dynamic>> operations = const [],
     bool defaultRtl = true,
     List<int>? pdfBytes,
+    String? parentId,
+    String? label,
   }) async {
     final id = DateTime.now().microsecondsSinceEpoch.toRadixString(36);
     final root = await workspace;
@@ -224,6 +226,8 @@ class WorkspaceRepository {
       dirty: true,
       encoding: 'utf-8',
       eol: '\n',
+      parentId: parentId,
+      label: label,
     );
     await _upsert(record);
     return record;

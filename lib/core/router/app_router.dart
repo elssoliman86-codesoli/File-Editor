@@ -13,7 +13,6 @@ import '../../features/pdf_editor/pdf_organizer_page.dart';
 import '../../features/pdf_editor/pdf_tools_page.dart';
 import '../../features/pdf_viewer/pdf_viewer_page.dart';
 import '../../features/ai/ai_generator_page.dart';
-import '../../features/ai/ai_planner.dart';
 import '../../features/ai/ai_settings_page.dart';
 import '../../features/templates/templates_page.dart';
 import '../../features/txt_editor/txt_editor_page.dart';
@@ -65,8 +64,10 @@ final appRouter = GoRouter(
     ),
     GoRoute(
       path: '/ai-generate',
-      builder: (context, state) =>
-          AiGeneratorPage(request: state.extra! as AiRequest),
+      builder: (context, state) {
+        final args = state.extra! as AiRunArgs;
+        return AiGeneratorPage(request: args.request, assist: args.assist);
+      },
     ),
     GoRoute(
       path: '/ai-settings',

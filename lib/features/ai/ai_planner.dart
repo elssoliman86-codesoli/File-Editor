@@ -23,6 +23,23 @@ enum AiFormat {
   };
 }
 
+/// "AI assistant" on an existing file: what to do and the file's text.
+class AiAssistTask {
+  const AiAssistTask({
+    required this.sourceId,
+    required this.sourceName,
+    required this.instruction,
+    required this.sourceText,
+    this.truncated = false,
+  });
+
+  final String sourceId;
+  final String sourceName;
+  final String instruction;
+  final String sourceText;
+  final bool truncated;
+}
+
 /// What the user typed in the "AI Generator" dialog.
 class AiRequest {
   const AiRequest({
@@ -193,11 +210,28 @@ class AiPlanner {
       ? Future.value('')
       : web.research(analysis.searchQueries, arabic: analysis.arabic);
 
+  /// The question put to the web chat helper for a new document.
+  String helperQuestion(
+    AiRequest request,
+    AiAnalysis analysis,
+    Map<String, String> answers,
+  ) {
+    final labels = {for (final q in analysis.questions) q.id: q.label};
+    return AiPrompts.helperForDocument(
+      prompt: request.prompt,
+      docType: analysis.docType,
+      language: analysis.language,
+      pages: request.pages,
+      facts: {for (final e in answers.entries) labels[e.key] ?? e.key: e.value},
+    );
+  }
+
   Stream<AiBlock> generate(
     AiRequest request,
     AiAnalysis analysis,
     Map<String, String> answers, {
     String sources = '',
+    String helper = '',
   }) {
     // Question labels are shown to the model next to the answers so it knows
     // what each fact means.
@@ -221,6 +255,28 @@ class AiPlanner {
           format: request.format.code,
           facts: facts,
           sources: sources,
+          helper: helper,
+        ),
+      ),
+    ], maxTokens: 12000);
+  }
+
+  Stream<AiBlock> assist(
+    AiRequest request,
+    AiAssistTask task, {
+    String helper = '',
+  }) {
+    return _blocks([
+      const AiMessage('system', AiPrompts.assistSystem),
+      AiMessage(
+        'user',
+        AiPrompts.assistUser(
+          instruction: task.instruction,
+          name: task.sourceName,
+          source: task.sourceText,
+          truncated: task.truncated,
+          colors: request.colors,
+          helper: helper,
         ),
       ),
     ], maxTokens: 12000);

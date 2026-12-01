@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:document_core/document_core.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../core/providers/app_providers.dart';
 import '../../l10n/app_localizations.dart';
-import '../../shared/widgets/document_tile.dart';
+import '../../data/models/document_group.dart';
 import '../../shared/widgets/empty_state.dart';
 import 'document_actions.dart';
 
@@ -29,6 +28,7 @@ class _DocumentsPageState extends ConsumerState<DocumentsPage> {
           (_filter == null || record.kind == _filter) &&
           (!_favorites || record.favorite);
     }).toList();
+    final groups = groupDocuments(documents);
     return Scaffold(
       appBar: AppBar(
         title: Text(l10n.t('documents')),
@@ -122,20 +122,10 @@ class _DocumentsPageState extends ConsumerState<DocumentsPage> {
                     )
                   : ListView.separated(
                       padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-                      itemCount: documents.length,
+                      itemCount: groups.length,
                       separatorBuilder: (_, _) => const SizedBox(height: 10),
-                      itemBuilder: (context, index) {
-                        final record = documents[index];
-                        return DocumentTile(
-                          record: record,
-                          onOpen: () => context.push('/document/${record.id}'),
-                          onFavorite: () => ref
-                              .read(documentsProvider.notifier)
-                              .toggleFavorite(record),
-                          onDelete: () =>
-                              confirmRemoveDocument(context, ref, record),
-                        );
-                      },
+                      itemBuilder: (context, index) =>
+                          documentGroupItem(context, ref, groups[index]),
                     ),
             ),
           ],

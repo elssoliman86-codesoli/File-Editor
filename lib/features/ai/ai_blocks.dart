@@ -56,6 +56,7 @@ sealed class AiBlock {
           rtl: json['dir'] == null ? null : _text(json['dir']) == 'rtl',
           accent: _hex(json['accent']),
           docType: _text(json['doc_type']),
+          label: _text(json['label']),
         );
       case 'cover':
         final lines = <CoverLine>[];
@@ -183,12 +184,16 @@ class MetaBlock extends AiBlock {
     this.rtl,
     this.accent,
     this.docType = '',
+    this.label = '',
   });
   final String title;
   final String lang;
   final bool? rtl;
   final String? accent;
   final String docType;
+
+  /// Short name of the result (assistant runs): "ملخص", "حل الإجابات".
+  final String label;
 
   @override
   Map<String, dynamic> toJson() => {
@@ -198,6 +203,7 @@ class MetaBlock extends AiBlock {
     if (rtl != null) 'dir': rtl! ? 'rtl' : 'ltr',
     if (accent != null) 'accent': accent,
     if (docType.isNotEmpty) 'doc_type': docType,
+    if (label.isNotEmpty) 'label': label,
   };
 }
 

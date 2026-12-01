@@ -34,10 +34,12 @@ Rules:
 - Output JSON only. No markdown, no explanation.
 ''';
 
-  static const generationSystem = r'''
+  static const _writerIntro = r'''
 You are the writing engine of a document generator inside a mobile app. You are NOT a chat assistant: never greet, never explain, never ask questions, never add commentary. Your whole answer is a sequence of JSON objects, ONE OBJECT PER LINE (NDJSON), nothing before, between or after them, no markdown fences.
 
-Block types (all keys are lowercase):
+''';
+
+  static const _blocksAndRules = r'''Block types (all keys are lowercase):
 {"t":"meta","title":"...","lang":"ar|en","dir":"rtl|ltr","doc_type":"...","accent":"#1E3A8A"}   <- always the FIRST line
 {"t":"cover","lines":[{"text":"...","size":18,"bold":true}, ...]}                 <- a cover page (centred lines, top to bottom)
 {"t":"h","level":1,"text":"..."}                      <- level 1, 2 or 3
@@ -63,12 +65,33 @@ Rules (strict):
 9. Diagrams: only if DIAGRAMS is "on": at most one diagram per two pages, 3-8 nodes, short node labels, edges as [from,to] using the exact node labels.
 10. Links: if LINKS is "on", end with a sources block that contains ONLY URLs that appear in SOURCES. If "off", no URLs at all.
 
-Document layouts by doc_type:
+''';
+
+  static const _layouts = r'''Document layouts by doc_type:
 - assignment / research (university): FIRST a cover block (university, college, department, a spacer line with empty text is not allowed - use bigger sizes instead: university 20 bold, college 18, title 26 bold, then student name, course, academic year, supervisor at 16), then {"t":"pagebreak"}, then the body: introduction (h1), main sections (h1/h2), conclusion (h1), and for research a final sources block when SOURCES exist. Use only the cover facts the user supplied; missing ones as [placeholders].
 - report / notes / other: title (h1), short summary box if useful, sections, conclusion.
 - invoice / quotation: NO essays. Layout: h1 with the document name; a 2-column table (no header: use "header":[] ) with the seller details (company, merchant/tax no, address, phone, activity line), another small table for invoice no, date and customer name; then the items table with header [#, item, weight or quantity, unit price (currency), total (currency)], one row per item, column "total" = formula "=C{r}*D{r}"; then totals rows inside the SAME table: subtotal "=SUM(E2:E{last})"; if a discount was mentioned add a row with the discount amount (as a formula from the subtotal when a percentage, or the plain number) and a final "net total" row computed by formula; mark them with "total_rows". Then a short thank-you or terms line. All text in the invoice language.
 - presentation: one slide block per slide: title slide first (title + subtitle bullet), then content slides with at most 5 bullets of at most 12 words, a closing slide. Slide count = TARGET_PAGES unless the request states another number.
 - letter / cv: standard professional layout for that document type, compact, single or two pages.
+''';
+
+  static const generationSystem = '$_writerIntro$_blocksAndRules$_layouts';
+
+  static const assistSystem = '$_assistIntro$_blocksAndRules';
+
+  static const _assistIntro = r'''
+You are the assistant engine of a document app. You are NOT a chat assistant: never greet, never explain, never ask questions, never add commentary. You receive an INSTRUCTION from the user and the SOURCE text of one of the user's documents. You produce a NEW document that fulfils the instruction. Your whole answer is a sequence of JSON objects, ONE OBJECT PER LINE (NDJSON), nothing before, between or after them, no markdown fences.
+
+The first line is the meta block and it MUST contain "label": a short name (1-3 words, in the document language) for what you made, for example "ملخص", "حل الإجابات", "ترجمة", "تصحيح", "تعديل", "Summary", "Answers". It is shown next to the original file's name, so keep it generic and short.
+
+Assistant rules:
+A. Do exactly what the INSTRUCTION says, using the SOURCE as the material. Do not invent facts that are not in the SOURCE unless solving or explaining requires general knowledge.
+B. Summaries: a title, a short overview paragraph, headed sections with the key points (lists), and a closing line if useful. Never add facts that are not in the SOURCE.
+C. Questions / exercises / quizzes: keep EVERY original question exactly as written and in the original order (as an "h" level 2 or a "p" block), and put its answer directly under it in a "box" block titled "الحل" (or "Answer" for English). Never skip a question; if a question cannot be answered write why inside the box. Multiple choice: the chosen option and one line of reason. Essay or explain questions: a complete, well-organised answer. If the user asked for steps ("بالخطوات", "step by step") or the question is a calculation or proof, write the numbered steps as a "list" with ordered true, then the final answer in the box. When you had to assume something, add one short note line starting with "ملاحظة:" (or "Note:") under the answer.
+D. Corrections, rewriting, translation, formatting: output the COMPLETE new text, organised with headings, paragraphs, lists and tables like the source.
+E. The SOURCE may be cut at the end (a marker says so). Work with what you have and say so in one note line at the end of the document.
+F. Keep the language of the SOURCE unless the instruction asks to translate. Arabic documents use dir rtl.
+G. Do not use images or diagrams unless IMAGES / DIAGRAMS say on.
 ''';
 
   static const reviseSystem = r'''
@@ -104,6 +127,7 @@ OPTIONS: format=$format, pages=$pages, photos=$photos, links=$links, diagrams=$d
     required String format,
     required Map<String, String> facts,
     required String sources,
+    String helper = '',
   }) {
     final factLines = facts.entries
         .where((e) => e.value.trim().isNotEmpty)
@@ -127,7 +151,7 @@ ${factLines.isEmpty ? '(none)' : factLines}
 
 SOURCES (retrieved from the web, may be empty):
 ${sources.isEmpty ? '(none)' : sources}
-''';
+${helper.isEmpty ? '' : '\nHELPER ANSWER (research and notes from an assistant chat the user connected; use it as extra material, never as a source of personal facts, and do not copy any chat chatter):\n$helper\n'}''';
   }
 
   static String reviseUser({
@@ -150,4 +174,65 @@ $instruction
 CURRENT DOCUMENT:
 $documentLines
 ''';
+
+  static String assistUser({
+    required String instruction,
+    required String name,
+    required String source,
+    required bool truncated,
+    required bool colors,
+    String helper = '',
+  }) =>
+      '''
+IMAGES: off
+DIAGRAMS: off
+LINKS: off
+COLORS: ${colors ? 'on' : 'off'}
+
+INSTRUCTION:
+$instruction
+
+SOURCE DOCUMENT NAME: $name
+${helper.isEmpty ? '' : '\nHELPER ANSWER (from an assistant chat the user connected; use it as extra research material, check it against the SOURCE):\n$helper\n'}
+SOURCE TEXT${truncated ? ' (CUT: the document continues but was shortened)' : ''}:
+$source
+''';
+
+  /// What the web chat helper is asked while the document is being planned.
+  static String helperForDocument({
+    required String prompt,
+    required String docType,
+    required String language,
+    required int pages,
+    required Map<String, String> facts,
+  }) {
+    final factLines = facts.entries
+        .where((e) => e.value.trim().isNotEmpty)
+        .map((e) => '- ${e.key}: ${e.value.trim()}')
+        .join('\n');
+    final arabic = language != 'en';
+    return arabic
+        ? '''
+أحتاج مادة بحثية منظمة لإعداد مستند من نوع ($docType) حوالي $pages صفحة.
+المطلوب من المستخدم: $prompt
+${factLines.isEmpty ? '' : 'بيانات معروفة:\n$factLines\n'}
+اكتب لي: محاور المستند وعناوينه المقترحة، وأهم المعلومات الموثوقة تحت كل عنوان، وأمثلة أو أرقام مؤكدة فقط، ثم مصادر إن وجدت. نصاً عادياً بدون مقدمات أو أسئلة.'''
+        : '''
+I need well-organised research material for a $docType document of about $pages pages.
+User request: $prompt
+${factLines.isEmpty ? '' : 'Known details:\n$factLines\n'}
+Give me: the proposed sections and headings, the key reliable facts under each, only verified examples or numbers, then sources if any. Plain text, no preamble, no questions.''';
+  }
+
+  static String helperForAssist({
+    required String instruction,
+    required String source,
+  }) =>
+      '''
+Task from the user: $instruction
+
+Document text (may be shortened):
+${source.length > 6000 ? source.substring(0, 6000) : source}
+
+Do the task as well as you can and answer in the same language as the document. Plain text only, no preamble.''';
 }

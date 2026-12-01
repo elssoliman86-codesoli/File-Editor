@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:document_core/document_core.dart';
 import 'package:intl/intl.dart';
 
+import '../../data/models/document_group.dart';
 import '../../data/models/document_record.dart';
 import '../../l10n/app_localizations.dart';
+import 'document_group_card.dart';
 
 class DocumentTile extends StatelessWidget {
   const DocumentTile({
@@ -11,6 +13,7 @@ class DocumentTile extends StatelessWidget {
     required this.onOpen,
     this.onFavorite,
     this.onDelete,
+    this.onAssist,
     this.compact = false,
     super.key,
   });
@@ -19,6 +22,9 @@ class DocumentTile extends StatelessWidget {
   final VoidCallback onOpen;
   final VoidCallback? onFavorite;
   final VoidCallback? onDelete;
+
+  /// Opens the AI assistant for this document (3-dot menu).
+  final VoidCallback? onAssist;
   final bool compact;
 
   @override
@@ -61,15 +67,25 @@ class DocumentTile extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      record.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 15,
+                    if (record.label != null && record.label!.isNotEmpty)
+                      LabelledName(
+                        label: record.label!,
+                        name: baseName(record.name),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 15,
+                        ),
+                      )
+                    else
+                      Text(
+                        record.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 15,
+                        ),
                       ),
-                    ),
                     const SizedBox(height: 6),
                     Row(
                       children: [
@@ -124,16 +140,30 @@ class DocumentTile extends StatelessWidget {
                     color: record.favorite ? const Color(0xFFFFB020) : null,
                   ),
                 ),
-              if (onDelete != null)
+              if (onDelete != null || onAssist != null)
                 PopupMenuButton<String>(
+                  key: ValueKey('tile-menu-${record.id}'),
                   onSelected: (value) {
-                    if (value == 'delete') onDelete!();
+                    if (value == 'delete') onDelete?.call();
+                    if (value == 'assist') onAssist?.call();
                   },
                   itemBuilder: (_) => [
-                    PopupMenuItem(
-                      value: 'delete',
-                      child: Text(context.l10n.t('removeRecent')),
-                    ),
+                    if (onAssist != null)
+                      PopupMenuItem(
+                        value: 'assist',
+                        child: Row(
+                          children: [
+                            const Icon(Icons.auto_awesome_rounded, size: 18),
+                            const SizedBox(width: 10),
+                            Text(context.l10n.t('aiAssistant')),
+                          ],
+                        ),
+                      ),
+                    if (onDelete != null)
+                      PopupMenuItem(
+                        value: 'delete',
+                        child: Text(context.l10n.t('removeRecent')),
+                      ),
                   ],
                 ),
             ],
