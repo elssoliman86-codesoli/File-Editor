@@ -110,9 +110,8 @@ class _AiRequestDialogState extends State<_AiRequestDialog> {
                   Expanded(
                     child: Text(
                       l10n.t('aiGenerator'),
-                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w800,
-                      ),
+                      style: Theme.of(context).textTheme.titleLarge
+                          ?.copyWith(fontWeight: FontWeight.w800),
                     ),
                   ),
                 ],
@@ -124,7 +123,9 @@ class _AiRequestDialogState extends State<_AiRequestDialog> {
                 textInputAction: TextInputAction.next,
                 decoration: InputDecoration(
                   labelText: l10n.t('aiFileName'),
-                  prefixIcon: const Icon(Icons.drive_file_rename_outline_rounded),
+                  prefixIcon: const Icon(
+                    Icons.drive_file_rename_outline_rounded,
+                  ),
                   border: const OutlineInputBorder(),
                 ),
               ),
@@ -152,7 +153,9 @@ class _AiRequestDialogState extends State<_AiRequestDialog> {
                   const SizedBox(width: 8),
                   Expanded(child: Text(l10n.t('aiPages'))),
                   IconButton.filledTonal(
-                    onPressed: _pages > 1 ? () => setState(() => _pages--) : null,
+                    onPressed: _pages > 1
+                        ? () => setState(() => _pages--)
+                        : null,
                     icon: const Icon(Icons.remove_rounded),
                   ),
                   SizedBox(
@@ -166,7 +169,9 @@ class _AiRequestDialogState extends State<_AiRequestDialog> {
                     ),
                   ),
                   IconButton.filledTonal(
-                    onPressed: _pages < 40 ? () => setState(() => _pages++) : null,
+                    onPressed: _pages < 40
+                        ? () => setState(() => _pages++)
+                        : null,
                     icon: const Icon(Icons.add_rounded),
                   ),
                 ],
@@ -195,14 +200,30 @@ class _AiRequestDialogState extends State<_AiRequestDialog> {
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  extra('aiPhotos', Icons.image_outlined, _photos,
-                      (v) => setState(() => _photos = v)),
-                  extra('aiLinks', Icons.link_rounded, _links,
-                      (v) => setState(() => _links = v)),
-                  extra('aiDiagram', Icons.account_tree_outlined, _diagrams,
-                      (v) => setState(() => _diagrams = v)),
-                  extra('aiColors', Icons.palette_outlined, _colors,
-                      (v) => setState(() => _colors = v)),
+                  extra(
+                    'aiPhotos',
+                    Icons.image_outlined,
+                    _photos,
+                    (v) => setState(() => _photos = v),
+                  ),
+                  extra(
+                    'aiLinks',
+                    Icons.link_rounded,
+                    _links,
+                    (v) => setState(() => _links = v),
+                  ),
+                  extra(
+                    'aiDiagram',
+                    Icons.account_tree_outlined,
+                    _diagrams,
+                    (v) => setState(() => _diagrams = v),
+                  ),
+                  extra(
+                    'aiColors',
+                    Icons.palette_outlined,
+                    _colors,
+                    (v) => setState(() => _colors = v),
+                  ),
                 ],
               ),
               const SizedBox(height: 18),

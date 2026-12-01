@@ -257,14 +257,16 @@ class AppLocalizations {
     'aiMainModel': 'الموديل الرئيسي',
     'aiMainModelHint': 'يعمل دائماً في الخلفية',
     'aiNoModel': 'لم يُختر موديل بعد. اختبر الاتصال ثم اختر واحداً.',
-    'aiNotConfigured': 'أضف عنوان الخدمة والمفتاح واختر موديلاً رئيسياً من الإعدادات أولاً.',
+    'aiNotConfigured':
+        'أضف عنوان الخدمة والمفتاح واختر موديلاً رئيسياً من الإعدادات أولاً.',
     'aiOpenSettings': 'فتح الإعدادات',
     'aiDefaultName': 'مستند ذكي',
     'aiFileName': 'اسم الملف',
     'aiFormat': 'الصيغة',
     'aiPages': 'عدد الصفحات',
     'aiPrompt': 'محتوى الملف',
-    'aiPromptHint': 'مثال: تكليف جامعي عن الذكاء الاصطناعي، أو فاتورة بيع لعميل…',
+    'aiPromptHint':
+        'مثال: تكليف جامعي عن الذكاء الاصطناعي، أو فاتورة بيع لعميل…',
     'aiPromptRequired': 'اكتب ما تريده في الملف',
     'aiOptions': 'إضافات',
     'aiPhotos': 'صور',
@@ -279,7 +281,8 @@ class AppLocalizations {
     'aiDone': 'اكتمل المستند',
     'aiThinkingSub': 'لحظات ويبدأ الكتابة أمامك',
     'aiQuestionsTitle': 'محتاج بعض المعلومات',
-    'aiQuestionsSub': 'اكتب ما تعرفه، وما تتركه فارغاً يوضع بين أقواس لتكمله لاحقاً.',
+    'aiQuestionsSub':
+        'اكتب ما تعرفه، وما تتركه فارغاً يوضع بين أقواس لتكمله لاحقاً.',
     'aiContinue': 'متابعة',
     'aiSkip': 'تخطي',
     'aiSave': 'حفظ',
@@ -524,7 +527,8 @@ class AppLocalizations {
     'pageThumbnails': 'Page thumbnails',
     'focusHint': 'Double-tap the screen to bring the bars back',
     'aiGenerator': 'AI Generator',
-    'aiGeneratorSub': 'Describe what you need and get a complete, well-formatted file',
+    'aiGeneratorSub':
+        'Describe what you need and get a complete, well-formatted file',
     'aiSettings': 'Artificial intelligence',
     'aiSettingsSub': 'Service address, key and main model',
     'aiBaseUrl': 'Service address (Base URL)',
@@ -570,7 +574,8 @@ class AppLocalizations {
     'aiApply': 'Apply',
     'aiFailed': 'Could not create the document',
     'aiSaved': 'Saved',
-    'aiRevisionFailed': 'The change could not be applied; the document is unchanged.',
+    'aiRevisionFailed':
+        'The change could not be applied; the document is unchanged.',
     'aiStopTitle': 'Stop generating?',
     'aiStopBody': 'The model will stop and an unfinished document is not kept.',
     'aiKeepGoing': 'Keep going',

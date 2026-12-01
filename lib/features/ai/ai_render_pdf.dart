@@ -22,7 +22,9 @@ class AiPdf {
     final theme = pw.ThemeData.withFont(base: regular, bold: bold);
     final info = AiDocumentInfo.of(blocks, fallback: style);
     final direction = style.rtl ? pw.TextDirection.rtl : pw.TextDirection.ltr;
-    final accent = pdf.PdfColor.fromHex(style.colors ? style.accent : '#111827');
+    final accent = pdf.PdfColor.fromHex(
+      style.colors ? style.accent : '#111827',
+    );
     final soft = pdf.PdfColor.fromHex(style.colors ? '#EAF1FF' : '#F1F5F9');
     final document = pw.Document(
       compress: true,
@@ -80,7 +82,9 @@ class AiPdf {
               textDirection: c.direction,
               style: pw.TextStyle(
                 fontSize: line.size.clamp(10, 40).toDouble(),
-                fontWeight: line.bold ? pw.FontWeight.bold : pw.FontWeight.normal,
+                fontWeight: line.bold
+                    ? pw.FontWeight.bold
+                    : pw.FontWeight.normal,
                 color: line.bold ? c.accent : pdf.PdfColors.black,
               ),
             ),
@@ -187,7 +191,6 @@ class AiPdf {
     double size = 13,
   }) => pw.Row(
     crossAxisAlignment: pw.CrossAxisAlignment.start,
-    textDirection: c.direction,
     children: [
       pw.SizedBox(
         width: 18,
@@ -291,7 +294,13 @@ class AiPdf {
       case SourcesBlock():
         return [
           pw.SizedBox(height: 6),
-          _rich(c.style.rtl ? 'المصادر' : 'Sources', c, size: 17, bold: true, color: c.accent),
+          _rich(
+            c.style.rtl ? 'المصادر' : 'Sources',
+            c,
+            size: 17,
+            bold: true,
+            color: c.accent,
+          ),
           pw.SizedBox(height: 4),
           for (var i = 0; i < block.items.length; i++)
             pw.Padding(
@@ -377,7 +386,9 @@ class AiPdf {
                           : pw.FontWeight.normal,
                       color: data.rows[r][index].foreground == null
                           ? pdf.PdfColors.black
-                          : pdf.PdfColor.fromHex(data.rows[r][index].foreground!),
+                          : pdf.PdfColor.fromHex(
+                              data.rows[r][index].foreground!,
+                            ),
                     ),
                   ),
                 ),

@@ -222,9 +222,13 @@ class AiSession extends ChangeNotifier {
       case AiFormat.pdf:
         return AiPdf.build(blocks, style);
       case AiFormat.markdown:
-        return Uint8List.fromList(utf8.encode(AiRender.markdown(blocks, style)));
+        return Uint8List.fromList(
+          utf8.encode(AiRender.markdown(blocks, style)),
+        );
       case AiFormat.txt:
-        return Uint8List.fromList(utf8.encode(AiRender.plainText(blocks, style)));
+        return Uint8List.fromList(
+          utf8.encode(AiRender.plainText(blocks, style)),
+        );
       case AiFormat.docx || AiFormat.sheet:
         throw StateError('Word documents are written by persist().');
     }

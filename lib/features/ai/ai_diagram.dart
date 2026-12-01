@@ -13,7 +13,10 @@ class AiDiagram {
 
   /// Layers: a node sits one level below its deepest parent. Edges that would
   /// close a cycle are ignored for layout (but still drawn).
-  static List<List<int>> layout(List<String> nodes, List<(String, String)> edges) {
+  static List<List<int>> layout(
+    List<String> nodes,
+    List<(String, String)> edges,
+  ) {
     final index = {for (var i = 0; i < nodes.length; i++) nodes[i]: i};
     final parents = List.generate(nodes.length, (_) => <int>{});
     for (final (from, to) in edges) {
@@ -66,7 +69,8 @@ class AiDiagram {
       240.0,
       (width - pad * 2 - 20.0 * (maxPerRow - 1)) / maxPerRow,
     );
-    final height = pad * 2 + layers.length * boxHeight + (layers.length - 1) * vGap;
+    final height =
+        pad * 2 + layers.length * boxHeight + (layers.length - 1) * vGap;
 
     final rects = <int, Rect>{};
     for (var l = 0; l < layers.length; l++) {
@@ -127,7 +131,10 @@ class AiDiagram {
       )..layout(maxWidth: rect.width - 16);
       painter.paint(
         canvas,
-        Offset(rect.center.dx - painter.width / 2, rect.center.dy - painter.height / 2),
+        Offset(
+          rect.center.dx - painter.width / 2,
+          rect.center.dy - painter.height / 2,
+        ),
       );
     }
 

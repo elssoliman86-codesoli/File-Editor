@@ -102,9 +102,8 @@ class _AiThinkingState extends State<AiThinking>
             child: Text(
               widget.label,
               key: ValueKey(widget.label),
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
+              style: Theme.of(context).textTheme.titleMedium
+                  ?.copyWith(fontWeight: FontWeight.w700),
               textAlign: TextAlign.center,
             ),
           ),

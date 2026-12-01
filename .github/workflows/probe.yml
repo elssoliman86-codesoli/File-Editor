@@ -26,3 +26,7 @@ jobs:
           git diff --no-color > /tmp/fmt.diff || true
           echo "FMT-LINES: $(wc -l < /tmp/fmt.diff)"
           sed 's/^/FMT| /' /tmp/fmt.diff
+      - name: pdf source facts
+        run: |
+          grep -n "Directionality\|textDirection" ~/.pub-cache/hosted/pub.dev/pdf-3.13.1/lib/src/widgets/flex.dart | sed 's/^/PDFSRC| /' || true
+          grep -rn "arabic\|Arabic" ~/.pub-cache/hosted/pub.dev/pdf-3.13.1/lib/src/widgets/text.dart | head -5 | sed 's/^/PDFSRC| /' || true

@@ -28,16 +28,25 @@ void main() {
     final ops = AiRender.word(sample(), style);
     expect(ops.last['insert'], isA<String>());
     expect(
-      ops.any((o) => o['attributes'] is Map && (o['attributes'] as Map)['header'] == 1),
+      ops.any(
+        (o) =>
+            o['attributes'] is Map && (o['attributes'] as Map)['header'] == 1,
+      ),
       isTrue,
     );
     final bytes = const DocxEngine().save(ops).bytes;
     final reopened = const DocxEngine().open(bytes);
     final tables = reopened.operations
-        .where((o) => o['insert'] is Map && (o['insert'] as Map).containsKey('midad-table'))
+        .where(
+          (o) =>
+              o['insert'] is Map &&
+              (o['insert'] as Map).containsKey('midad-table'),
+        )
         .toList();
     expect(tables, isNotEmpty);
-    final first = jsonDecode((tables.first['insert'] as Map)['midad-table'] as String);
+    final first = jsonDecode(
+      (tables.first['insert'] as Map)['midad-table'] as String,
+    );
     // The formula result (2 × 10) was written by the app.
     expect(jsonEncode(first), contains('20'));
   });
@@ -64,9 +73,12 @@ void main() {
     expect(bytes.sublist(1, 4), utf8.encode('PNG'));
   });
 
-  testWidgets('PDF is produced with a cover, flow pages and slides', (tester) async {
+  testWidgets('PDF is produced with a cover, flow pages and slides', (
+    tester,
+  ) async {
     final bytes = (await tester.runAsync(
-      () => AiPdf.build(sample(), const AiStyle(colors: true, accent: '#0F766E')),
+      () =>
+          AiPdf.build(sample(), const AiStyle(colors: true, accent: '#0F766E')),
     ))!;
     expect(utf8.decode(bytes.sublist(0, 5)), '%PDF-');
     expect(bytes.length, greaterThan(2000));

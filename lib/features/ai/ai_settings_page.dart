@@ -102,7 +102,11 @@ class _AiSettingsPageState extends ConsumerState<AiSettingsPage> {
             ),
             child: Row(
               children: [
-                Icon(Icons.auto_awesome_rounded, color: scheme.primary, size: 34),
+                Icon(
+                  Icons.auto_awesome_rounded,
+                  color: scheme.primary,
+                  size: 34,
+                ),
                 const SizedBox(width: 14),
                 Expanded(child: Text(l10n.t('aiKeyNote'))),
               ],
@@ -185,9 +189,8 @@ class _AiSettingsPageState extends ConsumerState<AiSettingsPage> {
           const SizedBox(height: 22),
           Text(
             l10n.t('aiMainModel'),
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w700,
-            ),
+            style: Theme.of(context).textTheme.titleMedium
+                ?.copyWith(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 8),
           if (_model.isNotEmpty)

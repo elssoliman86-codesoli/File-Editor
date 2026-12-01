@@ -24,14 +24,21 @@ void main() {
     test('reads one object per line, fences, chatter and split chunks', () {
       final parser = AiBlockParser();
       final out = <AiBlock>[
-        ...parser.feed('Sure!\n```json\n{"t":"meta","title":"بحث","dir":"rtl"}\n{"t":"h","lev'),
+        ...parser.feed(
+          'Sure!\n```json\n{"t":"meta","title":"بحث","dir":"rtl"}\n{"t":"h","lev',
+        ),
         ...parser.feed('el":1,"text":"مقدمة {بين} أقواس"}\n'),
-        ...parser.feed('{"t":"p","text":"نص **غامق**"}\n{"t":"nope"}\n{bad json}\n```'),
+        ...parser.feed(
+          '{"t":"p","text":"نص **غامق**"}\n{"t":"nope"}\n{bad json}\n```',
+        ),
       ];
       expect(out.length, 3);
       expect(out[0], isA<MetaBlock>());
       expect((out[1] as HeadingBlock).text, 'مقدمة {بين} أقواس');
-      expect(parseInline((out[2] as ParagraphBlock).text).any((r) => r.bold), isTrue);
+      expect(
+        parseInline((out[2] as ParagraphBlock).text).any((r) => r.bold),
+        isTrue,
+      );
     });
 
     test('tables, lists and diagrams are validated', () {
@@ -109,7 +116,8 @@ void main() {
     var mode = 'ok';
 
     String reply(String body) {
-      final system = (jsonDecode(body)['messages'] as List).first['content'] as String;
+      final system =
+          (jsonDecode(body)['messages'] as List).first['content'] as String;
       if (system.contains('planning step')) {
         return jsonEncode({
           'choices': [
@@ -149,12 +157,14 @@ void main() {
           response.statusCode = 401;
           response.write('{"error":{"message":"bad key"}}');
         } else if (request.uri.path == '/v1/models') {
-          response.write(jsonEncode({
-            'data': [
-              {'id': 'zeta'},
-              {'id': 'alpha'},
-            ],
-          }));
+          response.write(
+            jsonEncode({
+              'data': [
+                {'id': 'zeta'},
+                {'id': 'alpha'},
+              ],
+            }),
+          );
         } else if (request.uri.path == '/v1/chat/completions') {
           bodies.add(body);
           final text = reply(body);
@@ -187,52 +197,74 @@ void main() {
       mode = 'denied';
       expect(
         AiClient(config()).listModels(),
-        throwsA(isA<AiException>().having((e) => e.message, 'message', contains('401'))),
-      );
-    });
-
-    test('full run: one questions form, live blocks, photos off drops images', () async {
-      final session = AiSession(
-        planner: AiPlanner(AiClient(config())),
-        request: const AiRequest(
-          name: 'x',
-          format: AiFormat.pdf,
-          pages: 2,
-          prompt: 'تكليف',
+        throwsA(
+          isA<AiException>().having(
+            (e) => e.message,
+            'message',
+            contains('401'),
+          ),
         ),
       );
-      final phases = <AiPhase>[];
-      session.addListener(() {
-        if (phases.isEmpty || phases.last != session.phase) phases.add(session.phase);
-        if (session.phase == AiPhase.asking) {
-          session.submitAnswers({'student': 'أحمد علي'});
-        }
-      });
-      await session.start();
-      expect(session.error, isNull);
-      expect(phases, containsAllInOrder([AiPhase.analyzing, AiPhase.asking, AiPhase.writing, AiPhase.done]));
-      expect(session.blocks.whereType<ImageBlock>(), isEmpty);
-      expect(session.blocks.whereType<DiagramBlock>(), isEmpty);
-      expect(session.blocks.whereType<CoverBlock>().length, 1);
-      // The user's answer reached the writing prompt together with its label.
-      expect(bodies.last, contains('أحمد علي'));
-      expect(bodies.last, contains('اسم الطالب'));
-      // The writing engine was told photos are off.
-      expect(bodies.last, contains('IMAGES: off'));
-
-      await session.revise('غيّر العنوان');
-      expect(session.error, isNull);
-      expect(
-        session.blocks.whereType<HeadingBlock>().map((h) => h.text),
-        ['بعد التعديل'],
-      );
     });
+
+    test(
+      'full run: one questions form, live blocks, photos off drops images',
+      () async {
+        final session = AiSession(
+          planner: AiPlanner(AiClient(config())),
+          request: const AiRequest(
+            name: 'x',
+            format: AiFormat.pdf,
+            pages: 2,
+            prompt: 'تكليف',
+          ),
+        );
+        final phases = <AiPhase>[];
+        session.addListener(() {
+          if (phases.isEmpty || phases.last != session.phase)
+            phases.add(session.phase);
+          if (session.phase == AiPhase.asking) {
+            session.submitAnswers({'student': 'أحمد علي'});
+          }
+        });
+        await session.start();
+        expect(session.error, isNull);
+        expect(
+          phases,
+          containsAllInOrder([
+            AiPhase.analyzing,
+            AiPhase.asking,
+            AiPhase.writing,
+            AiPhase.done,
+          ]),
+        );
+        expect(session.blocks.whereType<ImageBlock>(), isEmpty);
+        expect(session.blocks.whereType<DiagramBlock>(), isEmpty);
+        expect(session.blocks.whereType<CoverBlock>().length, 1);
+        // The user's answer reached the writing prompt together with its label.
+        expect(bodies.last, contains('أحمد علي'));
+        expect(bodies.last, contains('اسم الطالب'));
+        // The writing engine was told photos are off.
+        expect(bodies.last, contains('IMAGES: off'));
+
+        await session.revise('غيّر العنوان');
+        expect(session.error, isNull);
+        expect(session.blocks.whereType<HeadingBlock>().map((h) => h.text), [
+          'بعد التعديل',
+        ]);
+      },
+    );
 
     test('an unreachable key ends in failed, not a hang', () async {
       mode = 'denied';
       final session = AiSession(
         planner: AiPlanner(AiClient(config())),
-        request: const AiRequest(name: 'x', format: AiFormat.txt, pages: 1, prompt: 'p'),
+        request: const AiRequest(
+          name: 'x',
+          format: AiFormat.txt,
+          pages: 1,
+          prompt: 'p',
+        ),
       );
       await session.start();
       expect(session.phase, AiPhase.failed);

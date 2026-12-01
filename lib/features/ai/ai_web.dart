@@ -95,8 +95,9 @@ class AiWeb {
         if (pages is! Map) continue;
         final list = pages.values.whereType<Map>().toList()
           ..sort(
-            (a, b) =>
-                ((a['index'] as num?) ?? 9).compareTo((b['index'] as num?) ?? 9),
+            (a, b) => ((a['index'] as num?) ?? 9).compareTo(
+              (b['index'] as num?) ?? 9,
+            ),
           );
         for (final page in list) {
           final url = '${page['fullurl'] ?? ''}';

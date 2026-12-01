@@ -108,15 +108,19 @@ class AiRender {
         case ParagraphBlock():
           runs(
             block.text,
-            base: {if (block.color != null && style.colors) 'color': block.color},
-          );
-          newline({
-            'align': switch (block.align) {
-              'center' => 'center',
-              'justify' => 'justify',
-              _ => null,
+            base: {
+              if (block.color != null && style.colors) 'color': block.color,
             },
-          }..removeWhere((k, v) => v == null));
+          );
+          newline(
+            {
+              'align': switch (block.align) {
+                'center' => 'center',
+                'justify' => 'justify',
+                _ => null,
+              },
+            }..removeWhere((k, v) => v == null),
+          );
         case ListBlock():
           for (final item in block.items) {
             runs(item);
@@ -131,7 +135,9 @@ class AiRender {
               [
                 TableCellData(
                   text: block.title,
-                  background: style.colors ? block.color ?? style.accent : '#334155',
+                  background: style.colors
+                      ? block.color ?? style.accent
+                      : '#334155',
                   foreground: '#FFFFFF',
                   bold: true,
                 ),
@@ -139,7 +145,11 @@ class AiRender {
             [TableCellData(text: stripInline(block.text), background: tint)],
           ];
           tableOp(
-            TableData(rows: rows, rtl: style.rtl, header: block.title.isNotEmpty),
+            TableData(
+              rows: rows,
+              rtl: style.rtl,
+              header: block.title.isNotEmpty,
+            ),
           );
         case ImageBlock():
           final bytes = block.bytes;
@@ -208,7 +218,9 @@ class AiRender {
         case ListBlock():
           for (var i = 0; i < block.items.length; i++) {
             out.writeln(
-              block.ordered ? '${i + 1}. ${block.items[i]}' : '- ${block.items[i]}',
+              block.ordered
+                  ? '${i + 1}. ${block.items[i]}'
+                  : '- ${block.items[i]}',
             );
           }
           out.writeln();
@@ -218,7 +230,9 @@ class AiRender {
             for (final row in data.rows) [for (final c in row) _cell(c.shown)],
           ];
           if (rows.isEmpty) break;
-          final head = data.header ? rows.first : List.filled(data.columnCount, ' ');
+          final head = data.header
+              ? rows.first
+              : List.filled(data.columnCount, ' ');
           final body = data.header ? rows.skip(1) : rows;
           out.writeln('| ${head.join(' | ')} |');
           out.writeln('| ${List.filled(head.length, '---').join(' | ')} |');
@@ -245,7 +259,9 @@ class AiRender {
             for (var i = 0; i < block.nodes.length; i++) block.nodes[i]: 'n$i',
           };
           for (final entry in ids.entries) {
-            out.writeln('  ${entry.value}["${entry.key.replaceAll('"', "'")}"]');
+            out.writeln(
+              '  ${entry.value}["${entry.key.replaceAll('"', "'")}"]',
+            );
           }
           for (final (a, b) in block.edges) {
             if (ids[a] != null && ids[b] != null) {

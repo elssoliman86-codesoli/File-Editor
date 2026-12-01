@@ -96,7 +96,10 @@ class AiBlockView extends StatelessWidget {
         return Padding(
           padding: const EdgeInsets.only(bottom: 9),
           child: Text.rich(
-            _span(text, const TextStyle(fontSize: 14.5, height: 1.7, color: _ink)),
+            _span(
+              text,
+              const TextStyle(fontSize: 14.5, height: 1.7, color: _ink),
+            ),
             textAlign: _align(align),
           ),
         );
@@ -122,7 +125,11 @@ class AiBlockView extends StatelessWidget {
                         child: Text.rich(
                           _span(
                             items[i],
-                            const TextStyle(fontSize: 14.5, height: 1.6, color: _ink),
+                            const TextStyle(
+                              fontSize: 14.5,
+                              height: 1.6,
+                              color: _ink,
+                            ),
                           ),
                         ),
                       ),
@@ -153,7 +160,10 @@ class AiBlockView extends StatelessWidget {
                   style: TextStyle(fontWeight: FontWeight.w800, color: tone),
                 ),
               Text.rich(
-                _span(text, const TextStyle(fontSize: 14, height: 1.6, color: _ink)),
+                _span(
+                  text,
+                  const TextStyle(fontSize: 14, height: 1.6, color: _ink),
+                ),
               ),
             ],
           ),
@@ -164,7 +174,13 @@ class AiBlockView extends StatelessWidget {
         return Column(
           children: [
             if (title.isNotEmpty)
-              Text(title, style: const TextStyle(fontWeight: FontWeight.w800, color: _ink)),
+              Text(
+                title,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w800,
+                  color: _ink,
+                ),
+              ),
             _picture(bytes, caption, Icons.account_tree_outlined),
           ],
         );
@@ -192,7 +208,10 @@ class AiBlockView extends StatelessWidget {
               for (final b in bullets)
                 Padding(
                   padding: const EdgeInsets.only(top: 3),
-                  child: Text('•  $b', style: const TextStyle(color: _ink, height: 1.5)),
+                  child: Text(
+                    '•  $b',
+                    style: const TextStyle(color: _ink, height: 1.5),
+                  ),
                 ),
             ],
           ),
@@ -284,13 +303,18 @@ class AiBlockView extends StatelessWidget {
                 for (final cell in row)
                   Container(
                     color: colorFromHex(cell.background),
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 7),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 7,
+                    ),
                     child: Text(
                       cell.shown,
                       textAlign: align(cell.align),
                       style: TextStyle(
                         fontSize: 12.5,
-                        fontWeight: cell.bold ? FontWeight.w800 : FontWeight.w400,
+                        fontWeight: cell.bold
+                            ? FontWeight.w800
+                            : FontWeight.w400,
                         color: colorFromHex(cell.foreground) ?? _ink,
                       ),
                     ),

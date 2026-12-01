@@ -132,9 +132,8 @@ class _AiGeneratorPageState extends ConsumerState<AiGeneratorPage> {
         bytes: Uint8List.fromList(bytes),
       );
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(context.l10n.t('aiSaved'))),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(context.l10n.t('aiSaved'))));
       }
     } on Object catch (e) {
       if (mounted) await showError(context, e);
@@ -148,11 +147,8 @@ class _AiGeneratorPageState extends ConsumerState<AiGeneratorPage> {
     if (record == null) return;
     try {
       final bytes = await _bytes();
-      await DocumentExportService(ref.read(storageChannelProvider)).share(
-        record.name,
-        Uint8List.fromList(bytes),
-        record.kind.mimeType,
-      );
+      await DocumentExportService(ref.read(storageChannelProvider))
+          .share(record.name, Uint8List.fromList(bytes), record.kind.mimeType);
     } on Object catch (e) {
       if (mounted) await showError(context, e);
     }
@@ -220,9 +216,8 @@ class _AiGeneratorPageState extends ConsumerState<AiGeneratorPage> {
     _needsPersist = true;
     await _session.revise(text);
     if (_session.error != null && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(l10n.t('aiRevisionFailed'))),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(l10n.t('aiRevisionFailed'))));
     }
   }
 
@@ -416,7 +411,8 @@ class _AiGeneratorPageState extends ConsumerState<AiGeneratorPage> {
   Widget _paper(AppLocalizations l10n) {
     final style = _session.style;
     final writing =
-        _session.phase == AiPhase.writing || _session.phase == AiPhase.finishing;
+        _session.phase == AiPhase.writing ||
+        _session.phase == AiPhase.finishing;
     return Directionality(
       textDirection: style.rtl ? TextDirection.rtl : TextDirection.ltr,
       child: ListView(
@@ -531,7 +527,10 @@ class _Appear extends StatelessWidget {
       child: child,
       builder: (context, t, child) => Opacity(
         opacity: t,
-        child: Transform.translate(offset: Offset(0, (1 - t) * 14), child: child),
+        child: Transform.translate(
+          offset: Offset(0, (1 - t) * 14),
+          child: child,
+        ),
       ),
     );
   }

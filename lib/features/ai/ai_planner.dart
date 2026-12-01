@@ -167,21 +167,25 @@ class AiPlanner {
   final AiWeb web;
 
   Future<AiAnalysis> analyze(AiRequest request) async {
-    final text = await client.chat([
-      const AiMessage('system', AiPrompts.analysisSystem),
-      AiMessage(
-        'user',
-        AiPrompts.analysisUser(
-          prompt: request.prompt,
-          format: request.format.code,
-          pages: request.pages,
-          photos: request.photos,
-          links: request.links,
-          diagrams: request.diagrams,
-          colors: request.colors,
+    final text = await client.chat(
+      [
+        const AiMessage('system', AiPrompts.analysisSystem),
+        AiMessage(
+          'user',
+          AiPrompts.analysisUser(
+            prompt: request.prompt,
+            format: request.format.code,
+            pages: request.pages,
+            photos: request.photos,
+            links: request.links,
+            diagrams: request.diagrams,
+            colors: request.colors,
+          ),
         ),
-      ),
-    ], temperature: 0.1, maxTokens: 1200);
+      ],
+      temperature: 0.1,
+      maxTokens: 1200,
+    );
     return AiAnalysis.parse(text);
   }
 

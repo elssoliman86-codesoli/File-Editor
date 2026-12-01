@@ -6,7 +6,11 @@ import '../document_editor/table/table_model.dart';
 /// How colours are applied. When the user did not ask for colours the document
 /// stays sober: black text, one accent for headings and table headers.
 class AiStyle {
-  const AiStyle({this.colors = false, this.accent = '#1E3A8A', this.rtl = true});
+  const AiStyle({
+    this.colors = false,
+    this.accent = '#1E3A8A',
+    this.rtl = true,
+  });
 
   final bool colors;
   final String accent;
@@ -29,7 +33,9 @@ String? _hex(Object? value) {
 String _text(Object? value) => value?.toString().trim() ?? '';
 
 List<String> _strings(Object? value) => value is List
-    ? [for (final item in value) _text(item)].where((s) => s.isNotEmpty).toList()
+    ? [for (final item in value) _text(item)]
+          .where((s) => s.isNotEmpty)
+          .toList()
     : const [];
 
 /// One piece of a generated document. The model writes them one per line
@@ -126,7 +132,11 @@ sealed class AiBlock {
         final query = _text(json['query']);
         final url = _text(json['url']);
         if (query.isEmpty && url.isEmpty) return null;
-        return ImageBlock(query: query, url: url, caption: _text(json['caption']));
+        return ImageBlock(
+          query: query,
+          url: url,
+          caption: _text(json['caption']),
+        );
       case 'diagram':
       case 'digraph':
         final nodes = _strings(json['nodes']);
@@ -333,8 +343,11 @@ class TableBlock extends AiBlock {
           ),
       ]);
     }
-    return TableData(rows: data, rtl: style.rtl, header: header.isNotEmpty)
-        .recalculated();
+    return TableData(
+      rows: data,
+      rtl: style.rtl,
+      header: header.isNotEmpty,
+    ).recalculated();
   }
 }
 
@@ -407,7 +420,12 @@ class PageBreakBlock extends AiBlock {
 }
 
 class SlideBlock extends AiBlock {
-  const SlideBlock(this.title, this.bullets, {this.notes = '', this.imageQuery = ''});
+  const SlideBlock(
+    this.title,
+    this.bullets, {
+    this.notes = '',
+    this.imageQuery = '',
+  });
   final String title;
   final List<String> bullets;
   final String notes;
