@@ -157,4 +157,21 @@ time.sleep(2)
 show("AI settings")
 expect(has("اختبار الاتصال وجلب الموديلات"), "AI settings page opens with the connection test")
 
+# 6. The 3-dot menu of a file lists the AI assistant (which, unconfigured,
+# points to the settings as well).
+go_home()
+time.sleep(2)
+menus = [n for n in nodes(dump()) if "القائمة" in (n["label"] or "") or "menu" in (n["label"] or "").lower()]
+if menus:
+    x, y = menus[0]["center"]
+    adb("shell", "input", "tap", str(x), str(y))
+    time.sleep(1.5)
+    show("file menu")
+    expect(has("مساعد الذكاء الاصطناعي"), "file menu lists the AI assistant")
+    tap("مساعد الذكاء الاصطناعي")
+    time.sleep(2)
+    expect(has("فتح الإعدادات"), "AI assistant without configuration points to the settings")
+else:
+    expect(False, "found a file menu button on the home list")
+
 sys.exit(1 if failures else 0)
