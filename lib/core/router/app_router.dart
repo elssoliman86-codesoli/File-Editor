@@ -12,6 +12,9 @@ import '../../features/home/home_shell.dart';
 import '../../features/pdf_editor/pdf_organizer_page.dart';
 import '../../features/pdf_editor/pdf_tools_page.dart';
 import '../../features/pdf_viewer/pdf_viewer_page.dart';
+import '../../features/ai/ai_generator_page.dart';
+import '../../features/ai/ai_planner.dart';
+import '../../features/ai/ai_settings_page.dart';
 import '../../features/templates/templates_page.dart';
 import '../../features/txt_editor/txt_editor_page.dart';
 import '../../l10n/app_localizations.dart';
@@ -59,6 +62,15 @@ final appRouter = GoRouter(
       path: '/pdf-tool/:mode',
       builder: (context, state) =>
           PdfToolWorkspace(mode: state.pathParameters['mode']!),
+    ),
+    GoRoute(
+      path: '/ai-generate',
+      builder: (context, state) =>
+          AiGeneratorPage(request: state.extra! as AiRequest),
+    ),
+    GoRoute(
+      path: '/ai-settings',
+      builder: (context, state) => const AiSettingsPage(),
     ),
     GoRoute(path: '/about', builder: (context, state) => const AboutPage()),
   ],

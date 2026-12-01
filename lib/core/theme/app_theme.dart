@@ -3,14 +3,23 @@ import 'package:flutter/material.dart';
 import 'app_palette.dart';
 
 abstract final class AppTheme {
-  static ThemeData dark(bool amoled, bool highContrast) => _base(
+  static ThemeData dark(
+    bool amoled,
+    bool highContrast, {
+    Color accent = AppPalette.electricBlue,
+  }) => _base(
+    accent: accent,
     brightness: Brightness.dark,
     scaffold: amoled ? Colors.black : AppPalette.deepNavy,
     surface: amoled ? const Color(0xFF090909) : AppPalette.charcoal,
     highContrast: highContrast,
   );
 
-  static ThemeData light(bool highContrast) => _base(
+  static ThemeData light(
+    bool highContrast, {
+    Color accent = AppPalette.electricBlue,
+  }) => _base(
+    accent: accent,
     brightness: Brightness.light,
     scaffold: AppPalette.paper,
     surface: Colors.white,
@@ -18,6 +27,7 @@ abstract final class AppTheme {
   );
 
   static ThemeData _base({
+    required Color accent,
     required Brightness brightness,
     required Color scaffold,
     required Color surface,
@@ -25,14 +35,14 @@ abstract final class AppTheme {
   }) {
     final scheme =
         ColorScheme.fromSeed(
-          seedColor: AppPalette.electricBlue,
+          seedColor: accent,
           brightness: brightness,
           surface: surface,
           error: AppPalette.error,
         ).copyWith(
           primary: highContrast && brightness == Brightness.dark
               ? AppPalette.cyan
-              : AppPalette.electricBlue,
+              : accent,
         );
     final borderRadius = BorderRadius.circular(16);
     return ThemeData(

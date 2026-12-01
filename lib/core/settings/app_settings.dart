@@ -11,6 +11,7 @@ class AppSettings {
     this.editorFontSize = 18,
     this.defaultRtl = true,
     this.onboardingDone = false,
+    this.accent = 0,
   });
 
   final ThemeMode themeMode;
@@ -23,6 +24,9 @@ class AppSettings {
   final bool defaultRtl;
   final bool onboardingDone;
 
+  /// Index into `AppPalette.accents`.
+  final int accent;
+
   AppSettings copyWith({
     ThemeMode? themeMode,
     Locale? locale,
@@ -33,6 +37,7 @@ class AppSettings {
     double? editorFontSize,
     bool? defaultRtl,
     bool? onboardingDone,
+    int? accent,
   }) {
     return AppSettings(
       themeMode: themeMode ?? this.themeMode,
@@ -44,6 +49,7 @@ class AppSettings {
       editorFontSize: editorFontSize ?? this.editorFontSize,
       defaultRtl: defaultRtl ?? this.defaultRtl,
       onboardingDone: onboardingDone ?? this.onboardingDone,
+      accent: accent ?? this.accent,
     );
   }
 }

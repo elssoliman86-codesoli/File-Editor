@@ -1,0 +1,556 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import '../document_editor/table/table_model.dart';
+
+/// How colours are applied. When the user did not ask for colours the document
+/// stays sober: black text, one accent for headings and table headers.
+class AiStyle {
+  const AiStyle({this.colors = false, this.accent = '#1E3A8A', this.rtl = true});
+
+  final bool colors;
+  final String accent;
+  final bool rtl;
+
+  AiStyle copyWith({bool? colors, String? accent, bool? rtl}) => AiStyle(
+    colors: colors ?? this.colors,
+    accent: accent ?? this.accent,
+    rtl: rtl ?? this.rtl,
+  );
+}
+
+String? _hex(Object? value) {
+  final text = value?.toString().trim() ?? '';
+  return RegExp(r'^#[0-9a-fA-F]{6}$').hasMatch(text)
+      ? text.toUpperCase()
+      : null;
+}
+
+String _text(Object? value) => value?.toString().trim() ?? '';
+
+List<String> _strings(Object? value) => value is List
+    ? [for (final item in value) _text(item)].where((s) => s.isNotEmpty).toList()
+    : const [];
+
+/// One piece of a generated document. The model writes them one per line
+/// (JSON), the app renders them to Word, PDF, Markdown or text.
+sealed class AiBlock {
+  const AiBlock();
+
+  Map<String, dynamic> toJson();
+
+  /// Tolerant reader: unknown or broken blocks return null and are skipped.
+  static AiBlock? fromJson(Map<dynamic, dynamic> json) {
+    final type = _text(json['t'] ?? json['type']).toLowerCase();
+    switch (type) {
+      case 'meta':
+        return MetaBlock(
+          title: _text(json['title']),
+          lang: _text(json['lang']),
+          rtl: json['dir'] == null ? null : _text(json['dir']) == 'rtl',
+          accent: _hex(json['accent']),
+          docType: _text(json['doc_type']),
+        );
+      case 'cover':
+        final lines = <CoverLine>[];
+        final raw = json['lines'];
+        if (raw is List) {
+          for (final item in raw) {
+            if (item is Map) {
+              final text = _text(item['text']);
+              if (text.isEmpty) continue;
+              lines.add(
+                CoverLine(
+                  text,
+                  size: (num.tryParse('${item['size']}') ?? 16).toDouble(),
+                  bold: item['bold'] == true,
+                ),
+              );
+            } else if (item is String && item.trim().isNotEmpty) {
+              lines.add(CoverLine(item.trim()));
+            }
+          }
+        }
+        return lines.isEmpty ? null : CoverBlock(lines);
+      case 'h':
+      case 'heading':
+      case 'title':
+        final text = _text(json['text']);
+        if (text.isEmpty) return null;
+        final level = (int.tryParse('${json['level']}') ?? 1).clamp(1, 3);
+        return HeadingBlock(level, text, color: _hex(json['color']));
+      case 'p':
+      case 'paragraph':
+      case 'text':
+        final text = _text(json['text']);
+        if (text.isEmpty) return null;
+        return ParagraphBlock(
+          text,
+          align: _text(json['align']),
+          color: _hex(json['color']),
+        );
+      case 'list':
+      case 'bullets':
+        final items = _strings(json['items']);
+        return items.isEmpty
+            ? null
+            : ListBlock(items, ordered: json['ordered'] == true);
+      case 'table':
+        final header = _strings(json['header']);
+        final rows = <List<String>>[];
+        final rawRows = json['rows'];
+        if (rawRows is List) {
+          for (final row in rawRows) {
+            if (row is List) rows.add([for (final c in row) _text(c)]);
+          }
+        }
+        if (header.isEmpty && rows.isEmpty) return null;
+        return TableBlock(
+          header,
+          rows,
+          align: _strings(json['align']),
+          headerColor: _hex(json['header_color']),
+          zebra: json['zebra'] != false,
+          totalRows: int.tryParse('${json['total_rows']}') ?? 0,
+        );
+      case 'box':
+      case 'callout':
+        final text = _text(json['text']);
+        if (text.isEmpty) return null;
+        return BoxBlock(
+          text,
+          title: _text(json['title']),
+          color: _hex(json['color']),
+        );
+      case 'image':
+        final query = _text(json['query']);
+        final url = _text(json['url']);
+        if (query.isEmpty && url.isEmpty) return null;
+        return ImageBlock(query: query, url: url, caption: _text(json['caption']));
+      case 'diagram':
+      case 'digraph':
+        final nodes = _strings(json['nodes']);
+        final edges = <(String, String)>[];
+        final rawEdges = json['edges'];
+        if (rawEdges is List) {
+          for (final edge in rawEdges) {
+            if (edge is List && edge.length >= 2) {
+              edges.add((_text(edge[0]), _text(edge[1])));
+            }
+          }
+        }
+        if (nodes.length < 2) return null;
+        return DiagramBlock(
+          title: _text(json['title']),
+          nodes: nodes,
+          edges: edges,
+          caption: _text(json['caption']),
+        );
+      case 'pagebreak':
+      case 'page_break':
+        return const PageBreakBlock();
+      case 'slide':
+        final title = _text(json['title']);
+        if (title.isEmpty) return null;
+        return SlideBlock(
+          title,
+          _strings(json['bullets']),
+          notes: _text(json['notes']),
+          imageQuery: _text(json['image_query']),
+        );
+      case 'sources':
+        final items = _strings(json['items']);
+        return items.isEmpty ? null : SourcesBlock(items);
+    }
+    return null;
+  }
+}
+
+class MetaBlock extends AiBlock {
+  const MetaBlock({
+    this.title = '',
+    this.lang = '',
+    this.rtl,
+    this.accent,
+    this.docType = '',
+  });
+  final String title;
+  final String lang;
+  final bool? rtl;
+  final String? accent;
+  final String docType;
+
+  @override
+  Map<String, dynamic> toJson() => {
+    't': 'meta',
+    'title': title,
+    if (lang.isNotEmpty) 'lang': lang,
+    if (rtl != null) 'dir': rtl! ? 'rtl' : 'ltr',
+    if (accent != null) 'accent': accent,
+    if (docType.isNotEmpty) 'doc_type': docType,
+  };
+}
+
+class CoverLine {
+  const CoverLine(this.text, {this.size = 16, this.bold = false});
+  final String text;
+  final double size;
+  final bool bold;
+}
+
+class CoverBlock extends AiBlock {
+  const CoverBlock(this.lines);
+  final List<CoverLine> lines;
+
+  @override
+  Map<String, dynamic> toJson() => {
+    't': 'cover',
+    'lines': [
+      for (final l in lines) {'text': l.text, 'size': l.size, 'bold': l.bold},
+    ],
+  };
+}
+
+class HeadingBlock extends AiBlock {
+  const HeadingBlock(this.level, this.text, {this.color});
+  final int level;
+  final String text;
+  final String? color;
+
+  @override
+  Map<String, dynamic> toJson() => {
+    't': 'h',
+    'level': level,
+    'text': text,
+    if (color != null) 'color': color,
+  };
+}
+
+class ParagraphBlock extends AiBlock {
+  const ParagraphBlock(this.text, {this.align = '', this.color});
+  final String text;
+  final String align;
+  final String? color;
+
+  @override
+  Map<String, dynamic> toJson() => {
+    't': 'p',
+    'text': text,
+    if (align.isNotEmpty) 'align': align,
+    if (color != null) 'color': color,
+  };
+}
+
+class ListBlock extends AiBlock {
+  const ListBlock(this.items, {this.ordered = false});
+  final List<String> items;
+  final bool ordered;
+
+  @override
+  Map<String, dynamic> toJson() => {
+    't': 'list',
+    'ordered': ordered,
+    'items': items,
+  };
+}
+
+class TableBlock extends AiBlock {
+  const TableBlock(
+    this.header,
+    this.rows, {
+    this.align = const [],
+    this.headerColor,
+    this.zebra = true,
+    this.totalRows = 0,
+  });
+  final List<String> header;
+  final List<List<String>> rows;
+  final List<String> align;
+  final String? headerColor;
+  final bool zebra;
+
+  /// How many of the last rows are totals (bold, tinted).
+  final int totalRows;
+
+  int get columns {
+    var count = header.length;
+    for (final row in rows) {
+      if (row.length > count) count = row.length;
+    }
+    return count;
+  }
+
+  @override
+  Map<String, dynamic> toJson() => {
+    't': 'table',
+    'header': header,
+    'rows': rows,
+    if (align.isNotEmpty) 'align': align,
+    if (headerColor != null) 'header_color': headerColor,
+    'zebra': zebra,
+    if (totalRows > 0) 'total_rows': totalRows,
+  };
+
+  /// A computed, styled table. Formula cells (`=C2*D2`, `=SUM(E2:E6)`) are
+  /// evaluated here by the app, never by the model, so totals are exact.
+  TableData toTableData(AiStyle style) {
+    final cols = columns;
+    final accent = style.colors ? (headerColor ?? style.accent) : '#334155';
+    String? alignOf(int c) {
+      final a = c < align.length ? align[c] : '';
+      return switch (a) {
+        'center' => 'center',
+        'left' => 'left',
+        'right' => 'right',
+        _ => null,
+      };
+    }
+
+    final data = <List<TableCellData>>[];
+    if (header.isNotEmpty) {
+      data.add([
+        for (var c = 0; c < cols; c++)
+          TableCellData(
+            text: c < header.length ? header[c] : '',
+            background: accent,
+            foreground: '#FFFFFF',
+            bold: true,
+            align: 'center',
+          ),
+      ]);
+    }
+    for (var r = 0; r < rows.length; r++) {
+      final isTotal = totalRows > 0 && r >= rows.length - totalRows;
+      data.add([
+        for (var c = 0; c < cols; c++)
+          TableCellData(
+            text: c < rows[r].length ? rows[r][c] : '',
+            background: isTotal
+                ? '#E8EEFB'
+                : (zebra && r.isOdd ? '#F3F6FC' : null),
+            bold: isTotal,
+            align: alignOf(c),
+          ),
+      ]);
+    }
+    return TableData(rows: data, rtl: style.rtl, header: header.isNotEmpty)
+        .recalculated();
+  }
+}
+
+class BoxBlock extends AiBlock {
+  const BoxBlock(this.text, {this.title = '', this.color});
+  final String text;
+  final String title;
+  final String? color;
+
+  @override
+  Map<String, dynamic> toJson() => {
+    't': 'box',
+    'text': text,
+    if (title.isNotEmpty) 'title': title,
+    if (color != null) 'color': color,
+  };
+}
+
+/// An image the model asked for. The app downloads it ([url] first, then a
+/// Wikimedia Commons search for [query]) and keeps the bytes in [bytes].
+class ImageBlock extends AiBlock {
+  ImageBlock({this.query = '', this.url = '', this.caption = '', this.bytes});
+  final String query;
+  final String url;
+  final String caption;
+  Uint8List? bytes;
+
+  @override
+  Map<String, dynamic> toJson() => {
+    't': 'image',
+    if (query.isNotEmpty) 'query': query,
+    if (url.isNotEmpty) 'url': url,
+    if (caption.isNotEmpty) 'caption': caption,
+  };
+}
+
+/// A flow / relationship diagram (a "digraph"): boxes and arrows. The app
+/// draws it to a PNG itself, so it always renders and never needs a download.
+class DiagramBlock extends AiBlock {
+  DiagramBlock({
+    required this.nodes,
+    required this.edges,
+    this.title = '',
+    this.caption = '',
+    this.bytes,
+  });
+  final String title;
+  final List<String> nodes;
+  final List<(String, String)> edges;
+  final String caption;
+  Uint8List? bytes;
+
+  @override
+  Map<String, dynamic> toJson() => {
+    't': 'diagram',
+    if (title.isNotEmpty) 'title': title,
+    'nodes': nodes,
+    'edges': [
+      for (final e in edges) [e.$1, e.$2],
+    ],
+    if (caption.isNotEmpty) 'caption': caption,
+  };
+}
+
+class PageBreakBlock extends AiBlock {
+  const PageBreakBlock();
+
+  @override
+  Map<String, dynamic> toJson() => {'t': 'pagebreak'};
+}
+
+class SlideBlock extends AiBlock {
+  const SlideBlock(this.title, this.bullets, {this.notes = '', this.imageQuery = ''});
+  final String title;
+  final List<String> bullets;
+  final String notes;
+  final String imageQuery;
+
+  @override
+  Map<String, dynamic> toJson() => {
+    't': 'slide',
+    'title': title,
+    'bullets': bullets,
+    if (notes.isNotEmpty) 'notes': notes,
+    if (imageQuery.isNotEmpty) 'image_query': imageQuery,
+  };
+}
+
+class SourcesBlock extends AiBlock {
+  const SourcesBlock(this.items);
+  final List<String> items;
+
+  @override
+  Map<String, dynamic> toJson() => {'t': 'sources', 'items': items};
+}
+
+/// Reads blocks out of streamed text. It scans for balanced `{...}` objects, so
+/// one-object-per-line output, pretty-printed JSON, ``` fences and chatter
+/// around the objects are all handled; text outside objects is ignored.
+class AiBlockParser {
+  final StringBuffer _buffer = StringBuffer();
+  int _depth = 0;
+  bool _inString = false;
+  bool _escape = false;
+
+  List<AiBlock> feed(String chunk) {
+    final out = <AiBlock>[];
+    for (var i = 0; i < chunk.length; i++) {
+      final c = chunk[i];
+      if (_depth == 0) {
+        if (c == '{') {
+          _depth = 1;
+          _inString = false;
+          _escape = false;
+          _buffer
+            ..clear()
+            ..write(c);
+        }
+        continue;
+      }
+      _buffer.write(c);
+      if (_inString) {
+        if (_escape) {
+          _escape = false;
+        } else if (c == r'\') {
+          _escape = true;
+        } else if (c == '"') {
+          _inString = false;
+        }
+        continue;
+      }
+      if (c == '"') {
+        _inString = true;
+      } else if (c == '{') {
+        _depth++;
+      } else if (c == '}') {
+        _depth--;
+        if (_depth == 0) {
+          final block = _decode(_buffer.toString());
+          if (block != null) out.add(block);
+        }
+      }
+    }
+    return out;
+  }
+
+  static AiBlock? _decode(String source) {
+    try {
+      final decoded = jsonDecode(source);
+      return decoded is Map ? AiBlock.fromJson(decoded) : null;
+    } on FormatException {
+      return null;
+    }
+  }
+
+  /// Parses a complete text at once.
+  static List<AiBlock> parseAll(String text) => AiBlockParser().feed(text);
+}
+
+/// One run of text with optional emphasis, from `**bold**` / `*italic*`.
+class InlineRun {
+  const InlineRun(this.text, {this.bold = false, this.italic = false});
+  final String text;
+  final bool bold;
+  final bool italic;
+}
+
+List<InlineRun> parseInline(String text) {
+  final runs = <InlineRun>[];
+  final pattern = RegExp(r'\*\*(.+?)\*\*|\*(.+?)\*');
+  var cursor = 0;
+  for (final match in pattern.allMatches(text)) {
+    if (match.start > cursor) {
+      runs.add(InlineRun(text.substring(cursor, match.start)));
+    }
+    if (match.group(1) != null) {
+      runs.add(InlineRun(match.group(1)!, bold: true));
+    } else {
+      runs.add(InlineRun(match.group(2)!, italic: true));
+    }
+    cursor = match.end;
+  }
+  if (cursor < text.length) runs.add(InlineRun(text.substring(cursor)));
+  return runs.isEmpty ? [InlineRun(text)] : runs;
+}
+
+/// The text without emphasis markers (plain text and PDF previews).
+String stripInline(String text) => parseInline(text).map((r) => r.text).join();
+
+/// Document-level facts gathered from the blocks.
+class AiDocumentInfo {
+  const AiDocumentInfo({
+    required this.title,
+    required this.rtl,
+    required this.accent,
+    required this.docType,
+  });
+  final String title;
+  final bool rtl;
+  final String accent;
+  final String docType;
+
+  static AiDocumentInfo of(List<AiBlock> blocks, {AiStyle? fallback}) {
+    MetaBlock? meta;
+    for (final block in blocks) {
+      if (block is MetaBlock) {
+        meta = block;
+        break;
+      }
+    }
+    final style = fallback ?? const AiStyle();
+    return AiDocumentInfo(
+      title: meta?.title.isNotEmpty == true ? meta!.title : '',
+      rtl: meta?.rtl ?? style.rtl,
+      accent: meta?.accent ?? style.accent,
+      docType: meta?.docType ?? '',
+    );
+  }
+}

@@ -7,6 +7,8 @@ import '../../core/providers/app_providers.dart';
 import '../../core/settings/settings_controller.dart';
 import '../../data/models/document_record.dart';
 import '../../l10n/app_localizations.dart';
+import '../ai/ai_config.dart';
+import '../ai/ai_request_dialog.dart';
 import '../pdf_editor/new_pdf_dialog.dart';
 import '../pdf_editor/pdf_page_ops.dart';
 
@@ -52,6 +54,27 @@ Future<void> showNewDocumentSheet(BuildContext context, WidgetRef ref) async {
               style: Theme.of(sheetContext).textTheme.headlineSmall,
             ),
             const SizedBox(height: 12),
+            Card(
+              key: const ValueKey('new-ai-tile'),
+              margin: const EdgeInsets.only(bottom: 8),
+              color: Theme.of(sheetContext).colorScheme.primaryContainer,
+              child: ListTile(
+                leading: Icon(
+                  Icons.auto_awesome_rounded,
+                  color: Theme.of(sheetContext).colorScheme.onPrimaryContainer,
+                ),
+                title: Text(
+                  l10n.t('aiGenerator'),
+                  style: const TextStyle(fontWeight: FontWeight.w800),
+                ),
+                subtitle: Text(l10n.t('aiGeneratorSub')),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  startAiGenerator(context, ref);
+                },
+              ),
+            ),
             _newTile(
               sheetContext,
               Icons.description_outlined,
@@ -98,6 +121,39 @@ Future<void> showNewDocumentSheet(BuildContext context, WidgetRef ref) async {
   );
   if (kind == null || !context.mounted) return;
   await createAndOpen(context, ref, kind);
+}
+
+/// Opens the "AI Generator" form. Without a saved connection (Base URL, key
+/// and main model) it sends the user to the settings instead.
+Future<void> startAiGenerator(BuildContext context, WidgetRef ref) async {
+  final config = await ref.read(aiConfigProvider.notifier).loaded();
+  if (!context.mounted) return;
+  if (!config.ready) {
+    final l10n = context.l10n;
+    final open = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        icon: const Icon(Icons.auto_awesome_rounded),
+        title: Text(l10n.t('aiGenerator')),
+        content: Text(l10n.t('aiNotConfigured')),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(l10n.t('cancel')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(l10n.t('aiOpenSettings')),
+          ),
+        ],
+      ),
+    );
+    if (open == true && context.mounted) await context.push('/ai-settings');
+    return;
+  }
+  final request = await showAiRequestDialog(context);
+  if (request == null || !context.mounted) return;
+  await context.push('/ai-generate', extra: request);
 }
 
 /// Creates an empty document of [kind] and opens it in its editor.

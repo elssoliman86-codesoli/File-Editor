@@ -1,0 +1,268 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:document_core/document_core.dart';
+import 'package:flutter/foundation.dart';
+
+import '../../data/models/document_record.dart';
+import '../../data/repositories/workspace_repository.dart';
+import 'ai_blocks.dart';
+import 'ai_diagram.dart';
+import 'ai_planner.dart';
+import 'ai_render.dart';
+import 'ai_render_pdf.dart';
+import 'ai_web.dart';
+
+enum AiPhase {
+  analyzing,
+  asking,
+  researching,
+  writing,
+  finishing,
+  done,
+  failed,
+}
+
+/// One generation: plan → single questions form → research → live writing →
+/// photos and diagrams → saved document. Also handles later revisions.
+class AiSession extends ChangeNotifier {
+  AiSession({required this.planner, required this.request, AiWeb? web})
+    : _web = web ?? planner.web;
+
+  final AiPlanner planner;
+  final AiRequest request;
+  final AiWeb _web;
+
+  AiPhase phase = AiPhase.analyzing;
+  AiAnalysis analysis = const AiAnalysis();
+  final List<AiBlock> blocks = [];
+  Object? error;
+  bool revising = false;
+
+  Map<String, String> _answers = {};
+  Completer<Map<String, String>>? _asking;
+  final List<Future<void>> _media = [];
+  bool _cancelled = false;
+  bool _busy = false;
+
+  AiStyle get style {
+    final info = AiDocumentInfo.of(
+      blocks,
+      fallback: AiStyle(rtl: analysis.arabic, colors: request.colors),
+    );
+    return AiStyle(colors: request.colors, accent: info.accent, rtl: info.rtl);
+  }
+
+  bool get isBusy => _busy;
+
+  void _set(AiPhase next) {
+    phase = next;
+    notifyListeners();
+  }
+
+  void cancel() {
+    _cancelled = true;
+    if (_asking?.isCompleted == false) _asking!.complete(const {});
+  }
+
+  /// Runs the whole first generation. Errors end in [AiPhase.failed].
+  Future<void> start() async {
+    if (_busy) return;
+    _busy = true;
+    _cancelled = false;
+    error = null;
+    blocks.clear();
+    try {
+      _set(AiPhase.analyzing);
+      analysis = await planner.analyze(request);
+      if (_cancelled) return;
+      if (analysis.questions.isNotEmpty) {
+        _asking = Completer<Map<String, String>>();
+        _set(AiPhase.asking);
+        _answers = await _asking!.future;
+        if (_cancelled) return;
+      }
+      _set(AiPhase.researching);
+      final sources = await planner.research(analysis);
+      if (_cancelled) return;
+      _set(AiPhase.writing);
+      await _consume(
+        planner.generate(request, analysis, _answers, sources: sources),
+      );
+      if (_cancelled) return;
+      _set(AiPhase.finishing);
+      await _finishMedia();
+      _set(AiPhase.done);
+    } on Object catch (e) {
+      error = e;
+      _set(AiPhase.failed);
+    } finally {
+      _busy = false;
+    }
+  }
+
+  /// The single questions form was filled in.
+  void submitAnswers(Map<String, String> answers) {
+    if (_asking?.isCompleted == false) _asking!.complete(answers);
+  }
+
+  /// Applies a modification asked by the user and streams the new document.
+  Future<void> revise(String instruction) async {
+    if (_busy || instruction.trim().isEmpty) return;
+    _busy = true;
+    revising = true;
+    final before = List<AiBlock>.of(blocks);
+    final cache = <String, Uint8List>{};
+    for (final b in before) {
+      final key = _mediaKey(b);
+      if (key != null && _bytesOf(b) != null) cache[key] = _bytesOf(b)!;
+    }
+    try {
+      blocks.clear();
+      _set(AiPhase.writing);
+      await _consume(
+        planner.revise(request, before, instruction.trim()),
+        cache: cache,
+      );
+      _set(AiPhase.finishing);
+      await _finishMedia();
+      error = null;
+      _set(AiPhase.done);
+    } on Object catch (e) {
+      // Keep the previous document when a revision fails.
+      blocks
+        ..clear()
+        ..addAll(before);
+      error = e;
+      _set(AiPhase.done);
+    } finally {
+      revising = false;
+      _busy = false;
+      notifyListeners();
+    }
+  }
+
+  static String? _mediaKey(AiBlock b) => switch (b) {
+    ImageBlock() => 'i|${b.url}|${b.query}',
+    DiagramBlock() => 'd|${b.nodes.join(',')}|${b.edges.join(',')}',
+    _ => null,
+  };
+
+  static Uint8List? _bytesOf(AiBlock b) => switch (b) {
+    ImageBlock() => b.bytes,
+    DiagramBlock() => b.bytes,
+    _ => null,
+  };
+
+  Future<void> _consume(
+    Stream<AiBlock> stream, {
+    Map<String, Uint8List> cache = const {},
+  }) async {
+    _media.clear();
+    await for (final block in stream) {
+      if (_cancelled) return;
+      if (block is ImageBlock) {
+        if (!request.photos) continue;
+        final cached = cache[_mediaKey(block)];
+        if (cached != null) {
+          block.bytes = cached;
+        } else {
+          _media.add(_loadImage(block));
+        }
+      } else if (block is DiagramBlock) {
+        if (!request.diagrams) continue;
+        final cached = cache[_mediaKey(block)];
+        if (cached != null) {
+          block.bytes = cached;
+        } else {
+          _media.add(_drawDiagram(block));
+        }
+      } else if (block is SlideBlock && block.imageQuery.isNotEmpty) {
+        // Slide photos are not rendered; the query is kept for editing only.
+      }
+      blocks.add(block);
+      notifyListeners();
+    }
+  }
+
+  Future<void> _loadImage(ImageBlock block) async {
+    try {
+      block.bytes = await _web.photo(url: block.url, query: block.query);
+    } on Object {
+      block.bytes = null;
+    }
+    notifyListeners();
+  }
+
+  Future<void> _drawDiagram(DiagramBlock block) async {
+    try {
+      block.bytes = await AiDiagram.render(
+        block,
+        rtl: style.rtl,
+        accent: style.colors ? style.accent : '#334155',
+      );
+    } on Object {
+      block.bytes = null;
+    }
+    notifyListeners();
+  }
+
+  Future<void> _finishMedia() async {
+    await Future.wait(_media);
+    // A photo that could not be found leaves no hole in the document.
+    blocks.removeWhere((b) => b is ImageBlock && b.bytes == null);
+    blocks.removeWhere((b) => b is DiagramBlock && b.bytes == null);
+    notifyListeners();
+  }
+
+  /// The final file bytes for [request.format].
+  Future<Uint8List> buildBytes() async {
+    switch (request.format) {
+      case AiFormat.pdf:
+        return AiPdf.build(blocks, style);
+      case AiFormat.markdown:
+        return Uint8List.fromList(utf8.encode(AiRender.markdown(blocks, style)));
+      case AiFormat.txt:
+        return Uint8List.fromList(utf8.encode(AiRender.plainText(blocks, style)));
+      case AiFormat.docx || AiFormat.sheet:
+        throw StateError('Word documents are written by persist().');
+    }
+  }
+
+  /// Writes the document into the workspace (so it shows in the app) and
+  /// returns its record.
+  Future<DocumentRecord> persist(
+    WorkspaceRepository workspace,
+    String fileName,
+  ) async {
+    final s = style;
+    switch (request.format) {
+      case AiFormat.docx || AiFormat.sheet:
+        return workspace.create(
+          kind: DocumentKind.docx,
+          name: fileName,
+          operations: AiRender.word(blocks, s),
+          defaultRtl: s.rtl,
+        );
+      case AiFormat.pdf:
+        return workspace.create(
+          kind: DocumentKind.pdf,
+          name: fileName,
+          pdfBytes: await buildBytes(),
+        );
+      case AiFormat.markdown:
+        return workspace.create(
+          kind: DocumentKind.markdown,
+          name: fileName,
+          text: AiRender.markdown(blocks, s),
+        );
+      case AiFormat.txt:
+        return workspace.create(
+          kind: DocumentKind.txt,
+          name: fileName,
+          text: AiRender.plainText(blocks, s),
+        );
+    }
+  }
+}

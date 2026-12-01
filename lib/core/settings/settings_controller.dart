@@ -30,6 +30,7 @@ class SettingsController extends Notifier<AppSettings> {
       editorFontSize: p.getDouble('fontSize') ?? 18,
       defaultRtl: p.getBool('rtl') ?? true,
       onboardingDone: p.getBool('onboarded') ?? false,
+      accent: p.getInt('accent') ?? 0,
     );
   }
 
@@ -46,6 +47,7 @@ class SettingsController extends Notifier<AppSettings> {
       p.setDouble('fontSize', next.editorFontSize),
       p.setBool('rtl', next.defaultRtl),
       p.setBool('onboarded', next.onboardingDone),
+      p.setInt('accent', next.accent),
     ]);
   }
 }

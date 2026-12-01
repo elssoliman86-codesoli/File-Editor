@@ -8,6 +8,7 @@ import 'core/router/app_router.dart';
 import 'core/services/external_document_service.dart';
 import 'features/onboarding/onboarding_page.dart';
 import 'core/settings/settings_controller.dart';
+import 'core/theme/app_palette.dart';
 import 'core/theme/app_theme.dart';
 import 'l10n/app_localizations.dart';
 
@@ -31,8 +32,15 @@ class MidadApp extends ConsumerWidget {
         FlutterQuillLocalizations.delegate,
         mui.GlobalMaterialLocalizations.delegate,
       ],
-      theme: AppTheme.light(settings.highContrast),
-      darkTheme: AppTheme.dark(settings.amoled, settings.highContrast),
+      theme: AppTheme.light(
+        settings.highContrast,
+        accent: AppPalette.accents[settings.accent % AppPalette.accents.length],
+      ),
+      darkTheme: AppTheme.dark(
+        settings.amoled,
+        settings.highContrast,
+        accent: AppPalette.accents[settings.accent % AppPalette.accents.length],
+      ),
       themeMode: settings.themeMode,
       routerConfig: appRouter,
       builder: (context, child) {

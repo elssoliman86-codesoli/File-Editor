@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/settings/app_settings.dart';
+import '../../core/theme/app_palette.dart';
 import '../../core/settings/settings_controller.dart';
 import '../../l10n/app_localizations.dart';
 
@@ -48,6 +49,48 @@ class SettingsPage extends ConsumerWidget {
                       if (value != null)
                         update(settings.copyWith(themeMode: value));
                     },
+                  ),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.palette_outlined),
+                  title: Text(l10n.t('accentColor')),
+                  subtitle: Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Wrap(
+                      spacing: 12,
+                      runSpacing: 8,
+                      children: [
+                        for (var i = 0; i < AppPalette.accents.length; i++)
+                          InkWell(
+                            key: ValueKey('accent-$i'),
+                            customBorder: const CircleBorder(),
+                            onTap: () => update(settings.copyWith(accent: i)),
+                            child: Container(
+                              width: 36,
+                              height: 36,
+                              decoration: BoxDecoration(
+                                color: AppPalette.accents[i],
+                                shape: BoxShape.circle,
+                                border: settings.accent == i
+                                    ? Border.all(
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .onSurface,
+                                        width: 3,
+                                      )
+                                    : null,
+                              ),
+                              child: settings.accent == i
+                                  ? const Icon(
+                                      Icons.check_rounded,
+                                      color: Colors.white,
+                                      size: 20,
+                                    )
+                                  : null,
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
                 ),
                 SwitchListTile(
@@ -119,6 +162,18 @@ class SettingsPage extends ConsumerWidget {
                   ),
                 ),
               ],
+            ),
+          ),
+          const SizedBox(height: 20),
+          _section(context, l10n.t('aiSettings')),
+          Card(
+            child: ListTile(
+              key: const ValueKey('settings-ai'),
+              leading: const Icon(Icons.auto_awesome_rounded),
+              title: Text(l10n.t('aiGenerator')),
+              subtitle: Text(l10n.t('aiSettingsSub')),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => context.push('/ai-settings'),
             ),
           ),
           const SizedBox(height: 20),

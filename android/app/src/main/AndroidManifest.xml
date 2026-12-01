@@ -1,10 +1,13 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Only used by the optional AI Generator (the user's own API endpoint),
+         Wikipedia research and Wikimedia photos. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:label="مِداد"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="false"
-        android:usesCleartextTraffic="false"
+        android:usesCleartextTraffic="true"
         android:enableOnBackInvokedCallback="true"
         android:resizeableActivity="true"
         android:supportsRtl="true">
