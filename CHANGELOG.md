@@ -9,6 +9,8 @@
 - **AI Generator**: your own OpenAI-compatible endpoint (Base URL, key, one main model); plans the document, asks missing details once, writes live into Word/PDF/Markdown/TXT/Sheet with tables, photos, diagrams and formulas computed by the app.
 - **AI assistant** in every file's menu: summarize, solve questions with answers under each one, fix, translate… The result is a new file listed under the original in a card ("أساسي : …", "ملخص : …", "حل الإجابات : …"); the original is never changed.
 - Optional **web chat helper** (e.g. chatgpt.com): sign in once in the app; it researches while the main model writes the file.
+- Big documents: the app waits as long as you allow (5 min – 2 h, AI settings), asks the model to carry on automatically when it is cut at its token limit, retries when the server refuses a large `max_tokens`, and keeps the part already written if the model fails half-way.
+- **Attach files** to an AI request (Word, PDF, TXT, MD, CSV, JSON, HTML; up to 3): the model can edit them, continue them or reuse their ideas.
 - Accent colour themes.
 
 ## 0.1.0 — 2026-11-20
