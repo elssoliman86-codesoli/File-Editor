@@ -62,10 +62,8 @@ class AiClient {
     return request;
   }
 
-  Future<String> _readBody(
-    HttpClientResponse response, [
-    Duration? limit,
-  ]) => response.transform(utf8.decoder).join().timeout(limit ?? _idleTimeout);
+  Future<String> _readBody(HttpClientResponse response, [Duration? limit]) =>
+      response.transform(utf8.decoder).join().timeout(limit ?? _idleTimeout);
 
   AiException _failure(int status, String body) {
     var detail = body.trim();

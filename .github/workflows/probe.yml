@@ -26,3 +26,4 @@ jobs:
           git diff --no-color > /tmp/fmt.diff || true
           echo "FMT-LINES: $(wc -l < /tmp/fmt.diff)"
           sed 's/^/FMT| /' /tmp/fmt.diff
+# rerun 2

@@ -68,8 +68,7 @@ class AiConfigController extends Notifier<AiConfig> {
       baseUrl: p.getString('ai.base') ?? '',
       apiKey: p.getString('ai.key') ?? '',
       model: p.getString('ai.model') ?? '',
-      timeoutMinutes:
-          p.getInt('ai.timeout') ?? AiConfig.defaultTimeoutMinutes,
+      timeoutMinutes: p.getInt('ai.timeout') ?? AiConfig.defaultTimeoutMinutes,
     );
   }
 

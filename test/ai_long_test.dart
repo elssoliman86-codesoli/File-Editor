@@ -120,9 +120,8 @@ void main() {
             }),
           ),
         );
-      final text = await AiClient(
-        config(),
-      ).chat([const AiMessage('user', 'hi')], maxTokens: 12000);
+      final text = await AiClient(config())
+          .chat([const AiMessage('user', 'hi')], maxTokens: 12000);
       expect(text, 'تم');
       expect(bodies.map((b) => b['max_tokens']), [12000, 6000]);
     });
@@ -168,7 +167,10 @@ void main() {
       expect((blocks.last as ParagraphBlock).text, 'آخر');
       final messages = bodies.last['messages'] as List;
       expect(messages[messages.length - 2]['role'], 'assistant');
-      expect(messages[messages.length - 2]['content'], isNot(contains('cut he')));
+      expect(
+        messages[messages.length - 2]['content'],
+        isNot(contains('cut he')),
+      );
       expect(messages.last['content'], contains('cut off'));
     });
 

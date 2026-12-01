@@ -40,6 +40,16 @@ class _AiRequestDialogState extends State<_AiRequestDialog> {
   bool _reading = false;
   String? _attachError;
 
+  static Future<Uint8List> _bytesOf(PlatformFile file) async {
+    try {
+      return await file.readAsBytes();
+    } on Object {
+      final path = file.path;
+      if (path == null) rethrow;
+      return File(path).readAsBytes();
+    }
+  }
+
   Future<void> _attach() async {
     final l10n = context.l10n;
     if (_files.length >= AiAttachment.maxFiles) {
@@ -60,15 +70,7 @@ class _AiRequestDialogState extends State<_AiRequestDialog> {
           _attachError = l10n.t('aiAttachLimit');
           break;
         }
-        final Uint8List bytes;
-        try {
-          bytes = await file.readAsBytes();
-        } on Object {
-          final path = file.path;
-          if (path == null) rethrow;
-          bytes = await File(path).readAsBytes();
-        }
-        _files.add(await readAttachment(file.name, bytes));
+        _files.add(await readAttachment(file.name, await _bytesOf(file)));
       }
     } on AiException catch (e) {
       _attachError = '${l10n.t('aiAttachFailed')}: ${e.message}';
@@ -270,7 +272,10 @@ class _AiRequestDialogState extends State<_AiRequestDialog> {
                     for (final f in _files)
                       InputChip(
                         key: ValueKey('ai-file-${f.name}'),
-                        avatar: const Icon(Icons.description_outlined, size: 18),
+                        avatar: const Icon(
+                          Icons.description_outlined,
+                          size: 18,
+                        ),
                         label: Text(f.name, overflow: TextOverflow.ellipsis),
                         onDeleted: () => setState(() => _files.remove(f)),
                       ),
@@ -279,10 +284,7 @@ class _AiRequestDialogState extends State<_AiRequestDialog> {
               ],
               if (_attachError != null) ...[
                 const SizedBox(height: 6),
-                Text(
-                  _attachError!,
-                  style: TextStyle(color: scheme.error),
-                ),
+                Text(_attachError!, style: TextStyle(color: scheme.error)),
               ],
               const SizedBox(height: 14),
               Text(l10n.t('aiOptions')),

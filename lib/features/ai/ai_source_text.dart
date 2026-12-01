@@ -96,10 +96,17 @@ const kAttachmentExtensions = [
 String htmlToText(String html) {
   var text = html
       .replaceAll(
-        RegExp(r'<(script|style)[^>]*>.*?</\1>', dotAll: true, caseSensitive: false),
+        RegExp(
+          r'<(script|style)[^>]*>.*?</\1>',
+          dotAll: true,
+          caseSensitive: false,
+        ),
         ' ',
       )
-      .replaceAll(RegExp(r'<(br|/p|/div|/h[1-6]|/li|/tr)[^>]*>', caseSensitive: false), '\n')
+      .replaceAll(
+        RegExp(r'<(br|/p|/div|/h[1-6]|/li|/tr)[^>]*>', caseSensitive: false),
+        '\n',
+      )
       .replaceAll(RegExp(r'<[^>]+>'), ' ');
   text = text
       .replaceAll('&nbsp;', ' ')
@@ -107,7 +114,10 @@ String htmlToText(String html) {
       .replaceAll('&lt;', '<')
       .replaceAll('&gt;', '>')
       .replaceAll('&quot;', '"');
-  return text.replaceAll(RegExp(r'[ \t]+'), ' ').replaceAll(RegExp(r'\n\s*\n+'), '\n\n').trim();
+  return text
+      .replaceAll(RegExp(r'[ \t]+'), ' ')
+      .replaceAll(RegExp(r'\n\s*\n+'), '\n\n')
+      .trim();
 }
 
 /// Reads the text of a file picked by the user (a project attachment).

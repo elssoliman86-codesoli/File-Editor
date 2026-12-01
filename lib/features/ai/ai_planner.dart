@@ -357,11 +357,9 @@ class AiPlanner {
         }
       }
       final reason = client.lastFinishReason;
-      final cut =
-          reason == 'length' || (reason == null && parser.pending);
+      final cut = reason == 'length' || (reason == null && parser.pending);
       if (!cut || roundCount == 0 || rounds >= maxContinuations) break;
-      written =
-          '$written${raw.toString().substring(0, parser.lastBlockEnd)}\n';
+      written = '$written${raw.toString().substring(0, parser.lastBlockEnd)}\n';
       rounds++;
     }
     if (count == 0) {
