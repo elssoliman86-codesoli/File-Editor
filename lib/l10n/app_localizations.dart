@@ -314,9 +314,11 @@ class AppLocalizations {
     'aiQuickTranslate': 'ترجم الملف إلى الإنجليزية',
     'aiAssistAsk': 'ماذا تريد من المساعد في هذا الملف؟',
     'aiAssistHint': 'مثال: اقرأ الملف ولخّصه، أو حل كل سؤال بالخطوات…',
-    'aiAssistNote': 'الملف الأصلي لا يتغيّر، وتظهر النتيجة كملف جديد تحته في القائمة.',
+    'aiAssistNote':
+        'الملف الأصلي لا يتغيّر، وتظهر النتيجة كملف جديد تحته في القائمة.',
     'aiWebChat': 'مساعد شات من الويب (اختياري)',
-    'aiWebChatSub': 'مثل chatgpt.com: يساعد في البحث، والموديل الرئيسي هو من يكتب الملف',
+    'aiWebChatSub':
+        'مثل chatgpt.com: يساعد في البحث، والموديل الرئيسي هو من يكتب الملف',
     'aiWebUrl': 'عنوان موقع الشات',
     'aiWebLogin': 'تسجيل الدخول',
     'aiWebLoginHint': 'سجّل الدخول بحسابك مرة واحدة وسيُحفظ. ثم اضغط «تم». أيقونة المختبر تجرّب الاتصال.',
@@ -623,7 +625,8 @@ class AppLocalizations {
     'aiQuickFix': 'Fix spelling and grammar',
     'aiQuickTranslate': 'Translate the file to English',
     'aiAssistAsk': 'What should the assistant do with this file?',
-    'aiAssistHint': 'e.g. read and summarize it, or solve every question step by step…',
+    'aiAssistHint':
+        'e.g. read and summarize it, or solve every question step by step…',
     'aiAssistNote': 'The original is never changed; the result appears as a new file under it in the list.',
     'aiWebChat': 'Web chat helper (optional)',
     'aiWebChatSub': 'Like chatgpt.com: helps with research while the main model writes the file',
@@ -638,7 +641,8 @@ class AppLocalizations {
     'aiWebNoAddress': 'Enter the chat site address in Settings first.',
     'aiWebWorking': 'The chat helper is researching…',
     'aiWebWorkingSub': 'Then the main model writes the file in front of you',
-    'aiWebSkipped': 'Could not reach the web chat; the main model continues alone.',
+    'aiWebSkipped':
+        'Could not reach the web chat; the main model continues alone.',
   };
 }
 

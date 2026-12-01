@@ -6,7 +6,10 @@ import '../../l10n/app_localizations.dart';
 
 /// "AI assistant": asks what the model should do with [record]. Returns the
 /// instruction, or null when dismissed.
-Future<String?> showAiAssistDialog(BuildContext context, DocumentRecord record) {
+Future<String?> showAiAssistDialog(
+  BuildContext context,
+  DocumentRecord record,
+) {
   return showDialog<String>(
     context: context,
     builder: (_) => _AiAssistDialog(record: record),

@@ -86,7 +86,13 @@ void main() {
         record('c', 'C.docx', opened: 9),
         record('a', 'A.docx', opened: 5),
         record('a2', 'ملخص - A.docx', opened: 20, parent: 'a', label: 'ملخص'),
-        record('a1', 'حل - A.docx', opened: 6, parent: 'a', label: 'حل الإجابات'),
+        record(
+          'a1',
+          'حل - A.docx',
+          opened: 6,
+          parent: 'a',
+          label: 'حل الإجابات',
+        ),
         record('z', 'Z.docx', opened: 1),
       ]);
       expect(groups.map((g) => g.root.id), ['a', 'c', 'z']);
@@ -159,11 +165,16 @@ void main() {
     test('address is normalised and needs the switch on', () {
       expect(const AiWebChatConfig(url: 'chatgpt.com').address, isNull);
       expect(
-        const AiWebChatConfig(enabled: true, url: 'chatgpt.com').address
-            .toString(),
+        const AiWebChatConfig(
+          enabled: true,
+          url: 'chatgpt.com',
+        ).address.toString(),
         'https://chatgpt.com',
       );
-      expect(const AiWebChatConfig(enabled: true, url: 'nonsense').address, isNull);
+      expect(
+        const AiWebChatConfig(enabled: true, url: 'nonsense').address,
+        isNull,
+      );
       expect(const AiWebChatConfig(enabled: true, url: '').address, isNull);
     });
 
@@ -178,7 +189,8 @@ void main() {
           state(2, 'Hello'),
         ],
       );
-      final answer = await bridge(driver).ask('question "quoted" \n second line');
+      final answer = await bridge(driver)
+          .ask('question "quoted" \n second line');
       expect(answer, 'Hello');
       // The prompt reaches the page as one safe JSON string.
       expect(driver.sent.single, contains(r'\"quoted\"'));
@@ -189,7 +201,11 @@ void main() {
       expect(
         bridge(FakeDriver(hasInput: false)).ask('x'),
         throwsA(
-          isA<AiException>().having((e) => e.message, 'message', contains('Sign in')),
+          isA<AiException>().having(
+            (e) => e.message,
+            'message',
+            contains('Sign in'),
+          ),
         ),
       );
     });
@@ -209,7 +225,10 @@ void main() {
           '{"t":"meta","title":"ملخص","dir":"rtl","label":"ملخص"}\n',
           '{"t":"p","text":"خلاصة الملف"}',
         ];
-        request.response.headers.contentType = ContentType('text', 'event-stream');
+        request.response.headers.contentType = ContentType(
+          'text',
+          'event-stream',
+        );
         request.response.add(
           utf8.encode(
             '${reply.map((p) => 'data: ${jsonEncode({

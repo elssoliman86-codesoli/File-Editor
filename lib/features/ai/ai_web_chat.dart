@@ -29,9 +29,10 @@ class AiWebChatConfig {
   }
 }
 
-final aiWebChatProvider = NotifierProvider<AiWebChatController, AiWebChatConfig>(
-  AiWebChatController.new,
-);
+final aiWebChatProvider =
+    NotifierProvider<AiWebChatController, AiWebChatConfig>(
+      AiWebChatController.new,
+    );
 
 class AiWebChatController extends Notifier<AiWebChatConfig> {
   Future<void>? _loading;
@@ -268,7 +269,8 @@ class AiWebChatBridge implements AiHelper {
     }
     await Future<void>.delayed(settle);
     final sent = await _call('window.__midad.click()');
-    if (sent == 'no-send') throw const AiException('Could not send the message.');
+    if (sent == 'no-send')
+      throw const AiException('Could not send the message.');
 
     // 3. Wait for a complete reply: more replies than before, the stop button
     //    gone, and the text unchanged for a few polls.

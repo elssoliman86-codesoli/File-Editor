@@ -9,6 +9,7 @@ import '../../data/models/document_record.dart';
 import '../../l10n/app_localizations.dart';
 import '../../data/models/document_group.dart';
 import '../../shared/widgets/document_group_card.dart';
+import '../../shared/widgets/document_tile.dart';
 import '../ai/ai_assist_dialog.dart';
 import '../ai/ai_client.dart';
 import '../ai/ai_config.dart';
@@ -187,9 +188,8 @@ Future<void> startAiAssistant(
   DocumentRecord record,
 ) async {
   if (record.kind == DocumentKind.image) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(context.l10n.t('aiNoTextFile'))),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(context.l10n.t('aiNoTextFile'))));
     return;
   }
   if (!await ensureAiConfigured(context, ref) || !context.mounted) return;
@@ -208,9 +208,8 @@ Future<void> startAiAssistant(
   }
   if (text.trim().isEmpty) {
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(context.l10n.t('aiEmptyFile'))),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(context.l10n.t('aiEmptyFile'))));
     }
     return;
   }

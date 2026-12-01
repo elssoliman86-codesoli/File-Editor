@@ -37,7 +37,8 @@ class _AiWebLoginPageState extends ConsumerState<AiWebLoginPage> {
     String message;
     try {
       final reply = await bridge.ask('Reply with exactly one word: OK');
-      message = '${l10n.t('aiWebTestOk')}: ${reply.length > 80 ? reply.substring(0, 80) : reply}';
+      message =
+          '${l10n.t('aiWebTestOk')}: ${reply.length > 80 ? reply.substring(0, 80) : reply}';
     } on AiException catch (e) {
       message = '${l10n.t('aiWebTestFail')}: ${e.message}';
     } on Object catch (e) {
@@ -45,7 +46,8 @@ class _AiWebLoginPageState extends ConsumerState<AiWebLoginPage> {
     }
     if (!mounted) return;
     setState(() => _testing = false);
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
@@ -78,7 +80,10 @@ class _AiWebLoginPageState extends ConsumerState<AiWebLoginPage> {
           ? Center(
               child: Padding(
                 padding: const EdgeInsets.all(24),
-                child: Text(l10n.t('aiWebNoAddress'), textAlign: TextAlign.center),
+                child: Text(
+                  l10n.t('aiWebNoAddress'),
+                  textAlign: TextAlign.center,
+                ),
               ),
             )
           : Column(

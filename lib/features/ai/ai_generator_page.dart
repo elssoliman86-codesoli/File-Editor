@@ -109,9 +109,9 @@ class _AiGeneratorPageState extends ConsumerState<AiGeneratorPage> {
         _session.helperError != null &&
         !_helperNoticeShown) {
       _helperNoticeShown = true;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(context.l10n.t('aiWebSkipped'))),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(context.l10n.t('aiWebSkipped'))));
     }
     if (phase == AiPhase.writing || phase == AiPhase.finishing) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
