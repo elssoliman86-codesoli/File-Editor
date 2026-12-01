@@ -93,7 +93,7 @@ class AiWeb {
         );
         final pages = (json?['query'] as Map?)?['pages'];
         if (pages is! Map) continue;
-        final list = pages.values.whereType<Map>().toList()
+        final list = pages.values.whereType<Map<dynamic, dynamic>>().toList()
           ..sort(
             (a, b) => ((a['index'] as num?) ?? 9).compareTo(
               (b['index'] as num?) ?? 9,
@@ -152,7 +152,7 @@ class AiWeb {
     );
     final pages = (json?['query'] as Map?)?['pages'];
     if (pages is! Map) return null;
-    final list = pages.values.whereType<Map>().toList()
+    final list = pages.values.whereType<Map<dynamic, dynamic>>().toList()
       ..sort(
         (a, b) =>
             ((a['index'] as num?) ?? 9).compareTo((b['index'] as num?) ?? 9),
