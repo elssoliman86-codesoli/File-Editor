@@ -141,4 +141,20 @@ expect("RenderedHeadingX" in joined, "preview shows the heading text")
 expect("# مستند جديد" not in joined and "# " + "RenderedHeadingX" not in joined,
        "preview does not show raw '#' markdown markers")
 
+# 5. AI Generator: without a configured model it points to the settings.
+go_home()
+time.sleep(2)
+expect(wait_for(HOME), "home shows the new-document button")
+tap(HOME)
+time.sleep(2)
+expect(has("مولّد بالذكاء الاصطناعي"), "sheet lists the AI Generator")
+tap("مولّد بالذكاء الاصطناعي")
+time.sleep(2)
+show("AI generator without configuration")
+expect(has("فتح الإعدادات"), "unconfigured AI Generator points to the settings")
+tap("فتح الإعدادات")
+time.sleep(2)
+show("AI settings")
+expect(has("اختبار الاتصال وجلب الموديلات"), "AI settings page opens with the connection test")
+
 sys.exit(1 if failures else 0)
