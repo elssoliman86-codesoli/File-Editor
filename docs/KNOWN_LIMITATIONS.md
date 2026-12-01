@@ -39,3 +39,11 @@
 - Research is limited to Wikipedia intro extracts; there is no general web search. Photos come from a direct link the model supplies or a Wikimedia Commons search and are skipped silently when nothing suitable is found. Image licences are not checked or credited automatically.
 - "Sheet" produces a Word file made of tables with formulas (the app has no separate spreadsheet editor). Presentations are produced as PDF slides (landscape) or as pages of a Word file; there is no .pptx output.
 - The live view is a preview of the generated blocks; the saved Word/PDF/Markdown/TXT is rendered from the same blocks and can then be opened in the normal editors.
+
+## AI assistant, grouped files and web chat helper (v0.2.0)
+
+- The assistant reads the text of Word, PDF (selectable text only), TXT and Markdown files, up to about 28,000 characters; a longer file is cut and the result says so. Scanned PDFs and images are refused.
+- The result is regenerated from scratch (same file type) and does not keep the original's exact layout, fonts or images. The original is never modified.
+- Files made by the AI are stored with a parent id and a label and shown in one expandable card with the original. Ordinary files and manual edits are not grouped. Removing the original leaves the derived files as normal entries.
+- A chat edit of a generated document ("Edit" on the result screen) keeps the first version and adds one derived "تعديل" file; further edits replace that derived file.
+- The **web chat helper** drives the chat site's normal page inside an Android WebView: it types the question and reads the reply. It was written against the common page structure of ChatGPT-, Claude- and Gemini-style sites and could not be verified against the live sites from the build environment, so use "Test" in the sign-in screen. Sites change their pages, may show captchas or limits, and some (for example "Continue with Google") refuse sign-in inside embedded views; use e-mail/password sign-in there. Automating a consumer chat site may be restricted by that site's terms; use is the account owner's responsibility. When the helper fails the main model continues alone.
