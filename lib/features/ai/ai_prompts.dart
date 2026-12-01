@@ -1,3 +1,5 @@
+import 'ai_attachment.dart';
+
 /// Prompts of the document generator. They are deliberately strict: the model
 /// is a background worker that answers in a fixed machine-readable format and
 /// never chats with the user.
@@ -94,6 +96,11 @@ F. Keep the language of the SOURCE unless the instruction asks to translate. Ara
 G. Do not use images or diagrams unless IMAGES / DIAGRAMS say on.
 ''';
 
+  /// Asked when an answer was cut at the token limit.
+  static const continueUser = r'''
+Your previous answer was cut off by the length limit. Continue the SAME document right after the last complete block you wrote: output ONLY the remaining blocks, one complete JSON object per line, in the same format. Do not repeat any block already written, do not output meta again, do not add commentary or fences. If the document is already complete, output nothing but the single word DONE.
+''';
+
   static const reviseSystem = r'''
 You are the revision engine of a document generator inside a mobile app. You are NOT a chat assistant. You receive the CURRENT DOCUMENT as NDJSON blocks and one INSTRUCTION. Output the COMPLETE updated document in the same NDJSON block format (one JSON object per line, meta first), changing only what the instruction asks and keeping every other block exactly as it is. Follow the same strict rules as the writing engine (valid JSON per line, formulas instead of arithmetic, no invented facts, no commentary, no markdown fences).
 ''';
@@ -107,13 +114,30 @@ You are the revision engine of a document generator inside a mobile app. You are
     required bool links,
     required bool diagrams,
     required bool colors,
+    String attachments = '',
   }) =>
       '''
 REQUEST:
 $prompt
 
 OPTIONS: format=$format, pages=$pages, photos=$photos, links=$links, diagrams=$diagrams, colors=$colors
+${attachments.isEmpty ? '' : '\n$attachments'}''';
+
+  /// The "files attached to the project" section (empty when none). The
+  /// rules tell the model how to use them: edit, continue or borrow ideas.
+  static String attachmentsSection(
+    List<AiAttachment> files, {
+    required bool cut,
+  }) {
+    if (files.isEmpty) return '';
+    final body = files
+        .map((f) => '=== FILE: ${f.name} ===\n${f.text}')
+        .join('\n\n');
+    return '''
+ATTACHED FILES (uploaded by the user to this project${cut ? '; long files were shortened' : ''}). Use them as the request says: to EDIT or UPDATE a file, output the COMPLETE updated document keeping everything the user did not ask to change; to CONTINUE a file, keep its style, headings and numbering and write what comes next (and output the earlier part too only if the request asks for one merged document); to REUSE IDEAS, take the structure and ideas but write new text. Never invent facts that are neither in the files nor in the request.
+$body
 ''';
+  }
 
   static String generationUser({
     required String prompt,
@@ -128,6 +152,7 @@ OPTIONS: format=$format, pages=$pages, photos=$photos, links=$links, diagrams=$d
     required Map<String, String> facts,
     required String sources,
     String helper = '',
+    String attachments = '',
   }) {
     final factLines = facts.entries
         .where((e) => e.value.trim().isNotEmpty)
@@ -151,7 +176,7 @@ ${factLines.isEmpty ? '(none)' : factLines}
 
 SOURCES (retrieved from the web, may be empty):
 ${sources.isEmpty ? '(none)' : sources}
-${helper.isEmpty ? '' : '\nHELPER ANSWER (research and notes from an assistant chat the user connected; use it as extra material, never as a source of personal facts, and do not copy any chat chatter):\n$helper\n'}''';
+${helper.isEmpty ? '' : '\nHELPER ANSWER (research and notes from an assistant chat the user connected; use it as extra material, never as a source of personal facts, and do not copy any chat chatter):\n$helper\n'}${attachments.isEmpty ? '' : '\n$attachments'}''';
   }
 
   static String reviseUser({

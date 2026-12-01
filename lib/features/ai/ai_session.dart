@@ -56,6 +56,10 @@ class AiSession extends ChangeNotifier {
   Object? error;
   bool revising = false;
 
+  /// Set when the model failed half-way but a usable part of the document
+  /// had already been written: the part is kept and can be saved.
+  Object? partialError;
+
   Map<String, String> _answers = {};
   Completer<Map<String, String>>? _asking;
   final List<Future<void>> _media = [];
@@ -88,6 +92,7 @@ class AiSession extends ChangeNotifier {
     _busy = true;
     _cancelled = false;
     error = null;
+    partialError = null;
     blocks.clear();
     try {
       _set(AiPhase.analyzing);
@@ -110,7 +115,9 @@ class AiSession extends ChangeNotifier {
           if (_cancelled) return;
         }
         _set(AiPhase.writing);
-        await _consume(planner.assist(request, task, helper: helped));
+        await _consumeKeepingPartial(
+          planner.assist(request, task, helper: helped),
+        );
         if (_cancelled) return;
         _set(AiPhase.finishing);
         await _finishMedia();
@@ -135,7 +142,7 @@ class AiSession extends ChangeNotifier {
             );
       if (_cancelled) return;
       _set(AiPhase.writing);
-      await _consume(
+      await _consumeKeepingPartial(
         planner.generate(
           request,
           analysis,
@@ -153,6 +160,21 @@ class AiSession extends ChangeNotifier {
       _set(AiPhase.failed);
     } finally {
       _busy = false;
+    }
+  }
+
+  /// Fewest blocks worth keeping when the model fails half-way.
+  static const _minPartialBlocks = 3;
+
+  /// Like [_consume], but a failure after some real content keeps that
+  /// content (see [partialError]) instead of losing the whole document.
+  Future<void> _consumeKeepingPartial(Stream<AiBlock> stream) async {
+    try {
+      await _consume(stream);
+    } on Object catch (e) {
+      if (_cancelled || blocks.length < _minPartialBlocks) rethrow;
+      partialError = e;
+      notifyListeners();
     }
   }
 

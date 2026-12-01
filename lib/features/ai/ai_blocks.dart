@@ -463,6 +463,14 @@ class AiBlockParser {
   int _depth = 0;
   bool _inString = false;
   bool _escape = false;
+  int _fed = 0;
+  int _blockEnd = 0;
+
+  /// True while a `{...}` object is still open (the text was cut inside it).
+  bool get pending => _depth > 0;
+
+  /// Offset, in all the text fed so far, just after the last complete object.
+  int get lastBlockEnd => _blockEnd;
 
   List<AiBlock> feed(String chunk) {
     final out = <AiBlock>[];
@@ -497,11 +505,13 @@ class AiBlockParser {
       } else if (c == '}') {
         _depth--;
         if (_depth == 0) {
+          _blockEnd = _fed + i + 1;
           final block = _decode(_buffer.toString());
           if (block != null) out.add(block);
         }
       }
     }
+    _fed += chunk.length;
     return out;
   }
 

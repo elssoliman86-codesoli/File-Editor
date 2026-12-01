@@ -1,11 +1,14 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
+import 'package:docx_engine/docx_engine.dart';
 import 'package:document_core/document_core.dart';
 import 'package:pdfrx/pdfrx.dart';
 
 import '../../data/models/document_record.dart';
 import '../document_editor/table/table_model.dart';
+import 'ai_attachment.dart';
 import 'ai_client.dart';
 
 /// Longest source text sent to the model (characters).
@@ -74,3 +77,84 @@ Future<String> readDocumentText(DocumentRecord record) async {
 (String, bool) clipSource(String text) => text.length <= kMaxSourceChars
     ? (text, false)
     : (text.substring(0, kMaxSourceChars), true);
+
+/// File types that can be attached to an AI request.
+const kAttachmentExtensions = [
+  'docx',
+  'pdf',
+  'txt',
+  'md',
+  'csv',
+  'json',
+  'html',
+  'htm',
+  'xml',
+  'log',
+];
+
+/// Text of `.html` content without tags, scripts or styles.
+String htmlToText(String html) {
+  var text = html
+      .replaceAll(
+        RegExp(r'<(script|style)[^>]*>.*?</\1>', dotAll: true, caseSensitive: false),
+        ' ',
+      )
+      .replaceAll(RegExp(r'<(br|/p|/div|/h[1-6]|/li|/tr)[^>]*>', caseSensitive: false), '\n')
+      .replaceAll(RegExp(r'<[^>]+>'), ' ');
+  text = text
+      .replaceAll('&nbsp;', ' ')
+      .replaceAll('&amp;', '&')
+      .replaceAll('&lt;', '<')
+      .replaceAll('&gt;', '>')
+      .replaceAll('&quot;', '"');
+  return text.replaceAll(RegExp(r'[ \t]+'), ' ').replaceAll(RegExp(r'\n\s*\n+'), '\n\n').trim();
+}
+
+/// Reads the text of a file picked by the user (a project attachment).
+/// Throws [AiException] when the file has no readable text.
+Future<AiAttachment> readAttachment(String name, Uint8List bytes) async {
+  final dot = name.lastIndexOf('.');
+  final ext = dot < 0 ? '' : name.substring(dot + 1).toLowerCase();
+  String text;
+  switch (ext) {
+    case 'docx':
+      try {
+        text = opsToText(const DocxEngine().open(bytes).operations);
+      } on Object {
+        throw AiException('Could not read "$name" (is it a valid Word file?).');
+      }
+    case 'pdf':
+      try {
+        final document = await PdfDocument.openData(bytes);
+        try {
+          final out = StringBuffer();
+          for (final page in document.pages) {
+            final pageText = await page.loadText();
+            final full = pageText?.fullText.trim() ?? '';
+            if (full.isEmpty) continue;
+            out
+              ..writeln('--- ${page.pageNumber} ---')
+              ..writeln(full);
+            if (out.length > kMaxSourceChars * 2) break;
+          }
+          text = out.toString();
+        } finally {
+          await document.dispose();
+        }
+      } on Object {
+        throw AiException('Could not read "$name" (is it a valid PDF?).');
+      }
+    case 'html' || 'htm':
+      text = htmlToText(utf8.decode(bytes, allowMalformed: true));
+    default:
+      if (!kAttachmentExtensions.contains(ext)) {
+        throw AiException('"$name" has an unsupported type.');
+      }
+      text = utf8.decode(bytes, allowMalformed: true);
+  }
+  text = text.trim();
+  if (text.isEmpty) {
+    throw AiException('"$name" has no readable text (a scanned PDF?).');
+  }
+  return AiAttachment(name: name, text: text);
+}

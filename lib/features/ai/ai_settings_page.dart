@@ -20,6 +20,7 @@ class _AiSettingsPageState extends ConsumerState<AiSettingsPage> {
   final _key = TextEditingController();
   List<String> _models = const [];
   String _model = '';
+  int _timeout = AiConfig.defaultTimeoutMinutes;
   bool _hideKey = true;
   bool _testing = false;
   String? _error;
@@ -42,10 +43,20 @@ class _AiSettingsPageState extends ConsumerState<AiSettingsPage> {
     _base.text = config.baseUrl;
     _key.text = config.apiKey;
     _model = config.model;
+    _timeout = config.timeoutMinutes;
   }
 
-  AiConfig get _config =>
-      AiConfig(baseUrl: _base.text, apiKey: _key.text, model: _model);
+  AiConfig get _config => AiConfig(
+    baseUrl: _base.text,
+    apiKey: _key.text,
+    model: _model,
+    timeoutMinutes: _timeout,
+  );
+
+  Future<void> _pickTimeout(int minutes) async {
+    setState(() => _timeout = minutes);
+    await ref.read(aiConfigProvider.notifier).save(_config);
+  }
 
   Future<void> _test() async {
     setState(() {
@@ -86,7 +97,10 @@ class _AiSettingsPageState extends ConsumerState<AiSettingsPage> {
       if (_base.text.isEmpty && _key.text.isEmpty) {
         _base.text = next.baseUrl;
         _key.text = next.apiKey;
-        setState(() => _model = next.model);
+        setState(() {
+          _model = next.model;
+          _timeout = next.timeoutMinutes;
+        });
       }
     });
     ref.listen(aiWebChatProvider, (_, next) {
@@ -155,6 +169,28 @@ class _AiSettingsPageState extends ConsumerState<AiSettingsPage> {
                 onPressed: () => setState(() => _hideKey = !_hideKey),
               ),
             ),
+          ),
+          const SizedBox(height: 18),
+          Text(
+            l10n.t('aiTimeout'),
+            style: Theme.of(context).textTheme.titleMedium
+                ?.copyWith(fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 4),
+          Text(l10n.t('aiTimeoutHint')),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final m in AiConfig.timeoutChoices)
+                ChoiceChip(
+                  key: ValueKey('ai-timeout-$m'),
+                  label: Text('$m ${l10n.t('aiMinutes')}'),
+                  selected: _timeout == m,
+                  onSelected: (_) => _pickTimeout(m),
+                ),
+            ],
           ),
           const SizedBox(height: 16),
           FilledButton.icon(

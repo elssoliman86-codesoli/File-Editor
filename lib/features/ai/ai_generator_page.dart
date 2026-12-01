@@ -59,6 +59,7 @@ class _AiGeneratorPageState extends ConsumerState<AiGeneratorPage> {
   late final AiSession _session;
   AiWebChatBridge? _bridge;
   bool _helperNoticeShown = false;
+  bool _partialNoticeShown = false;
   final _scroll = ScrollController();
   final _answers = <String, TextEditingController>{};
   DocumentRecord? _record;
@@ -112,6 +113,19 @@ class _AiGeneratorPageState extends ConsumerState<AiGeneratorPage> {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text(context.l10n.t('aiWebSkipped'))));
+    }
+    if (phase == AiPhase.done &&
+        _session.partialError != null &&
+        !_partialNoticeShown) {
+      _partialNoticeShown = true;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          duration: const Duration(seconds: 8),
+          content: Text(
+            '${context.l10n.t('aiPartial')}\n${_session.partialError}',
+          ),
+        ),
+      );
     }
     if (phase == AiPhase.writing || phase == AiPhase.finishing) {
       WidgetsBinding.instance.addPostFrameCallback((_) {

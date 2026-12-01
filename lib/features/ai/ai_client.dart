@@ -31,8 +31,16 @@ class AiClient {
   final AiConfig config;
   final HttpClient Function() _factory;
 
-  static const _connectTimeout = Duration(seconds: 25);
-  static const _idleTimeout = Duration(seconds: 150);
+  static const _connectTimeout = Duration(seconds: 30);
+
+  /// Short wait for the model list; answers use [AiConfig.timeout].
+  static const _listTimeout = Duration(seconds: 45);
+
+  Duration get _idleTimeout => config.timeout;
+
+  /// Why the last answer ended: `stop`, `length` (cut at the token limit) or
+  /// null when the server did not say.
+  String? lastFinishReason;
 
   String get _base => config.baseUrl.trim().replaceAll(RegExp(r'/+$'), '');
 
@@ -54,8 +62,10 @@ class AiClient {
     return request;
   }
 
-  Future<String> _readBody(HttpClientResponse response) =>
-      response.transform(utf8.decoder).join().timeout(_idleTimeout);
+  Future<String> _readBody(
+    HttpClientResponse response, [
+    Duration? limit,
+  ]) => response.transform(utf8.decoder).join().timeout(limit ?? _idleTimeout);
 
   AiException _failure(int status, String body) {
     var detail = body.trim();
@@ -90,8 +100,8 @@ class AiClient {
       final client = _newClient();
       try {
         final request = await _open(client, 'GET', _uri('models', base: base));
-        final response = await request.close().timeout(_idleTimeout);
-        final body = await _readBody(response);
+        final response = await request.close().timeout(_listTimeout);
+        final body = await _readBody(response, _listTimeout);
         if (response.statusCode == 404) {
           last = _failure(404, body);
           continue;
@@ -140,11 +150,52 @@ class AiClient {
 
   /// Streams the assistant text. Servers that ignore `stream: true` and answer
   /// with one JSON document still work (the text arrives as a single chunk).
+  /// When the server refuses the `max_tokens` value, the request is repeated
+  /// with a smaller one before anything has been shown.
   Stream<String> streamChat(
     List<AiMessage> messages, {
     double temperature = 0.3,
     int? maxTokens,
   }) async* {
+    var cap = maxTokens;
+    var produced = false;
+    while (true) {
+      try {
+        await for (final chunk in _streamOnce(messages, temperature, cap)) {
+          produced = true;
+          yield chunk;
+        }
+        return;
+      } on AiException catch (e) {
+        final next = smallerCap(e, cap);
+        if (produced || next == null) rethrow;
+        cap = next;
+      }
+    }
+  }
+
+  /// The next, smaller `max_tokens` to try after [error], or null when the
+  /// error is not about the limit.
+  static int? smallerCap(AiException error, int? cap) {
+    if (cap == null || cap <= 2048 || error.status != 400) return null;
+    final text = error.message.toLowerCase();
+    final aboutLimit =
+        text.contains('max_tokens') ||
+        text.contains('max_completion_tokens') ||
+        text.contains('maximum context') ||
+        text.contains('context length') ||
+        text.contains('too large') ||
+        text.contains('output tokens');
+    if (!aboutLimit) return null;
+    return cap ~/ 2 < 2048 ? 2048 : cap ~/ 2;
+  }
+
+  Stream<String> _streamOnce(
+    List<AiMessage> messages,
+    double temperature,
+    int? maxTokens,
+  ) async* {
+    lastFinishReason = null;
     final client = _newClient();
     try {
       final base = _base;
@@ -172,6 +223,7 @@ class AiClient {
         if (text.isEmpty) {
           throw AiException('The model returned an empty answer. ($base)');
         }
+        lastFinishReason = parseFinishReason(body);
         yield text;
         return;
       }
@@ -181,6 +233,8 @@ class AiClient {
               .transform(utf8.decoder)
               .transform(const LineSplitter())
               .timeout(_idleTimeout)) {
+        final reason = parseFinishReasonLine(line);
+        if (reason != null) lastFinishReason = reason;
         final delta = parseStreamLine(line);
         if (delta == _done) break;
         if (delta != null && delta.isNotEmpty) {
@@ -193,8 +247,13 @@ class AiClient {
       }
     } on SocketException catch (e) {
       throw AiException('Connection lost: ${e.message}');
+    } on HttpException catch (e) {
+      throw AiException('Connection lost: ${e.message}');
     } on TimeoutException {
-      throw const AiException('The model stopped answering (timeout).');
+      throw AiException(
+        'The model stopped answering for ${config.timeoutMinutes} minutes. '
+        'You can allow a longer wait in the AI settings.',
+      );
     } finally {
       client.close(force: true);
     }
@@ -242,6 +301,32 @@ class AiClient {
       }
     } on FormatException {
       return null;
+    }
+    return null;
+  }
+
+  /// `finish_reason` of one SSE line, if it carries one.
+  static String? parseFinishReasonLine(String line) {
+    final trimmed = line.trim();
+    if (!trimmed.startsWith('data:')) return null;
+    final data = trimmed.substring(5).trim();
+    if (data == '[DONE]') return null;
+    return parseFinishReason(data);
+  }
+
+  /// `finish_reason` of a completion (or one stream chunk), if present.
+  static String? parseFinishReason(String body) {
+    try {
+      final decoded = jsonDecode(body);
+      if (decoded is Map) {
+        final choices = decoded['choices'];
+        if (choices is List && choices.isNotEmpty && choices.first is Map) {
+          final reason = (choices.first as Map)['finish_reason'];
+          if (reason is String && reason.isNotEmpty) return reason;
+        }
+      }
+    } on FormatException {
+      // Not JSON.
     }
     return null;
   }

@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'ai_attachment.dart';
 import 'ai_blocks.dart';
 import 'ai_client.dart';
 import 'ai_prompts.dart';
@@ -51,6 +52,7 @@ class AiRequest {
     this.links = false,
     this.diagrams = false,
     this.colors = false,
+    this.attachments = const [],
   });
 
   final String name;
@@ -61,6 +63,7 @@ class AiRequest {
   final bool links;
   final bool diagrams;
   final bool colors;
+  final List<AiAttachment> attachments;
 }
 
 class AiQuestion {
@@ -197,6 +200,15 @@ class AiPlanner {
             links: request.links,
             diagrams: request.diagrams,
             colors: request.colors,
+            attachments: AiPrompts.attachmentsSection([
+              for (final f in request.attachments)
+                AiAttachment(
+                  name: f.name,
+                  text: f.text.length > AiAttachment.previewChars
+                      ? f.text.substring(0, AiAttachment.previewChars)
+                      : f.text,
+                ),
+            ], cut: false),
           ),
         ),
       ],
@@ -256,9 +268,15 @@ class AiPlanner {
           facts: facts,
           sources: sources,
           helper: helper,
+          attachments: _attachments(request),
         ),
       ),
     ], maxTokens: 12000);
+  }
+
+  static String _attachments(AiRequest request) {
+    final (files, cut) = AiAttachment.fit(request.attachments);
+    return AiPrompts.attachmentsSection(files, cut: cut);
   }
 
   Stream<AiBlock> assist(
@@ -303,18 +321,48 @@ class AiPlanner {
     ], maxTokens: 12000);
   }
 
+  /// Most extra rounds asked for when the model is cut at its token limit.
+  static const maxContinuations = 8;
+
+  /// Streams blocks. A long document does not fit one answer: when the model
+  /// is cut off (`finish_reason: length`, or the text stops inside a block) it
+  /// is asked to carry on from the last complete block, up to
+  /// [maxContinuations] times, and the pieces are joined seamlessly.
   Stream<AiBlock> _blocks(List<AiMessage> messages, {int? maxTokens}) async* {
-    final parser = AiBlockParser();
     var count = 0;
-    await for (final chunk in client.streamChat(
-      messages,
-      temperature: 0.4,
-      maxTokens: maxTokens,
-    )) {
-      for (final block in parser.feed(chunk)) {
-        count++;
-        yield block;
+    var written = '';
+    var rounds = 0;
+    while (true) {
+      final parser = AiBlockParser();
+      final raw = StringBuffer();
+      var roundCount = 0;
+      await for (final chunk in client.streamChat(
+        rounds == 0
+            ? messages
+            : [
+                ...messages,
+                AiMessage('assistant', written),
+                const AiMessage('user', AiPrompts.continueUser),
+              ],
+        temperature: 0.4,
+        maxTokens: maxTokens,
+      )) {
+        raw.write(chunk);
+        for (final block in parser.feed(chunk)) {
+          // A model that restarts with a new meta line is ignored.
+          if (rounds > 0 && block is MetaBlock) continue;
+          count++;
+          roundCount++;
+          yield block;
+        }
       }
+      final reason = client.lastFinishReason;
+      final cut =
+          reason == 'length' || (reason == null && parser.pending);
+      if (!cut || roundCount == 0 || rounds >= maxContinuations) break;
+      written =
+          '$written${raw.toString().substring(0, parser.lastBlockEnd)}\n';
+      rounds++;
     }
     if (count == 0) {
       throw const AiException(

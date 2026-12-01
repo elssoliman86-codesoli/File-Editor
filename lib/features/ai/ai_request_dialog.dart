@@ -1,7 +1,14 @@
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../../l10n/app_localizations.dart';
+import 'ai_attachment.dart';
+import 'ai_client.dart';
 import 'ai_planner.dart';
+import 'ai_source_text.dart';
 
 /// The centred "AI Generator" form: name, format, pages, content and the
 /// optional extras. Returns null when dismissed.
@@ -29,6 +36,48 @@ class _AiRequestDialogState extends State<_AiRequestDialog> {
   bool _diagrams = false;
   bool _colors = false;
   bool _showError = false;
+  final List<AiAttachment> _files = [];
+  bool _reading = false;
+  String? _attachError;
+
+  Future<void> _attach() async {
+    final l10n = context.l10n;
+    if (_files.length >= AiAttachment.maxFiles) {
+      setState(() => _attachError = l10n.t('aiAttachLimit'));
+      return;
+    }
+    setState(() {
+      _reading = true;
+      _attachError = null;
+    });
+    try {
+      final picked = await FilePicker.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: kAttachmentExtensions,
+      );
+      for (final file in picked) {
+        if (_files.length >= AiAttachment.maxFiles) {
+          _attachError = l10n.t('aiAttachLimit');
+          break;
+        }
+        final Uint8List bytes;
+        try {
+          bytes = await file.readAsBytes();
+        } on Object {
+          final path = file.path;
+          if (path == null) rethrow;
+          bytes = await File(path).readAsBytes();
+        }
+        _files.add(await readAttachment(file.name, bytes));
+      }
+    } on AiException catch (e) {
+      _attachError = '${l10n.t('aiAttachFailed')}: ${e.message}';
+    } on Object catch (e) {
+      _attachError = '${l10n.t('aiAttachFailed')}: $e';
+    } finally {
+      if (mounted) setState(() => _reading = false);
+    }
+  }
 
   @override
   void dispose() {
@@ -64,6 +113,7 @@ class _AiRequestDialogState extends State<_AiRequestDialog> {
         links: _links,
         diagrams: _diagrams,
         colors: _colors,
+        attachments: List.of(_files),
       ),
     );
   }
@@ -193,6 +243,47 @@ class _AiRequestDialogState extends State<_AiRequestDialog> {
                   errorText: _showError ? l10n.t('aiPromptRequired') : null,
                 ),
               ),
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                key: const ValueKey('ai-attach'),
+                onPressed: _reading ? null : _attach,
+                icon: _reading
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.attach_file_rounded),
+                label: Text(l10n.t('aiAttach')),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                l10n.t('aiAttachHint'),
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              if (_files.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    for (final f in _files)
+                      InputChip(
+                        key: ValueKey('ai-file-${f.name}'),
+                        avatar: const Icon(Icons.description_outlined, size: 18),
+                        label: Text(f.name, overflow: TextOverflow.ellipsis),
+                        onDeleted: () => setState(() => _files.remove(f)),
+                      ),
+                  ],
+                ),
+              ],
+              if (_attachError != null) ...[
+                const SizedBox(height: 6),
+                Text(
+                  _attachError!,
+                  style: TextStyle(color: scheme.error),
+                ),
+              ],
               const SizedBox(height: 14),
               Text(l10n.t('aiOptions')),
               const SizedBox(height: 8),
