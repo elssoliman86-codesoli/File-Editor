@@ -11,8 +11,14 @@ class DocumentDatabase {
     await root.create(recursive: true);
     _database = await openDatabase(
       p.join(root.path, 'midad.db'),
-      version: 1,
+      version: 2,
       onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
+      onUpgrade: (db, from, to) async {
+        if (from < 2) {
+          await db.execute('ALTER TABLE documents ADD COLUMN parent_id TEXT');
+          await db.execute('ALTER TABLE documents ADD COLUMN label TEXT');
+        }
+      },
       onCreate: (db, version) async {
         await db.execute('''
           CREATE TABLE documents (
@@ -28,10 +34,14 @@ class DocumentDatabase {
             encoding TEXT NOT NULL DEFAULT 'utf-8',
             eol TEXT NOT NULL DEFAULT 'LF',
             source_uri TEXT,
-            last_saved_hash TEXT
+            last_saved_hash TEXT,
+            parent_id TEXT,
+            label TEXT
           )
         ''');
-        await db.execute('CREATE INDEX documents_recent ON documents(last_opened DESC)');
+        await db.execute(
+          'CREATE INDEX documents_recent ON documents(last_opened DESC)',
+        );
         await db.execute('''
           CREATE TABLE reading_positions (
             document_id TEXT PRIMARY KEY,

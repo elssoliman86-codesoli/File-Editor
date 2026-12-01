@@ -3,6 +3,7 @@ name: analyze-test-apk
 on:
   push:
     branches: ['**']
+    tags: ['v*']
   pull_request:
   workflow_dispatch:
 
@@ -30,15 +31,16 @@ jobs:
           cache: true
       - name: Restore OFL font assets
         run: bash tools/fetch_fonts.sh
-      - name: Resolve pinned packages
+      - name: Resolve dependencies (app and local packages)
         run: |
           mkdir -p build/logs
-          set +e
-          flutter pub get -v > build/logs/pub-get.log 2>&1
-          status=$?
-          tail -120 build/logs/pub-get.log
-          echo "PUB_GET_EXIT=$status"
-          exit $status
+          set -o pipefail
+          # Non-verbose output keeps pub's human-readable "version solving failed"
+          # explanation, which the verbose log buries under a stack trace.
+          flutter pub get 2>&1 | tee build/logs/pub-get.log
+          for package in arabic_text document_core docx_engine txt_engine; do
+            (cd "packages/$package" && dart pub get 2>&1 | tee "../../build/logs/pub-get-$package.log")
+          done
       - name: Upload dependency failure log
         if: failure()
         uses: actions/upload-artifact@v4
@@ -46,43 +48,49 @@ jobs:
           name: build-failure-${{ github.run_number }}
           path: build/logs/
           retention-days: 14
-      - name: Format sources
-        run: dart format .
+      - name: Format check
+        run: dart format --output=none --set-exit-if-changed .
       - name: Static analysis
-        run: |
-          mkdir -p build/logs
-          set +e
-          flutter analyze --no-fatal-infos > build/logs/analyze.log 2>&1
-          status=$?
-          cat build/logs/analyze.log
-          exit $status
+        run: flutter analyze --no-fatal-infos
       - name: Unit and widget tests
-        run: |
-          mkdir -p build/logs
-          set +e
-          flutter test --coverage > build/logs/test.log 2>&1
-          status=$?
-          cat build/logs/test.log
-          exit $status
-      - name: Upload analysis or test logs
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: verification-logs-${{ github.run_number }}
-          path: build/logs/
-          retention-days: 14
-      - name: Package tests
+        run: flutter test --coverage
+      - name: Package tests (pure Dart)
         run: |
           for package in arabic_text document_core docx_engine txt_engine; do
-            (cd "packages/$package" && dart pub get && dart test)
+            if [ -d "packages/$package/test" ]; then
+              (cd "packages/$package" && dart test)
+            else
+              echo "::warning title=No tests::packages/$package has no test/ directory"
+            fi
           done
-      - name: Build universal evaluation APK
-        run: flutter build apk --debug
-      - name: Build ABI APKs
-        run: flutter build apk --debug --split-per-abi
+      # Release (AOT, minified) builds. Debug builds run in the JIT with
+      # assertions on and are several times slower on a phone, which is what made
+      # the app hang. Signing: the committed evaluation key unless MIDAD_KEYSTORE_*
+      # secrets are provided (see docs/BUILD.md).
+      - name: Prepare private signing key (only when secrets exist)
+        env:
+          KEYSTORE_B64: ${{ secrets.MIDAD_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/midad-release.jks"
+            echo "MIDAD_KEYSTORE_FILE=$RUNNER_TEMP/midad-release.jks" >> "$GITHUB_ENV"
+            echo "MIDAD_KEYSTORE_PASSWORD=${{ secrets.MIDAD_KEYSTORE_PASSWORD }}" >> "$GITHUB_ENV"
+            echo "MIDAD_KEY_ALIAS=${{ secrets.MIDAD_KEY_ALIAS }}" >> "$GITHUB_ENV"
+            echo "MIDAD_KEY_PASSWORD=${{ secrets.MIDAD_KEY_PASSWORD }}" >> "$GITHUB_ENV"
+          else
+            echo "No private keystore secret; using the committed evaluation key."
+          fi
+      - name: Build universal release APK
+        run: flutter build apk --release
+      - name: Build ABI release APKs
+        run: flutter build apk --release --split-per-abi
       - name: Verify APK signatures
         run: |
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose build/app/outputs/flutter-apk/app-debug.apk
+          APKSIGNER="$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)"
+          echo "Using $APKSIGNER"
+          for apk in build/app/outputs/flutter-apk/*.apk; do
+            "$APKSIGNER" verify --verbose "$apk" | head -n 3
+          done
           sha256sum build/app/outputs/flutter-apk/*.apk > build/app/outputs/flutter-apk/SHA256SUMS.txt
           ls -lh build/app/outputs/flutter-apk/
       - uses: actions/upload-artifact@v4
@@ -98,8 +106,65 @@ jobs:
           path: coverage/lcov.info
           retention-days: 30
 
-  release-evaluation:
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+  emulator-smoke:
+    needs: verify-and-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: midad-apk-*
+          path: artifacts
+          merge-multiple: true
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install and exercise the release APK on an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: default
+          disable-animations: true
+          script: bash tools/smoke_test.sh artifacts/app-x86_64-release.apk
+
+  integration-pdf:
+    needs: verify-and-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.1'
+          channel: stable
+          cache: true
+      - name: Restore OFL font assets
+        run: bash tools/fetch_fonts.sh
+      - run: flutter pub get
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: PDF annotation writer on a real device (native PDFium)
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: default
+          disable-animations: true
+          script: flutter test integration_test/pdf_writer_test.dart
+
+  publish-release:
+    if: startsWith(github.ref, 'refs/tags/v') && github.event_name == 'push'
     needs: verify-and-build
     runs-on: ubuntu-latest
     steps:
@@ -108,12 +173,29 @@ jobs:
           pattern: midad-apk-*
           path: artifacts
           merge-multiple: true
+      - name: Name the files for download
+        run: |
+          # Two files only, so nobody has to guess which one to install:
+          #  - Midad-<ver>.apk          : for practically every phone made since 2017 (small)
+          #  - Midad-<ver>-all-devices.apk : fallback that contains every CPU type (large)
+          mkdir -p dist
+          cp artifacts/app-arm64-v8a-release.apk "dist/Midad-${GITHUB_REF_NAME}.apk"
+          cp artifacts/app-release.apk "dist/Midad-${GITHUB_REF_NAME}-all-devices.apk"
+          (cd dist && sha256sum *.apk > SHA256SUMS.txt)
+          ls -lh dist
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: v0.1.0-evaluation
-          name: Midad 0.1.0 — evaluation build
+          name: Midad ${{ github.ref_name }}
           body: |
-            Debug-signed evaluation APKs built by GitHub Actions after format, static analysis and tests.
-            These are not production-signed Google Play releases. See docs/FEATURE_REPORT.md and docs/KNOWN_LIMITATIONS.md.
-          files: artifacts/*
+            ## التحميل (اختَر ملفاً واحداً فقط) / Download (pick ONE file)
+
+            1. **`Midad-${{ github.ref_name }}.apk`** — ✅ هذا هو الملف المناسب لأغلب الهواتف (حجمه صغير). / The right file for almost every phone.
+            2. `Midad-${{ github.ref_name }}-all-devices.apk` — لا تحمّله إلا إذا فشل تثبيت الملف الأول (أكبر حجماً). / Only if the first file does not install (larger).
+
+            ملف `SHA256SUMS.txt` للتحقق من سلامة الملفات فقط، لا تحتاجه للتثبيت. / `SHA256SUMS.txt` is only for checksum verification.
+
+            التطبيق نسخة واحدة: التثبيت يحدّث النسخة السابقة ولا ينشئ نسخة ثانية. إذا كان عندك نسخة قديمة بتوقيع مختلف (نسخة debug) احذفها مرة واحدة ثم ثبّت. / One app only: installing updates the previous one. If you have an old debug build signed with a different key, uninstall it once first.
+
+            هذه نسخة **Release** سريعة (AOT) وليست نسخة تطوير. / An optimised **release** build, not a debug build.
+          files: dist/*
           make_latest: true

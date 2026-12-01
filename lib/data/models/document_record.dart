@@ -15,6 +15,8 @@ class DocumentRecord {
     required this.eol,
     this.sourceUri,
     this.lastSavedHash,
+    this.parentId,
+    this.label,
   });
 
   final String id;
@@ -31,6 +33,13 @@ class DocumentRecord {
   final String? sourceUri;
   final String? lastSavedHash;
 
+  /// The document this one was derived from by the AI (summary, solution,
+  /// edit). Null for ordinary documents.
+  final String? parentId;
+
+  /// Short name of what the AI did ("ملخص", "حل الإجابات", "تعديل").
+  final String? label;
+
   factory DocumentRecord.fromMap(Map<String, Object?> map) => DocumentRecord(
     id: map['id']! as String,
     name: map['name']! as String,
@@ -42,9 +51,14 @@ class DocumentRecord {
     favorite: map['favorite']! as int == 1,
     dirty: map['dirty']! as int == 1,
     encoding: map['encoding']! as String,
-    eol: (map['eol']! as String).replaceAll('CRLF', '\r\n').replaceAll('LF', '\n').replaceAll('CR', '\r'),
+    eol: (map['eol']! as String)
+        .replaceAll('CRLF', '\r\n')
+        .replaceAll('LF', '\n')
+        .replaceAll('CR', '\r'),
     sourceUri: map['source_uri'] as String?,
     lastSavedHash: map['last_saved_hash'] as String?,
+    parentId: map['parent_id'] as String?,
+    label: map['label'] as String?,
   );
 
   Map<String, Object?> toMap() => {
@@ -58,9 +72,15 @@ class DocumentRecord {
     'favorite': favorite ? 1 : 0,
     'dirty': dirty ? 1 : 0,
     'encoding': encoding,
-    'eol': switch (eol) { '\r\n' => 'CRLF', '\r' => 'CR', _ => 'LF' },
+    'eol': switch (eol) {
+      '\r\n' => 'CRLF',
+      '\r' => 'CR',
+      _ => 'LF',
+    },
     'source_uri': sourceUri,
     'last_saved_hash': lastSavedHash,
+    'parent_id': parentId,
+    'label': label,
   };
 
   DocumentRecord copyWith({
@@ -86,5 +106,7 @@ class DocumentRecord {
     eol: eol ?? this.eol,
     sourceUri: sourceUri,
     lastSavedHash: lastSavedHash ?? this.lastSavedHash,
+    parentId: parentId,
+    label: label,
   );
 }

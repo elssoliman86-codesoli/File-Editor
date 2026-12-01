@@ -1,17 +1,33 @@
+import '../document_editor/table/table_templates.dart';
+
 class DocumentTemplate {
-  const DocumentTemplate({required this.id, required this.titleKey, required this.description, required this.content});
+  const DocumentTemplate({
+    required this.id,
+    required this.titleKey,
+    required this.description,
+    this.content = '',
+    this.builder,
+  });
   final String id;
   final String titleKey;
   final String description;
   final String content;
 
+  /// Builds rich content (tables, colours) instead of plain [content].
+  final List<Map<String, dynamic>> Function(bool rtl)? builder;
+
   List<Map<String, dynamic>> operations({bool rtl = true}) {
+    if (builder != null) return builder!(rtl);
     final operations = <Map<String, dynamic>>[];
     final lines = content.split('\n');
     for (var i = 0; i < lines.length; i++) {
       final line = lines[i];
       if (line.isEmpty) {
-        operations.add({'insert': '\n', 'attributes': {'direction': rtl ? 'rtl' : null}..removeWhere((k, v) => v == null)});
+        operations.add({
+          'insert': '\n',
+          'attributes': {'direction': rtl ? 'rtl' : null}
+            ..removeWhere((k, v) => v == null),
+        });
         continue;
       }
       final heading = line.startsWith('# ');
@@ -20,7 +36,11 @@ class DocumentTemplate {
       final text = line.replaceFirst(RegExp(r'^#{1,2} |^• '), '');
       operations.add({
         'insert': text,
-        'attributes': {if (heading || subheading) 'bold': true, if (heading) 'size': '24', if (subheading) 'size': '19'},
+        'attributes': {
+          if (heading || subheading) 'bold': true,
+          if (heading) 'size': '24',
+          if (subheading) 'size': '19',
+        },
       });
       operations.add({
         'insert': '\n',
@@ -97,32 +117,26 @@ const templates = <DocumentTemplate>[
   DocumentTemplate(
     id: 'invoice',
     titleKey: 'invoice',
-    description: 'فاتورة بسيطة قابلة للتعديل والتصدير إلى PDF.',
-    content: '''# فاتورة
-رقم الفاتورة: INV-[السنة]-[الرقم]
-تاريخ الإصدار: [التاريخ] — تاريخ الاستحقاق: [التاريخ]
-
-## بيانات المورد
-الاسم: [اسم النشاط]
-العنوان: [العنوان]
-الرقم الضريبي: [الرقم إن وجد]
-
-## بيانات العميل
-الاسم: [اسم العميل]
-العنوان: [العنوان]
-
-## الأصناف
-1. [وصف المنتج أو الخدمة] — الكمية: 1 — السعر: 0.00 — الإجمالي: 0.00
-2. [وصف المنتج أو الخدمة] — الكمية: 1 — السعر: 0.00 — الإجمالي: 0.00
-
-الإجمالي قبل الضريبة: 0.00
-الضريبة (إن وجدت): 0.00
-الإجمالي المستحق: 0.00 [العملة]
-
-## طريقة الدفع والملاحظات
-طريقة الدفع: [تحويل بنكي / نقدي / أخرى]
-شروط الدفع: [الشروط]
-شكراً لتعاملكم معنا.''',
+    description: 'فاتورة بجدول أصناف وحساب تلقائي للإجمالي والضريبة.',
+    builder: WordBlocks.invoiceDocument,
+  ),
+  DocumentTemplate(
+    id: 'priceList',
+    titleKey: 'insertPriceList',
+    description: 'جدول أسعار ملوّن جاهز للتعديل.',
+    builder: WordBlocks.priceListDocument,
+  ),
+  DocumentTemplate(
+    id: 'itemsList',
+    titleKey: 'insertItemsList',
+    description: 'قائمة أصناف بالكمية والملاحظات.',
+    builder: WordBlocks.itemsListDocument,
+  ),
+  DocumentTemplate(
+    id: 'quotation',
+    titleKey: 'documentQuotation',
+    description: 'عرض سعر رسمي بجدول بنود وإجمالي.',
+    builder: WordBlocks.quotationDocument,
   ),
   DocumentTemplate(
     id: 'cv',

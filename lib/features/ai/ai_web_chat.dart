@@ -1,0 +1,317 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:webview_flutter/webview_flutter.dart';
+
+import 'ai_client.dart';
+import 'ai_helper.dart';
+
+/// The optional web chat helper (ChatGPT, Claude, Gemini… in a browser view).
+class AiWebChatConfig {
+  const AiWebChatConfig({this.enabled = false, this.url = ''});
+
+  final bool enabled;
+  final String url;
+
+  /// A usable https address, or null when the helper is off.
+  Uri? get address {
+    if (!enabled) return null;
+    var text = url.trim();
+    if (text.isEmpty) return null;
+    if (!text.contains('://')) text = 'https://$text';
+    final uri = Uri.tryParse(text);
+    if (uri == null || uri.host.isEmpty || !uri.host.contains('.')) {
+      return null;
+    }
+    return uri.scheme == 'https' || uri.scheme == 'http' ? uri : null;
+  }
+}
+
+final aiWebChatProvider =
+    NotifierProvider<AiWebChatController, AiWebChatConfig>(
+      AiWebChatController.new,
+    );
+
+class AiWebChatController extends Notifier<AiWebChatConfig> {
+  Future<void>? _loading;
+
+  @override
+  AiWebChatConfig build() {
+    _loading = _load();
+    return const AiWebChatConfig();
+  }
+
+  Future<AiWebChatConfig> loaded() async {
+    await _loading;
+    return state;
+  }
+
+  Future<void> _load() async {
+    final p = await SharedPreferences.getInstance();
+    state = AiWebChatConfig(
+      enabled: p.getBool('ai.web.enabled') ?? false,
+      url: p.getString('ai.web.url') ?? '',
+    );
+  }
+
+  Future<void> save(AiWebChatConfig next) async {
+    state = next;
+    final p = await SharedPreferences.getInstance();
+    await Future.wait([
+      p.setBool('ai.web.enabled', next.enabled),
+      p.setString('ai.web.url', next.url.trim()),
+    ]);
+  }
+}
+
+/// What the bridge needs from a browser view. A fake is used in tests.
+abstract class AiChatDriver {
+  Future<void> load(Uri address);
+
+  /// Runs JavaScript and returns its result as text.
+  Future<String> eval(String script);
+}
+
+/// Real driver over Android's WebView. Cookies persist in the WebView's own
+/// storage, so a login made once is kept.
+class WebViewChatDriver implements AiChatDriver {
+  WebViewChatDriver() {
+    controller
+      ..setJavaScriptMode(JavaScriptMode.unrestricted)
+      // Without the `wv` marker some sites (including Google sign-in) refuse
+      // to work inside an embedded view.
+      ..setUserAgent(
+        'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 '
+        '(KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36',
+      )
+      ..setNavigationDelegate(
+        NavigationDelegate(
+          onPageFinished: (_) {
+            final c = _pageLoaded;
+            if (c != null && !c.isCompleted) c.complete();
+          },
+          onWebResourceError: (error) {
+            final c = _pageLoaded;
+            if (error.isForMainFrame == true && c != null && !c.isCompleted) {
+              c.completeError(AiException('Page error: ${error.description}'));
+            }
+          },
+        ),
+      );
+  }
+
+  final WebViewController controller = WebViewController();
+  Completer<void>? _pageLoaded;
+
+  @override
+  Future<void> load(Uri address) async {
+    final done = Completer<void>();
+    _pageLoaded = done;
+    await controller.loadRequest(address);
+    await done.future.timeout(
+      const Duration(seconds: 45),
+      onTimeout: () => throw const AiException('The chat page did not load.'),
+    );
+  }
+
+  @override
+  Future<String> eval(String script) async {
+    final result = await controller.runJavaScriptReturningResult(script);
+    final text = result.toString();
+    if (text.startsWith('"')) {
+      try {
+        final decoded = jsonDecode(text);
+        if (decoded is String) return decoded;
+      } on FormatException {
+        // fall through
+      }
+    }
+    return text;
+  }
+}
+
+/// Types a question into the user's web chat, waits for the complete reply and
+/// returns it. Sites differ, so the page script tries the common selectors of
+/// ChatGPT, Claude, Gemini and generic chat pages; when none match the helper
+/// fails and the API model simply writes without it.
+class AiWebChatBridge implements AiHelper {
+  AiWebChatBridge(
+    this.address, {
+    AiChatDriver? driver,
+    this.poll = const Duration(milliseconds: 1500),
+    this.inputWait = const Duration(seconds: 25),
+    this.replyStart = const Duration(seconds: 40),
+    this.replyLimit = const Duration(minutes: 4),
+    this.settle = const Duration(milliseconds: 1500),
+    this.stablePolls = 3,
+  }) : driver = driver ?? WebViewChatDriver();
+
+  final Uri address;
+  final AiChatDriver driver;
+  final Duration poll;
+  final Duration inputWait;
+  final Duration replyStart;
+  final Duration replyLimit;
+  final Duration settle;
+  final int stablePolls;
+
+  /// The controller to show in a `WebViewWidget`, or null with a fake driver.
+  WebViewController? get webController {
+    final d = driver;
+    return d is WebViewChatDriver ? d.controller : null;
+  }
+
+  static const _install = r'''
+(function () {
+  if (window.__midad) return 'ready';
+  var q = function (sels) {
+    for (var i = 0; i < sels.length; i++) {
+      var el = document.querySelector(sels[i]);
+      if (el) return el;
+    }
+    return null;
+  };
+  var INPUTS = ['#prompt-textarea', 'div[contenteditable="true"][role="textbox"]',
+    'rich-textarea div[contenteditable="true"]', 'div.ProseMirror[contenteditable="true"]',
+    'div[contenteditable="true"]', 'textarea'];
+  var SEND = ['button[data-testid="send-button"]', 'button[aria-label*="Send" i]',
+    'button[aria-label*="إرسال"]', 'button[aria-label*="Submit" i]',
+    'button.send-button', 'button[type="submit"]'];
+  var STOP = ['button[data-testid="stop-button"]', 'button[aria-label*="Stop" i]',
+    'button[aria-label*="إيقاف"]'];
+  var REPLIES = ['[data-message-author-role="assistant"]', 'div.font-claude-message',
+    'div[data-is-streaming]', 'message-content', 'model-response .markdown',
+    '.model-response-text', '.markdown'];
+  var replies = function () {
+    for (var i = 0; i < REPLIES.length; i++) {
+      var n = document.querySelectorAll(REPLIES[i]);
+      if (n.length) return Array.prototype.slice.call(n);
+    }
+    return [];
+  };
+  window.__midad = {
+    hasInput: function () { return q(INPUTS) ? 'yes' : 'no'; },
+    count: function () { return replies().length; },
+    send: function (text) {
+      var el = q(INPUTS);
+      if (!el) return 'no-input';
+      el.focus();
+      if (el.tagName === 'TEXTAREA' || el.tagName === 'INPUT') {
+        var setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value').set;
+        setter.call(el, text);
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+      } else {
+        var sel = window.getSelection();
+        var range = document.createRange();
+        range.selectNodeContents(el);
+        sel.removeAllRanges();
+        sel.addRange(range);
+        document.execCommand('insertText', false, text);
+        el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: text }));
+      }
+      return 'typed';
+    },
+    click: function () {
+      var b = q(SEND);
+      if (b && !b.disabled) { b.click(); return 'clicked'; }
+      var el = q(INPUTS);
+      if (el) {
+        var ev = { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true };
+        el.dispatchEvent(new KeyboardEvent('keydown', ev));
+        el.dispatchEvent(new KeyboardEvent('keyup', ev));
+        return 'enter';
+      }
+      return 'no-send';
+    },
+    state: function () {
+      var r = replies();
+      var last = r.length ? r[r.length - 1] : null;
+      return JSON.stringify({ count: r.length, text: last ? (last.innerText || '') : '', busy: !!q(STOP) });
+    }
+  };
+  return 'ready';
+})()
+''';
+
+  Future<String> _call(String expression) async {
+    await driver.eval(_install);
+    return driver.eval(expression);
+  }
+
+  @override
+  Future<String> ask(String prompt) async {
+    await driver.load(address);
+
+    // 1. Wait for the chat box (sign-in pages never show one).
+    final inputDeadline = DateTime.now().add(inputWait);
+    var hasInput = false;
+    while (DateTime.now().isBefore(inputDeadline)) {
+      if (await _call('window.__midad.hasInput()') == 'yes') {
+        hasInput = true;
+        break;
+      }
+      await Future<void>.delayed(poll);
+    }
+    if (!hasInput) {
+      throw const AiException(
+        'No chat box found on the page. Sign in from Settings first.',
+      );
+    }
+    await Future<void>.delayed(settle); // let the page finish hydrating
+
+    // 2. Type and send.
+    final before = int.tryParse(await _call('window.__midad.count()')) ?? 0;
+    final typed = await _call('window.__midad.send(${jsonEncode(prompt)})');
+    if (typed != 'typed') {
+      throw const AiException('Could not type into the chat box.');
+    }
+    await Future<void>.delayed(settle);
+    final sent = await _call('window.__midad.click()');
+    if (sent == 'no-send')
+      throw const AiException('Could not send the message.');
+
+    // 3. Wait for a complete reply: more replies than before, the stop button
+    //    gone, and the text unchanged for a few polls.
+    final started = DateTime.now();
+    var last = '';
+    var stable = 0;
+    while (DateTime.now().difference(started) < replyLimit) {
+      await Future<void>.delayed(poll);
+      final state = parseState(await _call('window.__midad.state()'));
+      if (state == null) continue;
+      final answered = state.count > before && state.text.trim().isNotEmpty;
+      if (!answered) {
+        if (DateTime.now().difference(started) > replyStart) {
+          throw const AiException('The chat did not answer in time.');
+        }
+        continue;
+      }
+      if (state.busy || state.text != last) {
+        last = state.text;
+        stable = 0;
+        continue;
+      }
+      stable++;
+      if (stable >= stablePolls) return state.text.trim();
+    }
+    if (last.trim().isNotEmpty) return last.trim();
+    throw const AiException('The chat did not answer in time.');
+  }
+
+  /// Reads the page script's state report; null when it is not valid.
+  static ({int count, String text, bool busy})? parseState(String raw) {
+    try {
+      final json = jsonDecode(raw);
+      if (json is! Map) return null;
+      return (
+        count: (json['count'] as num?)?.toInt() ?? 0,
+        text: '${json['text'] ?? ''}',
+        busy: json['busy'] == true,
+      );
+    } on FormatException {
+      return null;
+    }
+  }
+}

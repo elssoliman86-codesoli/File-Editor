@@ -2,6 +2,7 @@ enum DocumentKind {
   docx,
   pdf,
   txt,
+  markdown,
   image,
   unknown;
 
@@ -24,17 +25,21 @@ enum DocumentKind {
     return switch (extension) {
       'docx' || 'dotx' || 'docm' => DocumentKind.docx,
       'pdf' => DocumentKind.pdf,
-      'txt' || 'md' || 'json' || 'xml' || 'html' || 'csv' || 'log' =>
-        DocumentKind.txt,
+      'md' || 'markdown' || 'mdown' => DocumentKind.markdown,
+      'txt' || 'json' || 'xml' || 'html' || 'csv' || 'log' => DocumentKind.txt,
       'jpg' || 'jpeg' || 'png' || 'webp' => DocumentKind.image,
       _ => DocumentKind.unknown,
     };
   }
 
+  /// Plain-text based kinds share the text codec and the text payload.
+  bool get isTextBased => this == txt || this == markdown;
+
   String get defaultExtension => switch (this) {
     DocumentKind.docx => 'docx',
     DocumentKind.pdf => 'pdf',
     DocumentKind.txt => 'txt',
+    DocumentKind.markdown => 'md',
     DocumentKind.image => 'png',
     DocumentKind.unknown => 'bin',
   };
@@ -44,6 +49,7 @@ enum DocumentKind {
       'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
     DocumentKind.pdf => 'application/pdf',
     DocumentKind.txt => 'text/plain',
+    DocumentKind.markdown => 'text/markdown',
     DocumentKind.image => 'image/*',
     DocumentKind.unknown => 'application/octet-stream',
   };

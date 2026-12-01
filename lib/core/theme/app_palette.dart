@@ -13,4 +13,14 @@ abstract final class AppPalette {
   static const warning = Color(0xFFFFB020);
   static const error = Color(0xFFFF5C6C);
   static const paper = Color(0xFFF5F6FA);
+
+  /// Selectable accent colours (Settings → appearance).
+  static const accents = <Color>[
+    electricBlue,
+    Color(0xFF14B8A6), // teal
+    Color(0xFF8B5CF6), // violet
+    Color(0xFFF43F5E), // rose
+    Color(0xFFF59E0B), // amber
+    Color(0xFF22C55E), // green
+  ];
 }

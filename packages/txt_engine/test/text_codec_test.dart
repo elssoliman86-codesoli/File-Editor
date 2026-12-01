@@ -7,30 +7,47 @@ void main() {
 
   for (final encoding in ['utf-8', 'utf-16le', 'utf-16be', 'windows-1256']) {
     test('round-trip $encoding with BOM and CRLF', () {
+      // The sample must contain a line break, otherwise there is no line
+      // ending to convert to CRLF and nothing for EOL detection to find.
       final sample = encoding == 'windows-1256'
-          ? 'السلام عليكم - Midad 2026'
-          : arabic;
-      final bytes = codec.encode(sample, encoding: encoding, bom: true, eol: '\r\n');
+          ? 'السلام عليكم - Midad 2026\nالسطر الثاني'
+          : '$arabic\nالسطر الثاني';
+      final bytes = codec.encode(
+        sample,
+        encoding: encoding,
+        bom: true,
+        eol: '\r\n',
+      );
       final decoded = codec.decode(bytes);
       expect(decoded.encoding, encoding);
-      expect(decoded.hadBom, isTrue);
+      // Single-byte code pages such as windows-1256 have no byte-order mark.
+      expect(decoded.hadBom, encoding != 'windows-1256');
       expect(decoded.eol, '\r\n');
-      expect(decoded.text, sample);
+      // decode keeps the original line endings; compare modulo CRLF.
+      expect(decoded.text.replaceAll('\r\n', '\n'), sample);
     });
   }
 
   test('UTF-16 big endian survives Arabic text', () {
     final bytes = codec.encode('أ ب ت 123', encoding: 'utf-16be');
     expect(bytes.take(2), [0x06, 0x23]);
-    expect(codec.decode(bytes, requestedEncoding: 'utf-16be').text, 'أ ب ت 123');
+    expect(
+      codec.decode(bytes, requestedEncoding: 'utf-16be').text,
+      'أ ب ت 123',
+    );
   });
 
   test('ISO-8859-6 round-trip and invalid character handling', () {
     const sample = 'العربية English 123';
-    expect(codec.decode(codec.encode(sample, encoding: 'iso-8859-6')).text, sample);
-    expect(() => codec.encode('٢٠٢٦', encoding: 'iso-8859-6'), throwsFormatException);
+    final encoded = codec.encode(sample, encoding: 'iso-8859-6');
+    // ISO-8859-6 and windows-1256 overlap, so auto-detection cannot tell them
+    // apart; the user (or caller) selects ISO-8859-6 explicitly.
+    expect(codec.decode(encoded, requestedEncoding: 'iso-8859-6').text, sample);
+    expect(
+      () => codec.encode('٢٠٢٦', encoding: 'iso-8859-6'),
+      throwsFormatException,
+    );
   });
-
 
   test('UTF-8 without BOM preserves the first three bytes', () {
     const sample = 'ABC بداية عربية';
