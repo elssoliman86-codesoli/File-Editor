@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:webview_flutter/webview_flutter.dart';
 
 import '../../core/providers/app_providers.dart';
 import '../../core/services/document_export_service.dart';
@@ -17,12 +18,16 @@ import 'ai_config.dart';
 import 'ai_planner.dart';
 import 'ai_session.dart';
 import 'ai_thinking.dart';
+import 'ai_web_chat.dart';
 
 /// Route arguments of `/ai-generate`.
 class AiRunArgs {
-  const AiRunArgs(this.request, {this.assist});
+  const AiRunArgs(this.request, {this.assist, this.webChat});
   final AiRequest request;
   final AiAssistTask? assist;
+
+  /// Address of the user's web chat when the helper is switched on.
+  final Uri? webChat;
 }
 
 /// Runs one generation and shows it: animation while the model plans, a single
@@ -33,10 +38,12 @@ class AiGeneratorPage extends ConsumerStatefulWidget {
     super.key,
     required this.request,
     this.assist,
+    this.webChat,
     this.session,
   });
 
   final AiRequest request;
+  final Uri? webChat;
 
   /// Set when the AI assistant works on an existing file.
   final AiAssistTask? assist;
@@ -50,6 +57,8 @@ class AiGeneratorPage extends ConsumerStatefulWidget {
 
 class _AiGeneratorPageState extends ConsumerState<AiGeneratorPage> {
   late final AiSession _session;
+  AiWebChatBridge? _bridge;
+  bool _helperNoticeShown = false;
   final _scroll = ScrollController();
   final _answers = <String, TextEditingController>{};
   DocumentRecord? _record;
@@ -66,12 +75,14 @@ class _AiGeneratorPageState extends ConsumerState<AiGeneratorPage> {
   @override
   void initState() {
     super.initState();
+    if (widget.webChat != null) _bridge = AiWebChatBridge(widget.webChat!);
     _session =
         widget.session ??
         AiSession(
           planner: AiPlanner(AiClient(ref.read(aiConfigProvider))),
           request: widget.request,
           assist: widget.assist,
+          helper: _bridge,
         );
     _session.addListener(_onChange);
     _session.start();
@@ -94,6 +105,14 @@ class _AiGeneratorPageState extends ConsumerState<AiGeneratorPage> {
     if (!mounted) return;
     setState(() {});
     final phase = _session.phase;
+    if (phase == AiPhase.writing &&
+        _session.helperError != null &&
+        !_helperNoticeShown) {
+      _helperNoticeShown = true;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.l10n.t('aiWebSkipped'))),
+      );
+    }
     if (phase == AiPhase.writing || phase == AiPhase.finishing) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!_scroll.hasClients) return;
@@ -340,6 +359,8 @@ class _AiGeneratorPageState extends ConsumerState<AiGeneratorPage> {
         body: AnimatedSwitcher(
           duration: const Duration(milliseconds: 300),
           child: switch (phase) {
+            AiPhase.researching when _bridge?.webController != null =>
+              _researchingWithChat(l10n),
             AiPhase.analyzing || AiPhase.researching => AiThinking(
               key: ValueKey(phase),
               label: _phaseLabel(l10n),
@@ -352,6 +373,32 @@ class _AiGeneratorPageState extends ConsumerState<AiGeneratorPage> {
         ),
         bottomNavigationBar: phase == AiPhase.done ? _actions(l10n) : null,
       ),
+    );
+  }
+
+  /// While the web chat helper works, its page is shown so the user can see
+  /// (and, if needed, fix) what it is doing.
+  Widget _researchingWithChat(AppLocalizations l10n) {
+    return Column(
+      key: const ValueKey('ai-researching-chat'),
+      children: [
+        Expanded(
+          child: AiThinking(
+            label: l10n.t('aiWebWorking'),
+            sublabel: l10n.t('aiWebWorkingSub'),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 0, 14, 16),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(18),
+            child: SizedBox(
+              height: 250,
+              child: WebViewWidget(controller: _bridge!.webController!),
+            ),
+          ),
+        ),
+      ],
     );
   }
 

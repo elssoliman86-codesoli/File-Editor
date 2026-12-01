@@ -14,6 +14,7 @@ import '../../features/pdf_editor/pdf_tools_page.dart';
 import '../../features/pdf_viewer/pdf_viewer_page.dart';
 import '../../features/ai/ai_generator_page.dart';
 import '../../features/ai/ai_settings_page.dart';
+import '../../features/ai/ai_web_login_page.dart';
 import '../../features/templates/templates_page.dart';
 import '../../features/txt_editor/txt_editor_page.dart';
 import '../../l10n/app_localizations.dart';
@@ -68,6 +69,10 @@ final appRouter = GoRouter(
         final args = state.extra! as AiRunArgs;
         return AiGeneratorPage(request: args.request, assist: args.assist);
       },
+    ),
+    GoRoute(
+      path: '/ai-web-login',
+      builder: (context, state) => const AiWebLoginPage(),
     ),
     GoRoute(
       path: '/ai-settings',

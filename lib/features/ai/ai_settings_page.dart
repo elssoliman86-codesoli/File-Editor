@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../l10n/app_localizations.dart';
 import 'ai_client.dart';
 import 'ai_config.dart';
+import 'ai_web_chat.dart';
 
 /// Base URL, API key, connection test and the one main model.
 class AiSettingsPage extends ConsumerStatefulWidget {
@@ -23,11 +25,14 @@ class _AiSettingsPageState extends ConsumerState<AiSettingsPage> {
   String? _error;
   bool _connected = false;
   bool _loaded = false;
+  bool _webLoaded = false;
+  final _webUrl = TextEditingController();
 
   @override
   void dispose() {
     _base.dispose();
     _key.dispose();
+    _webUrl.dispose();
     super.dispose();
   }
 
@@ -83,6 +88,9 @@ class _AiSettingsPageState extends ConsumerState<AiSettingsPage> {
         _key.text = next.apiKey;
         setState(() => _model = next.model);
       }
+    });
+    ref.listen(aiWebChatProvider, (_, next) {
+      if (_webUrl.text.isEmpty) _webUrl.text = next.url;
     });
     return Scaffold(
       appBar: AppBar(title: Text(l10n.t('aiSettings'))),
@@ -222,7 +230,73 @@ class _AiSettingsPageState extends ConsumerState<AiSettingsPage> {
                 onTap: () => _pick(id),
               ),
           ],
+          const SizedBox(height: 26),
+          _webChatCard(context),
         ],
+      ),
+    );
+  }
+
+  /// Optional web chat helper: switch, address, sign-in.
+  Widget _webChatCard(BuildContext context) {
+    final l10n = context.l10n;
+    final web = ref.watch(aiWebChatProvider);
+    final controller = ref.read(aiWebChatProvider.notifier);
+    if (!_webLoaded) {
+      _webLoaded = true;
+      _webUrl.text = web.url;
+    }
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SwitchListTile(
+              key: const ValueKey('ai-web-switch'),
+              contentPadding: EdgeInsets.zero,
+              secondary: const Icon(Icons.forum_outlined),
+              title: Text(l10n.t('aiWebChat')),
+              subtitle: Text(l10n.t('aiWebChatSub')),
+              value: web.enabled,
+              onChanged: (value) => controller.save(
+                AiWebChatConfig(enabled: value, url: _webUrl.text),
+              ),
+            ),
+            if (web.enabled) ...[
+              const SizedBox(height: 8),
+              TextField(
+                key: const ValueKey('ai-web-url'),
+                controller: _webUrl,
+                keyboardType: TextInputType.url,
+                textDirection: TextDirection.ltr,
+                autocorrect: false,
+                onChanged: (value) =>
+                    controller.save(AiWebChatConfig(enabled: true, url: value)),
+                decoration: InputDecoration(
+                  labelText: l10n.t('aiWebUrl'),
+                  hintText: 'https://chatgpt.com',
+                  prefixIcon: const Icon(Icons.public_rounded),
+                  border: const OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 10),
+              FilledButton.tonalIcon(
+                key: const ValueKey('ai-web-login'),
+                onPressed: web.address == null
+                    ? null
+                    : () => context.push('/ai-web-login'),
+                icon: const Icon(Icons.login_rounded),
+                label: Text(l10n.t('aiWebLogin')),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                l10n.t('aiWebNote'),
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }

@@ -16,6 +16,7 @@ import '../ai/ai_generator_page.dart';
 import '../ai/ai_planner.dart';
 import '../ai/ai_request_dialog.dart';
 import '../ai/ai_source_text.dart';
+import '../ai/ai_web_chat.dart';
 import '../pdf_editor/new_pdf_dialog.dart';
 import '../pdf_editor/pdf_page_ops.dart';
 
@@ -161,11 +162,20 @@ Future<bool> ensureAiConfigured(BuildContext context, WidgetRef ref) async {
   return true;
 }
 
+/// The web chat helper's address when it is switched on and usable.
+Future<Uri?> _webChatAddress(WidgetRef ref) async =>
+    (await ref.read(aiWebChatProvider.notifier).loaded()).address;
+
 Future<void> startAiGenerator(BuildContext context, WidgetRef ref) async {
   if (!await ensureAiConfigured(context, ref) || !context.mounted) return;
   final request = await showAiRequestDialog(context);
   if (request == null || !context.mounted) return;
-  await context.push('/ai-generate', extra: AiRunArgs(request));
+  final webChat = await _webChatAddress(ref);
+  if (!context.mounted) return;
+  await context.push(
+    '/ai-generate',
+    extra: AiRunArgs(request, webChat: webChat),
+  );
 }
 
 /// "AI assistant" in a file's menu: asks what to do with the file, reads its
@@ -211,10 +221,12 @@ Future<void> startAiAssistant(
     DocumentKind.markdown => AiFormat.markdown,
     _ => AiFormat.txt,
   };
+  final webChat = await _webChatAddress(ref);
   if (!context.mounted) return;
   await context.push(
     '/ai-generate',
     extra: AiRunArgs(
+      webChat: webChat,
       AiRequest(
         name: baseName(record.name),
         format: format,

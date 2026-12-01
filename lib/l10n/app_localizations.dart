@@ -315,6 +315,20 @@ class AppLocalizations {
     'aiAssistAsk': 'ماذا تريد من المساعد في هذا الملف؟',
     'aiAssistHint': 'مثال: اقرأ الملف ولخّصه، أو حل كل سؤال بالخطوات…',
     'aiAssistNote': 'الملف الأصلي لا يتغيّر، وتظهر النتيجة كملف جديد تحته في القائمة.',
+    'aiWebChat': 'مساعد شات من الويب (اختياري)',
+    'aiWebChatSub': 'مثل chatgpt.com: يساعد في البحث، والموديل الرئيسي هو من يكتب الملف',
+    'aiWebUrl': 'عنوان موقع الشات',
+    'aiWebLogin': 'تسجيل الدخول',
+    'aiWebLoginHint': 'سجّل الدخول بحسابك مرة واحدة وسيُحفظ. ثم اضغط «تم». أيقونة المختبر تجرّب الاتصال.',
+    'aiWebNote': 'يعمل بكتابة الأسئلة في صفحة الموقع نيابةً عنك، فقد يتوقف إذا غيّر الموقع تصميمه، واستخدامه يخضع لشروط ذلك الموقع. إن أُغلق أو فشل يكمل الموديل الرئيسي وحده.',
+    'aiWebDone': 'تم',
+    'aiWebTest': 'اختبار المساعد',
+    'aiWebTestOk': 'المساعد يعمل',
+    'aiWebTestFail': 'فشل الاختبار',
+    'aiWebNoAddress': 'اكتب عنوان موقع الشات أولاً في الإعدادات.',
+    'aiWebWorking': 'مساعد الشات يبحث لك…',
+    'aiWebWorkingSub': 'ثم يكتب الموديل الرئيسي الملف أمامك',
+    'aiWebSkipped': 'تعذّر الاتصال بشات الويب، وسيكمل الموديل الرئيسي وحده.',
   };
 
   static const _en = <String, String>{
@@ -611,6 +625,20 @@ class AppLocalizations {
     'aiAssistAsk': 'What should the assistant do with this file?',
     'aiAssistHint': 'e.g. read and summarize it, or solve every question step by step…',
     'aiAssistNote': 'The original is never changed; the result appears as a new file under it in the list.',
+    'aiWebChat': 'Web chat helper (optional)',
+    'aiWebChatSub': 'Like chatgpt.com: helps with research while the main model writes the file',
+    'aiWebUrl': 'Chat site address',
+    'aiWebLogin': 'Sign in',
+    'aiWebLoginHint': 'Sign in with your account once and it is kept. Then press Done. The flask icon tests the connection.',
+    'aiWebNote': 'It works by typing the questions into the site\'s page for you, so it may stop if the site changes its design, and its use is subject to that site\'s terms. If it is off or fails, the main model continues alone.',
+    'aiWebDone': 'Done',
+    'aiWebTest': 'Test the helper',
+    'aiWebTestOk': 'The helper works',
+    'aiWebTestFail': 'Test failed',
+    'aiWebNoAddress': 'Enter the chat site address in Settings first.',
+    'aiWebWorking': 'The chat helper is researching…',
+    'aiWebWorkingSub': 'Then the main model writes the file in front of you',
+    'aiWebSkipped': 'Could not reach the web chat; the main model continues alone.',
   };
 }
 
