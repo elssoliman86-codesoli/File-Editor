@@ -162,7 +162,9 @@ expect(has("اختبار الاتصال وجلب الموديلات"), "AI setti
 go_home()
 time.sleep(2)
 MENU_LABELS = ("عرض القائمة", "إظهار القائمة", "Show menu")
+show("home before the file menu")
 menus = [n for n in nodes(dump()) if (n["label"] or "") in MENU_LABELS]
+print("menu buttons:", [(n["label"], n["center"]) for n in menus])
 if not menus:
     print("labels on screen:", labels())
 if menus:
