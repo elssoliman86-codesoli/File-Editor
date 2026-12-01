@@ -129,7 +129,7 @@ void main() {
                   'missing': [
                     {'id': 'student', 'label': 'اسم الطالب'},
                   ],
-                  'search_queries': [],
+                  'search_queries': <String>[],
                 }),
               },
             },
@@ -152,11 +152,12 @@ void main() {
       server.listen((request) async {
         final body = await utf8.decoder.bind(request).join();
         final response = request.response;
+        void send(String text) => response.add(utf8.encode(text));
         if (mode == 'denied') {
           response.statusCode = 401;
-          response.write('{"error":{"message":"bad key"}}');
+          send('{"error":{"message":"bad key"}}');
         } else if (request.uri.path == '/v1/models') {
-          response.write(
+          send(
             jsonEncode({
               'data': [
                 {'id': 'zeta'},
@@ -170,10 +171,10 @@ void main() {
           if (text.startsWith('data:')) {
             response.headers.contentType = ContentType('text', 'event-stream');
           }
-          response.write(text);
+          send(text);
         } else {
           response.statusCode = 404;
-          response.write('{}');
+          send('{}');
         }
         await response.close();
       });

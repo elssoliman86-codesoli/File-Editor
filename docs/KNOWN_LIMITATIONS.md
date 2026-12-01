@@ -8,7 +8,7 @@
 6. Physical-device checks are required for IME variants, SAF cloud providers, print services, process death, RTL visuals and Android 7–16 compatibility.
 7. Microsoft Word, Google Docs, LibreOffice, Acrobat, qpdf and veraPDF checks must not be marked passed without their actual logs.
 8. APKs produced by the default CI workflow are debug-signed evaluation artifacts. AAB and production signing require an owner-provided private key and a release decision.
-9. The application has no production network feature. Debug/profile manifests include Flutter's development INTERNET permission; the main manifest does not request it.
+9. The only network features are the optional **AI Generator** (your own OpenAI-compatible endpoint), Wikipedia research and Wikimedia Commons photos used by it. The main manifest therefore requests INTERNET and allows cleartext HTTP so a model on your own LAN/localhost works; nothing is contacted until you configure a model and press Create.
 10. Recovery stores snapshots, not a complete operation-level WAL/version history.
 11. `packages/arabic_text` and `packages/document_core` have no tests yet; CI reports a warning for each instead of failing. Only `docx_engine` (4 tests), `txt_engine` (10) and the app (1 smoke test) are covered.
 12. The app module still applies the Kotlin Gradle Plugin. Flutter 3.50 prints a warning that this will fail in a future release; migrating to AGP built-in Kotlin means dropping `org.jetbrains.kotlin.android` and `android.builtInKotlin=false`, and needs its own verification.
@@ -30,3 +30,12 @@
 - The app has one package id (`com.elssoliman.midad`) and one signing key for
   debug and release builds, so installing any build updates the same app.
   An older copy installed with the former `.debug` id must be uninstalled once.
+
+## AI Generator (v0.2.0)
+
+- Works with any OpenAI-compatible server (`/models`, `/chat/completions`, streaming optional). The Base URL, API key and main model are stored in the app's private preferences on the device (not encrypted at rest) and are sent only to the Base URL you enter.
+- The model runs as a background worker under strict prompts and never chats. It plans the document, asks all missing facts **once**, then writes block by block (headings, paragraphs, tables, boxes, diagrams, photos, slides). Quality depends on the model you choose; very small models may ignore the format, in which case the run fails with a clear message instead of producing a broken file.
+- Totals in invoices are computed by the app from formulas, never by the model.
+- Research is limited to Wikipedia intro extracts; there is no general web search. Photos come from a direct link the model supplies or a Wikimedia Commons search and are skipped silently when nothing suitable is found. Image licences are not checked or credited automatically.
+- "Sheet" produces a Word file made of tables with formulas (the app has no separate spreadsheet editor). Presentations are produced as PDF slides (landscape) or as pages of a Word file; there is no .pptx output.
+- The live view is a preview of the generated blocks; the saved Word/PDF/Markdown/TXT is rendered from the same blocks and can then be opened in the normal editors.

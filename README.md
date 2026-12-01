@@ -35,7 +35,7 @@ See [docs/BUILD.md](docs/BUILD.md). The SDK is pinned to Flutter 3.50.1 / Dart 3
 
 ## Privacy
 
-No account, analytics, tracking or document upload. Processing and recovery storage are local. The main Android manifest does not request INTERNET, camera, microphone or broad storage permissions. Debug/profile builds retain Flutter's development-only INTERNET permission.
+No account, analytics or tracking, and no document upload. Processing and recovery storage are local. The main Android manifest requests INTERNET only for the optional AI Generator (your own API endpoint, Wikipedia and Wikimedia photos); it does not request camera, microphone or broad storage permissions. Nothing is sent anywhere until you add an API key and press Create in the AI Generator.
 
 ## License and third-party components
 
