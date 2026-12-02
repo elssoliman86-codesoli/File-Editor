@@ -1324,14 +1324,14 @@ class AiPdf {
                         AiColors.tint(tones[i % tones.length], 0.9),
                       )
                     : c.soft,
+                // A rounded box needs a uniform border (the PDF library
+                // rejects anything else).
                 borderRadius: pw.BorderRadius.circular(10),
-                border: pw.Border(
-                  top: pw.BorderSide(
-                    color: c.style.colors
-                        ? pdf.PdfColor.fromHex(tones[i % tones.length])
-                        : c.main,
-                    width: 3,
+                border: pw.Border.all(
+                  color: pdf.PdfColor.fromHex(
+                    AiColors.tint(tones[i % tones.length], 0.55),
                   ),
+                  width: 1.1,
                 ),
               ),
               child: pw.Column(
@@ -1349,7 +1349,16 @@ class AiPdf {
                           : c.main,
                     ),
                   ),
-                  pw.SizedBox(height: 3),
+                  pw.SizedBox(height: 4),
+                  pw.Container(
+                    width: 28,
+                    height: 3,
+                    decoration: pw.BoxDecoration(
+                      color: pdf.PdfColor.fromHex(tones[i % tones.length]),
+                      borderRadius: pw.BorderRadius.circular(2),
+                    ),
+                  ),
+                  pw.SizedBox(height: 5),
                   pw.Text(
                     block.items[i].label,
                     textAlign: pw.TextAlign.center,
