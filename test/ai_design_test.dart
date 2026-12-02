@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midad/features/ai/ai_blocks.dart';
@@ -41,8 +42,8 @@ void main() {
     });
 
     test('presets differ in look and in colour', () {
-      expect(AiTheme.presets.map((t) => t.id).toSet().length, 8);
-      expect(AiTheme.presets.map((t) => t.accent).toSet().length, 8);
+      expect(AiTheme.presets.map((t) => t.id).toSet().length, 9);
+      expect(AiTheme.presets.map((t) => t.accent).toSet().length, 9);
       expect(
         AiTheme.presets.map((t) => t.heading).toSet().length,
         greaterThan(3),
@@ -200,6 +201,70 @@ void main() {
         ))!;
         expect(utf8.decode(bytes.sublist(0, 5)), '%PDF-', reason: theme.id);
       }
+    });
+  });
+
+  group('study sheet and black and white', () {
+    List<AiBlock> studySheet() => AiBlockParser.parseAll('''
+{"t":"meta","title":"ملزمة المنطق","lang":"ar","dir":"rtl","theme":"study"}
+{"t":"cover","lines":[{"text":"ملزمة المنطق","size":26,"bold":true},{"text":"جامعة عين شمس","size":16}]}
+{"t":"h","level":1,"text":"الفصل الأول: مفاهيم أساسية"}
+{"t":"box","kind":"info","title":"الفصل الأول","text":"يتناول هذا الفصل **المنطق** وأقسامه."}
+{"t":"h","level":2,"text":"ما هو المنطق؟"}
+{"t":"p","text":"المنطق: علم يعصم الذهن من الخطأ في التفكير."}
+{"t":"list","items":["التصور: إدراك المفرد","التصديق: إدراك النسبة"]}
+{"t":"h","level":3,"text":"أمثلة"}
+{"t":"table","header":["المفهوم","المعنى"],"rows":[["التصور","إدراك المفرد"],["التصديق","إدراك النسبة"]]}
+{"t":"box","kind":"warn","title":"تنبيه","text":"لا تخلط بين التصور والتصديق."}
+{"t":"stats","items":[{"value":"85%","label":"نسبة"}]}
+''');
+
+    Future<void> save(String name, List<int> bytes) async {
+      final dir = Platform.environment['MIDAD_SAMPLES'];
+      if (dir == null) return;
+      Directory(dir).createSync(recursive: true);
+      File('$dir/$name.pdf').writeAsBytesSync(bytes);
+    }
+
+    testWidgets('the study sheet builds in colour', (tester) async {
+      final bytes = (await tester.runAsync(
+        () => AiPdf.build(
+          studySheet(),
+          const AiStyle(
+            colors: true,
+            accent: '#B91C1C',
+            accent2: '#1D4ED8',
+            themeId: 'study',
+          ),
+        ),
+      ))!;
+      expect(utf8.decode(bytes.sublist(0, 5)), '%PDF-');
+      await save('study-color', bytes);
+    });
+
+    testWidgets('black and white is plain for every theme', (tester) async {
+      for (final theme in AiTheme.presets) {
+        final bytes = (await tester.runAsync(
+          () => AiPdf.build(
+            studySheet(),
+            AiStyle(colors: false, themeId: theme.id),
+          ),
+        ))!;
+        expect(utf8.decode(bytes.sublist(0, 5)), '%PDF-', reason: theme.id);
+        if (theme.id == 'study' || theme.id == 'modern') {
+          await save('plain-${theme.id}', bytes);
+        }
+      }
+    });
+
+    test('table cells carry no fill without colours', () {
+      final table = AiBlockParser.parseAll(
+        '{"t":"table","header":["أ","ب"],"rows":[["1","2"],["3","4"]]}',
+      ).whereType<TableBlock>().single;
+      final plain = table.toTableData(const AiStyle(colors: false));
+      expect(plain.rows.expand((r) => r).every((c) => c.background == null), isTrue);
+      final colour = table.toTableData(const AiStyle(colors: true));
+      expect(colour.rows.first.first.background, isNotNull);
     });
   });
 

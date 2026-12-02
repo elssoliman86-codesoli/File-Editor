@@ -89,6 +89,8 @@ Rules (strict):
 - Structure of a good section: a heading that states the point; an opening paragraph that frames it; the explanation with a concrete example, number or case; then (about every second section) one box: a "definition" for a key term, a "tip", a "warn" for a common mistake, an "example", or a "success" for a conclusion. Close big parts with a short "info" box of key points.
 - Use a table whenever you compare 2+ things or list data; keep tables 2-6 columns, short cells, a clear header; use "total_rows" for totals.
 - Every h1 is followed by text, never directly by another heading, and never ends a page alone.
+- STUDY MATERIAL (summaries, lecture notes, revision sheets, "ملزمة", "مذكرة", "ملخص", "شرح مادة", "مراجعة") with COLORS on: use theme "study". Open every chapter with an h1 (drawn as a dark banner), then an "info" box titled with the chapter name that says what the chapter covers, then explain with lines like **المصطلح**: its meaning (bold terms are drawn in rotating colours, so highlight many key terms), bullet lists, comparison tables whose first column names the item, "tip" / "warn" / "example" boxes for mistakes and cases, and a diagram when a process or hierarchy helps.
+- COLORS off means a plain black-and-white document: the app draws no frames, bands, cards or colours. Write clean headings, paragraphs, lists and simple tables, and use boxes and stats rows sparingly, only for real definitions or warnings.
 ''';
 
   static const _craft = r'''Writing craft (the quality bar):
@@ -324,23 +326,44 @@ $source
     required int pages,
     required Map<String, String> facts,
     bool photos = false,
+    String material = '',
   }) {
     final factLines = facts.entries
         .where((e) => e.value.trim().isNotEmpty)
         .map((e) => '- ${e.key}: ${e.value.trim()}')
         .join('\n');
     final arabic = language != 'en';
-    return arabic
-        ? '''
-أحتاج مادة بحثية منظمة لإعداد مستند من نوع ($docType) حوالي $pages صفحة.
-المطلوب من المستخدم: $prompt
-${factLines.isEmpty ? '' : 'بيانات معروفة:\n$factLines\n'}
-اكتب لي: محاور المستند وعناوينه المقترحة، وأهم المعلومات الموثوقة تحت كل عنوان، وأمثلة أو أرقام مؤكدة فقط، ثم مصادر إن وجدت. نصاً عادياً بدون مقدمات أو أسئلة.${photos ? '\n\nوفي آخر الرد ضع قسماً بعنوان IMAGES فيه من 6 إلى 10 روابط مباشرة حقيقية لصور مناسبة لهذا الموضوع (تنتهي بـ .jpg أو .png أو .webp وتفتح مباشرة)، كل رابط في سطر وبجانبه وصف قصير بالإنجليزية. لا تضع رابطاً غير متأكد منه.' : ''}'''
-        : '''
-I need well-organised research material for a $docType document of about $pages pages.
-User request: $prompt
-${factLines.isEmpty ? '' : 'Known details:\n$factLines\n'}
-Give me: the proposed sections and headings, the key reliable facts under each, only verified examples or numbers, then sources if any. Plain text, no preamble, no questions.${photos ? '\n\nAt the very end add a section titled IMAGES with 6 to 10 real direct image links relevant to this topic (ending in .jpg, .png or .webp and opening directly), one per line, each followed by a short English description. Never include a link you are not sure about.' : ''}''';
+    final cut = material.length > 8000
+        ? material.substring(0, 8000)
+        : material;
+    if (arabic) {
+      return '''
+أنا أعدّ مستنداً (النوع: $docType، حوالي $pages صفحة) وأحتاج منك بحثاً منظماً يصلح مادة جاهزة للكتابة.
+
+طلب المستخدم كما كتبه حرفياً:
+$prompt
+${factLines.isEmpty ? '' : '\nبيانات معروفة:\n$factLines\n'}${cut.isEmpty ? '' : '\nمواد مرفقة من المستخدم (استفد منها ولا تكررها):\n$cut\n'}
+المطلوب منك:
+1) محاور المستند وعناوينه المقترحة بترتيب منطقي.
+2) تحت كل عنوان: أهم المعلومات الموثوقة والتعريفات، مع مثال أو رقم مؤكد فقط.
+3) مصطلحات أو أسماء مهمة يجب إبرازها.
+4) إن كان الموضوع جامعة أو شركة أو جهة معروفة فاذكر اسمها الرسمي بالإنجليزية في سطر يبدأ بـ ENTITY:.
+5) مصادر إن وجدت.
+نصاً عادياً بدون مقدمات أو أسئلة.${photos ? '\n\nوفي آخر الرد ضع قسماً بعنوان IMAGES فيه من 6 إلى 10 روابط مباشرة حقيقية لصور مناسبة لهذا الموضوع (تنتهي بـ .jpg أو .png أو .webp وتفتح مباشرة)، كل رابط في سطر وبجانبه وصف قصير بالإنجليزية. لا تضع رابطاً غير متأكد منه.' : ''}''';
+    }
+    return '''
+I am preparing a $docType document of about $pages pages and need well-organised research that I can write from.
+
+The user's request, verbatim:
+$prompt
+${factLines.isEmpty ? '' : '\nKnown details:\n$factLines\n'}${cut.isEmpty ? '' : '\nMaterial attached by the user (use it, do not repeat it):\n$cut\n'}
+Give me:
+1) The proposed sections and headings in a logical order.
+2) Under each heading: the key reliable facts and definitions, with only verified examples or numbers.
+3) Important terms or names to emphasise.
+4) If the subject is a well-known university, company or organisation, its official English name on a line starting with ENTITY:.
+5) Sources if any.
+Plain text, no preamble, no questions.${photos ? '\n\nAt the very end add a section titled IMAGES with 6 to 10 real direct image links relevant to this topic (ending in .jpg, .png or .webp and opening directly), one per line, each followed by a short English description. Never include a link you are not sure about.' : ''}''';
   }
 
   static String helperForAssist({

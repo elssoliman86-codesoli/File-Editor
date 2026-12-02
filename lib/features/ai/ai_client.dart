@@ -43,11 +43,37 @@ class AiMessage {
 /// `/chat/completions`, with or without streaming). It uses `dart:io` only, so
 /// the app needs no extra dependency.
 class AiClient {
-  AiClient(this.config, {HttpClient Function()? clientFactory})
-    : _factory = clientFactory ?? HttpClient.new;
+  AiClient(
+    this.config, {
+    HttpClient Function()? clientFactory,
+    List<Duration>? retryDelays,
+  }) : _factory = clientFactory ?? HttpClient.new,
+       retryDelays = retryDelays ?? defaultRetryDelays;
 
   final AiConfig config;
   final HttpClient Function() _factory;
+
+  /// Waits between the automatic retries of a request that failed before any
+  /// text arrived (busy server, dropped connection). Tests set it to empty.
+  static List<Duration> defaultRetryDelays = const [
+    Duration(seconds: 2),
+    Duration(seconds: 5),
+    Duration(seconds: 12),
+  ];
+
+  final List<Duration> retryDelays;
+
+  /// Errors that usually pass on a second try: a busy or restarting server,
+  /// a dropped connection, an empty answer. Wrong keys, wrong addresses and
+  /// the model's own refusals are not retried.
+  static bool isTransient(AiException e) {
+    const codes = {408, 409, 425, 429, 500, 502, 503, 504, 520, 522, 524, 529};
+    if (e.status != null) return codes.contains(e.status);
+    final text = e.message;
+    return text.startsWith('Connection lost') ||
+        text.startsWith('Cannot reach') ||
+        text.startsWith('The model returned an empty answer');
+  }
 
   static const _connectTimeout = Duration(seconds: 30);
 
@@ -175,6 +201,7 @@ class AiClient {
   }) async* {
     var cap = maxTokens;
     var produced = false;
+    var retries = 0;
     while (true) {
       try {
         await for (final chunk in _streamOnce(messages, temperature, cap)) {
@@ -183,9 +210,15 @@ class AiClient {
         }
         return;
       } on AiException catch (e) {
+        if (produced) rethrow;
         final next = smallerCap(e, cap);
-        if (produced || next == null) rethrow;
-        cap = next;
+        if (next != null) {
+          cap = next;
+        } else if (isTransient(e) && retries < retryDelays.length) {
+          await Future<void>.delayed(retryDelays[retries++]);
+        } else {
+          rethrow;
+        }
       }
     }
   }

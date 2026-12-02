@@ -155,11 +155,11 @@ class AiWebChatBridge implements AiHelper {
     this.poll = const Duration(milliseconds: 1500),
     this.inputWait = const Duration(seconds: 25),
     this.loginWait = const Duration(minutes: 4),
-    this.replyStart = const Duration(seconds: 40),
-    this.replyLimit = const Duration(minutes: 5),
+    this.replyStart = const Duration(seconds: 90),
+    this.replyLimit = const Duration(minutes: 12),
     this.manualWait = const Duration(minutes: 5),
     this.settle = const Duration(milliseconds: 1500),
-    this.stablePolls = 3,
+    this.stablePolls = 4,
   }) : driver = driver ?? WebViewChatDriver();
 
   final Uri address;
@@ -219,7 +219,33 @@ class AiWebChatBridge implements AiHelper {
     }
     return [];
   };
+  var lines = function (text) {
+    var out = {};
+    String(text || '').split('\n').forEach(function (l) {
+      l = l.trim();
+      if (l) out[l] = true;
+    });
+    return out;
+  };
   window.__midad = {
+    base: {}, sent: {},
+    // Remembers what the page shows before the question is sent, so that
+    // anything new afterwards can be read even on a site whose reply
+    // elements are unknown.
+    mark: function (text) {
+      this.base = lines(document.body ? document.body.innerText : '');
+      this.sent = lines(text);
+      return 'marked';
+    },
+    fresh: function () {
+      var now = String(document.body ? document.body.innerText : '').split('\n');
+      var out = [];
+      for (var i = 0; i < now.length; i++) {
+        var l = now[i].trim();
+        if (l.length > 2 && !this.base[l] && !this.sent[l]) out.push(l);
+      }
+      return out.join('\n');
+    },
     hasInput: function () { return q(INPUTS) ? 'yes' : 'no'; },
     count: function () { return replies().length; },
     send: function (text) {
@@ -275,7 +301,7 @@ class AiWebChatBridge implements AiHelper {
     state: function () {
       var r = replies();
       var last = r.length ? r[r.length - 1] : null;
-      return JSON.stringify({ count: r.length, text: last ? (last.innerText || '') : '', busy: !!q(STOP) });
+      return JSON.stringify({ count: r.length, text: last ? (last.innerText || '') : '', busy: !!q(STOP), fresh: this.fresh() });
     }
   };
   return 'ready';
@@ -342,6 +368,7 @@ class AiWebChatBridge implements AiHelper {
     // 2. Type and send, checking each step really happened.
     status.value = 'aiWebSending';
     final before = int.tryParse(await _call('window.__midad.count()')) ?? 0;
+    await _call('window.__midad.mark(${jsonEncode(prompt)})');
     var delivered = false;
     for (var attempt = 0; attempt < 3 && !delivered; attempt++) {
       _check();
@@ -375,41 +402,61 @@ class AiWebChatBridge implements AiHelper {
     return _waitReply(before, startLimit: replyStart);
   }
 
-  /// A reply is complete when there are more replies than [before], the stop
-  /// button is gone and the text has not changed for a few polls.
+  /// A reply is complete when it exists, the stop button is gone and the text
+  /// has not changed for a few polls. The wait has no fixed length while the
+  /// chat shows it is working (thinking models can take minutes); it ends when
+  /// nothing happens for [startLimit] or after [replyLimit] in all.
   Future<String> _waitReply(int before, {required Duration startLimit}) async {
     final started = DateTime.now();
-    DateTime? answeredAt;
+    var progressAt = started;
     var last = '';
     var stable = 0;
-    while (DateTime.now().difference(started) < replyLimit + startLimit) {
+    var errors = 0;
+    while (DateTime.now().difference(started) < replyLimit) {
       _check();
       await Future<void>.delayed(poll);
-      final state = parseState(await _call('window.__midad.state()'));
+      final String raw;
+      try {
+        raw = await _call('window.__midad.state()');
+        errors = 0;
+      } on Object {
+        // The page is navigating or reloading: that is not the end.
+        if (++errors > 12) {
+          throw const AiException('The chat page stopped responding.');
+        }
+        continue;
+      }
+      final state = parseState(raw);
       if (state == null) continue;
-      final answered = state.count > before && state.text.trim().isNotEmpty;
-      if (!answered) {
-        if (answeredAt == null &&
-            DateTime.now().difference(started) > startLimit) {
+      if (state.busy) progressAt = DateTime.now();
+      final byElement = state.count > before && state.text.trim().isNotEmpty;
+      // Sites whose reply element is unknown: whatever new text appeared.
+      final text = byElement
+          ? state.text
+          : (state.fresh.trim().length >= 120 ? state.fresh : '');
+      if (text.isEmpty) {
+        if (DateTime.now().difference(progressAt) > startLimit) {
           throw const AiException('The chat did not answer in time.');
         }
         continue;
       }
-      answeredAt ??= DateTime.now();
-      if (state.busy || state.text != last) {
-        last = state.text;
+      if (state.busy || text != last) {
+        last = text;
         stable = 0;
+        progressAt = DateTime.now();
         continue;
       }
       stable++;
-      if (stable >= stablePolls) return state.text.trim();
+      if (stable >= stablePolls) return text.trim();
     }
     if (last.trim().isNotEmpty) return last.trim();
     throw const AiException('The chat did not answer in time.');
   }
 
   /// Reads the page script's state report; null when it is not valid.
-  static ({int count, String text, bool busy})? parseState(String raw) {
+  static ({int count, String text, bool busy, String fresh})? parseState(
+    String raw,
+  ) {
     try {
       final json = jsonDecode(raw);
       if (json is! Map) return null;
@@ -417,6 +464,7 @@ class AiWebChatBridge implements AiHelper {
         count: (json['count'] as num?)?.toInt() ?? 0,
         text: '${json['text'] ?? ''}',
         busy: json['busy'] == true,
+        fresh: '${json['fresh'] ?? ''}',
       );
     } on FormatException {
       return null;

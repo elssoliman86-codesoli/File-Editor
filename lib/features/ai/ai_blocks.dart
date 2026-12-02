@@ -383,8 +383,8 @@ class TableBlock extends AiBlock {
         for (var c = 0; c < cols; c++)
           TableCellData(
             text: c < header.length ? header[c] : '',
-            background: accent,
-            foreground: '#FFFFFF',
+            background: style.colors ? accent : null,
+            foreground: style.colors ? '#FFFFFF' : null,
             bold: true,
             align: 'center',
           ),
@@ -396,7 +396,9 @@ class TableBlock extends AiBlock {
         for (var c = 0; c < cols; c++)
           TableCellData(
             text: c < rows[r].length ? rows[r][c] : '',
-            background: isTotal
+            background: !style.colors
+                ? null
+                : isTotal
                 ? totalTone
                 : (zebra && r.isOdd ? zebraTone : null),
             bold: isTotal,

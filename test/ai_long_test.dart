@@ -126,6 +126,40 @@ void main() {
       expect(bodies.map((b) => b['max_tokens']), [12000, 6000]);
     });
 
+    test('a busy server is retried, a wrong key is not', () async {
+      replies
+        ..add(const Reply(503, '{"error":"busy"}'))
+        ..add(const Reply(429, '{"error":"slow down"}'))
+        ..add(
+          Reply(
+            200,
+            jsonEncode({
+              'choices': [
+                {
+                  'message': {'content': 'تم'},
+                  'finish_reason': 'stop',
+                },
+              ],
+            }),
+          ),
+        );
+      final client = AiClient(config(), retryDelays: const [Duration.zero, Duration.zero]);
+      expect(await client.chat([const AiMessage('user', 'hi')]), 'تم');
+      expect(bodies.length, 3);
+
+      replies
+        ..clear()
+        ..add(const Reply(401, '{"error":"bad key"}'))
+        ..add(const Reply(200, '{}'));
+      bodies.clear();
+      await expectLater(
+        AiClient(config(), retryDelays: const [Duration.zero])
+            .chat([const AiMessage('user', 'hi')]),
+        throwsA(isA<AiException>()),
+      );
+      expect(bodies.length, 1);
+    });
+
     test(
       'a big document is planned, then written section by section',
       () async {

@@ -197,6 +197,30 @@ class AiPdf {
           );
 
     pw.Widget body;
+    if (c.plain) {
+      body = pw.Center(
+        child: pw.Padding(
+          padding: const pw.EdgeInsets.symmetric(horizontal: 56),
+          child: pw.Column(
+            mainAxisSize: pw.MainAxisSize.min,
+            children: [
+              _logoRow(logo, c),
+              if (logo != null && logo.images.isNotEmpty)
+                pw.SizedBox(height: 26),
+              _lines(titles, c, color: pdf.PdfColors.black, gap: 14),
+              pw.SizedBox(height: 26),
+              _lines(info, c, color: pdf.PdfColors.grey900, gap: 10),
+            ],
+          ),
+        ),
+      );
+      return pw.Page(
+        pageFormat: pdf.PdfPageFormat.a4,
+        margin: pw.EdgeInsets.zero,
+        textDirection: c.direction,
+        build: (_) => body,
+      );
+    }
     switch (c.style.theme.cover) {
       case AiCoverLook.centered:
         body = pw.Stack(
@@ -402,6 +426,10 @@ class AiPdf {
           ],
         );
     }
+    if (c.sheet) {
+      // The framed cover draws its own red/blue frame; only the tint is added.
+      body = pw.Container(color: _Ctx.paper, child: body);
+    }
     return pw.Page(
       pageFormat: pdf.PdfPageFormat.a4,
       margin: pw.EdgeInsets.zero,
@@ -464,54 +492,137 @@ class AiPdf {
 
   // ---------------------------------------------------------------- flow ----
 
-  static pw.Page _flowPage(List<pw.Widget> widgets, _Ctx c, int base) {
-    final margin = 48 * c.scaleMargin;
-    return pw.MultiPage(
-      pageFormat: pdf.PdfPageFormat.a4,
-      margin: pw.EdgeInsets.fromLTRB(
-        margin,
-        margin * 0.95,
-        margin,
-        margin * 1.05,
-      ),
-      textDirection: c.direction,
-      // The default of 20 pages would reject any longer document.
-      maxPages: 1000,
-      header: c.style.theme.header
-          ? (context) => pw.Container(
-              padding: const pw.EdgeInsets.only(bottom: 5),
-              margin: const pw.EdgeInsets.only(bottom: 12),
-              decoration: pw.BoxDecoration(
-                border: pw.Border(
-                  bottom: pw.BorderSide(color: c.second, width: 1.1),
-                ),
-              ),
-              child: pw.Align(
-                alignment: pw.Alignment.centerLeft,
-                child: pw.Text(
-                  c.title,
-                  textDirection: c.direction,
-                  style: pw.TextStyle(fontSize: 9, color: c.mutedText),
-                ),
-              ),
-            )
-          : null,
-      footer: (context) => pw.Padding(
-        padding: const pw.EdgeInsets.only(top: 8),
-        child: pw.Row(
-          mainAxisAlignment: pw.MainAxisAlignment.center,
-          children: [
-            pw.Container(width: 18, height: 1, color: c.second),
-            pw.SizedBox(width: 6),
-            pw.Text(
-              '${context.pageNumber + base}',
-              style: pw.TextStyle(fontSize: 9.5, color: c.main),
-            ),
-            pw.SizedBox(width: 6),
-            pw.Container(width: 18, height: 1, color: c.second),
-          ],
+  /// The tinted page of a study sheet with its striped red/blue frame.
+  static pw.Widget _sheetBackground(_Ctx c) => pw.FullPage(
+    ignoreMargins: true,
+    child: pw.Container(
+      color: _Ctx.paper,
+      padding: const pw.EdgeInsets.all(15),
+      child: pw.Container(
+        decoration: pw.BoxDecoration(
+          border: pw.Border.all(color: c.main, width: 3.2),
+        ),
+        padding: const pw.EdgeInsets.all(3.5),
+        child: pw.Container(
+          decoration: pw.BoxDecoration(
+            border: pw.Border.all(color: c.second, width: 1.3),
+          ),
         ),
       ),
+    ),
+  );
+
+  static pw.Widget _footer(pw.Context context, _Ctx c, int base) {
+    final number = '${context.pageNumber + base}';
+    if (c.plain) {
+      return pw.Padding(
+        padding: const pw.EdgeInsets.only(top: 8),
+        child: pw.Center(
+          child: pw.Text(
+            number,
+            style: pw.TextStyle(fontSize: 10, color: pdf.PdfColors.grey700),
+          ),
+        ),
+      );
+    }
+    if (c.sheet) {
+      return pw.Padding(
+        padding: const pw.EdgeInsets.only(top: 6),
+        child: pw.Row(
+          mainAxisAlignment: pw.MainAxisAlignment.center,
+          crossAxisAlignment: pw.CrossAxisAlignment.center,
+          children: [
+            pw.Container(width: 46, height: 1.6, color: c.main),
+            pw.SizedBox(width: 6),
+            pw.Container(
+              padding: const pw.EdgeInsets.symmetric(
+                horizontal: 11,
+                vertical: 2.5,
+              ),
+              decoration: pw.BoxDecoration(
+                color: pdf.PdfColors.white,
+                border: pw.Border.all(color: c.main, width: 1.4),
+                borderRadius: pw.BorderRadius.circular(10),
+              ),
+              child: pw.Text(
+                number,
+                style: pw.TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: pw.FontWeight.bold,
+                  color: c.main,
+                ),
+              ),
+            ),
+            pw.SizedBox(width: 6),
+            pw.Container(width: 46, height: 1.6, color: c.main),
+          ],
+        ),
+      );
+    }
+    return pw.Padding(
+      padding: const pw.EdgeInsets.only(top: 8),
+      child: pw.Row(
+        mainAxisAlignment: pw.MainAxisAlignment.center,
+        children: [
+          pw.Container(width: 18, height: 1, color: c.second),
+          pw.SizedBox(width: 6),
+          pw.Text(number, style: pw.TextStyle(fontSize: 9.5, color: c.main)),
+          pw.SizedBox(width: 6),
+          pw.Container(width: 18, height: 1, color: c.second),
+        ],
+      ),
+    );
+  }
+
+  static pw.Page _flowPage(List<pw.Widget> widgets, _Ctx c, int base) {
+    // A framed sheet needs more room around the text.
+    final margin = (c.sheet ? 58 : 48) * c.scaleMargin;
+    final insets = pw.EdgeInsets.fromLTRB(
+      margin,
+      margin * (c.sheet ? 0.9 : 0.95),
+      margin,
+      margin * (c.sheet ? 0.95 : 1.05),
+    );
+    final header = c.style.theme.header && !c.plain && !c.sheet
+        ? (pw.Context context) => pw.Container(
+            padding: const pw.EdgeInsets.only(bottom: 5),
+            margin: const pw.EdgeInsets.only(bottom: 12),
+            decoration: pw.BoxDecoration(
+              border: pw.Border(
+                bottom: pw.BorderSide(color: c.second, width: 1.1),
+              ),
+            ),
+            child: pw.Align(
+              alignment: pw.Alignment.centerLeft,
+              child: pw.Text(
+                c.title,
+                textDirection: c.direction,
+                style: pw.TextStyle(fontSize: 9, color: c.mutedText),
+              ),
+            ),
+          )
+        : null;
+    if (c.sheet) {
+      return pw.MultiPage(
+        pageTheme: pw.PageTheme(
+          pageFormat: pdf.PdfPageFormat.a4,
+          margin: insets,
+          textDirection: c.direction,
+          buildBackground: (context) => _sheetBackground(c),
+        ),
+        // The default of 20 pages would reject any longer document.
+        maxPages: 1000,
+        footer: (context) => _footer(context, c, base),
+        build: (_) => widgets,
+      );
+    }
+    return pw.MultiPage(
+      pageFormat: pdf.PdfPageFormat.a4,
+      margin: insets,
+      textDirection: c.direction,
+      maxPages: 1000,
+      header: header,
+      footer: (context) => _footer(context, c, base),
       build: (_) => widgets,
     );
   }
@@ -592,9 +703,11 @@ class AiPdf {
               fontWeight: run.bold ? pw.FontWeight.bold : null,
               fontStyle: run.italic ? pw.FontStyle.italic : null,
               color: run.bold && c.style.colors && color == null
-                  ? (boldColor ?? c.main)
+                  ? (c.sheet ? c.nextTerm() : (boldColor ?? c.main))
                   : null,
-              background: run.mark ? pw.BoxDecoration(color: c.mark) : null,
+              background: run.mark && !c.plain
+                  ? pw.BoxDecoration(color: c.mark)
+                  : null,
             ),
           ),
       ],
@@ -613,17 +726,28 @@ class AiPdf {
         width: marker.isEmpty ? 16 : 22,
         child: marker.isEmpty
             ? pw.Padding(
-                padding: pw.EdgeInsets.only(top: size * c.density * 0.62),
-                child: pw.Container(
-                  width: 5.5,
-                  height: 5.5,
-                  decoration: pw.BoxDecoration(
-                    color: c.second,
-                    shape: c.style.theme.box == AiBoxLook.outline
-                        ? pw.BoxShape.rectangle
-                        : pw.BoxShape.circle,
-                  ),
-                ),
+                padding: pw.EdgeInsets.only(top: size * c.density * 0.6),
+                child: c.sheet
+                    // A diamond, drawn rather than typed so it never depends
+                    // on the font.
+                    ? pw.Transform.rotate(
+                        angle: 0.785398,
+                        child: pw.Container(
+                          width: 6,
+                          height: 6,
+                          color: c.main,
+                        ),
+                      )
+                    : pw.Container(
+                        width: 5.5,
+                        height: 5.5,
+                        decoration: pw.BoxDecoration(
+                          color: c.plain ? pdf.PdfColors.grey800 : c.second,
+                          shape: c.style.theme.box == AiBoxLook.outline
+                              ? pw.BoxShape.rectangle
+                              : pw.BoxShape.circle,
+                        ),
+                      ),
               )
             : pw.Text(
                 marker,
@@ -646,6 +770,62 @@ class AiPdf {
     final custom = c.style.colors && block.color != null
         ? pdf.PdfColor.fromHex(block.color!)
         : null;
+    if (c.plain && block.level > 1) {
+      return pw.Padding(
+        padding: pw.EdgeInsets.only(top: 5 * d, bottom: 4 * d),
+        child: _rich(block.text, c, size: block.level == 2 ? 16.5 : 14.5, bold: true),
+      );
+    }
+    if (c.sheet && block.level == 2) {
+      return pw.Padding(
+        padding: pw.EdgeInsets.only(top: 7 * d, bottom: 6 * d),
+        child: pw.Row(
+          children: [
+            pw.Container(
+              padding: const pw.EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 4,
+              ),
+              decoration: pw.BoxDecoration(
+                color: c.main,
+                borderRadius: pw.BorderRadius.circular(14),
+              ),
+              child: _rich(
+                block.text,
+                c,
+                size: 15.5,
+                bold: true,
+                color: pdf.PdfColors.white,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    if (c.sheet && block.level == 3) {
+      return pw.Padding(
+        padding: pw.EdgeInsets.only(top: 4 * d, bottom: 4 * d),
+        child: pw.Row(
+          crossAxisAlignment: pw.CrossAxisAlignment.center,
+          children: [
+            pw.Transform.rotate(
+              angle: 0.785398,
+              child: pw.Container(width: 7, height: 7, color: c.second),
+            ),
+            pw.SizedBox(width: 9),
+            pw.Expanded(
+              child: _rich(
+                block.text,
+                c,
+                size: 14.5,
+                bold: true,
+                color: c.second,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
     if (block.level == 3) {
       return pw.Padding(
         padding: pw.EdgeInsets.only(top: 4 * d, bottom: 4 * d),
@@ -683,6 +863,13 @@ class AiPdf {
       );
     }
     final color = custom ?? c.main;
+    if (c.plain) {
+      return pw.Padding(
+        padding: pw.EdgeInsets.only(top: 10 * d, bottom: 6 * d),
+        child: _rich(block.text, c, size: 20, bold: true),
+      );
+    }
+    if (c.sheet) return _banner(block, c);
     final text = _rich(block.text, c, size: 22, bold: true, color: color);
     pw.Border startBorder(pdf.PdfColor tone, double w) => c.style.rtl
         ? pw.Border(
@@ -783,6 +970,8 @@ class AiPdf {
             pw.SizedBox(height: 8 * d),
           ],
         );
+      case AiHeadingLook.banner:
+        return _banner(block, c);
       case AiHeadingLook.badge:
         final number = ++c.sections;
         return pw.Column(
@@ -819,6 +1008,32 @@ class AiPdf {
     }
   }
 
+  /// Level-1 heading of the study sheet: a dark rounded banner with a gold
+  /// rim and yellow text.
+  static pw.Widget _banner(HeadingBlock block, _Ctx c) {
+    final d = c.density;
+    return pw.Padding(
+      padding: pw.EdgeInsets.only(top: 10 * d, bottom: 9 * d),
+      child: pw.Container(
+        width: double.infinity,
+        padding: pw.EdgeInsets.symmetric(horizontal: 14, vertical: 7 * d),
+        decoration: pw.BoxDecoration(
+          color: _Ctx.navy,
+          borderRadius: pw.BorderRadius.circular(14),
+          border: pw.Border.all(color: _Ctx.gold, width: 1.4),
+        ),
+        child: _rich(
+          block.text,
+          c,
+          size: 19,
+          bold: true,
+          color: _Ctx.gold,
+          align: pw.TextAlign.center,
+        ),
+      ),
+    );
+  }
+
   // -------------------------------------------------------------- blocks ----
 
   static List<pw.Widget> _widgets(AiBlock block, _Ctx c) {
@@ -834,7 +1049,7 @@ class AiPdf {
       case ParagraphBlock():
         return [
           _rich(
-            block.text,
+            _labelled(block.text, c),
             c,
             align: _align(block.align, c),
             color: c.style.colors && block.color != null
@@ -849,7 +1064,7 @@ class AiPdf {
             pw.Padding(
               padding: pw.EdgeInsets.only(bottom: 3.5 * d),
               child: _bullet(
-                block.items[i],
+                _labelled(block.items[i], c),
                 c,
                 marker: block.ordered ? '${i + 1}.' : '',
               ),
@@ -897,7 +1112,31 @@ class AiPdf {
     }
   }
 
+  static final _label = RegExp(r'^([^:：*]{2,40})([:：])\s+(\S.*)$');
+
+  /// On a study sheet "term: meaning" gets a highlighted term, as in printed
+  /// study notes (the model is asked to bold terms, this catches the rest).
+  static String _labelled(String text, _Ctx c) {
+    if (!c.sheet || text.contains('**')) return text;
+    final m = _label.firstMatch(text.trim());
+    if (m == null) return text;
+    return '**${m.group(1)!.trim()}**${m.group(2)} ${m.group(3)}';
+  }
+
   static pw.Widget _box(BoxBlock block, _Ctx c) {
+    if (c.plain && !c.safe) {
+      final label = block.title.isNotEmpty
+          ? block.title
+          : boxKindLabel(block.kind, c.style.rtl);
+      return pw.Column(
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        children: [
+          if (label.isNotEmpty) _rich(label, c, bold: true, size: 13),
+          _rich(block.text, c, size: 12.5),
+        ],
+      );
+    }
+    if (c.sheet) return _sheetBox(block, c);
     final tone = AiColors.tone(
       block.kind,
       colors: c.style.colors,
@@ -996,7 +1235,67 @@ class AiPdf {
     }
   }
 
+  /// The red-outlined card with a dark label on top, as in the study sheets.
+  static pw.Widget _sheetBox(BoxBlock block, _Ctx c) {
+    final tone = AiColors.tone(
+      block.kind,
+      colors: true,
+      accent: c.style.accent,
+      accent2: c.style.accent2,
+      custom: block.color,
+    );
+    final main = pdf.PdfColor.fromHex(tone.main);
+    final title = block.title.isNotEmpty
+        ? block.title
+        : boxKindLabel(block.kind, c.style.rtl);
+    return pw.Container(
+      width: double.infinity,
+      padding: const pw.EdgeInsets.fromLTRB(12, 9, 12, 10),
+      decoration: pw.BoxDecoration(
+        color: pdf.PdfColors.white,
+        border: pw.Border.all(color: main, width: 1.6),
+        borderRadius: pw.BorderRadius.circular(12),
+      ),
+      child: pw.Column(
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        children: [
+          if (title.isNotEmpty) ...[
+            pw.Container(
+              padding: const pw.EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 3,
+              ),
+              decoration: pw.BoxDecoration(
+                color: pdf.PdfColors.grey900,
+                borderRadius: pw.BorderRadius.circular(14),
+              ),
+              child: _rich(
+                title,
+                c,
+                size: 12.5,
+                bold: true,
+                color: pdf.PdfColors.white,
+              ),
+            ),
+            pw.SizedBox(height: 6),
+          ],
+          _rich(_labelled(block.text, c), c, size: 12.5),
+        ],
+      ),
+    );
+  }
+
   static pw.Widget _stats(StatsBlock block, _Ctx c) {
+    if (c.plain) {
+      return pw.Wrap(
+        spacing: 18,
+        runSpacing: 4,
+        children: [
+          for (final s in block.items)
+            _rich('${s.value}  ${s.label}', c, bold: true, size: 12.5),
+        ],
+      );
+    }
     final tones = [c.style.accent, c.style.accent2, '#0F766E', '#B45309'];
     return pw.Row(
       crossAxisAlignment: pw.CrossAxisAlignment.stretch,
@@ -1156,7 +1455,19 @@ class AiPdf {
     final line = pdf.PdfColor.fromHex(
       c.style.colors ? AiColors.tint(c.style.accent, 0.55) : '#CBD5E1',
     );
-    final border = c.style.theme.gridTable
+    final blue = pdf.PdfColor.fromHex(c.style.accent2);
+    final border = c.sheet
+        ? pw.TableBorder.all(color: blue, width: 1.3)
+        : c.plain
+        ? pw.TableBorder(
+            top: pw.BorderSide(color: pdf.PdfColors.grey700, width: 0.8),
+            bottom: pw.BorderSide(color: pdf.PdfColors.grey700, width: 0.8),
+            horizontalInside: pw.BorderSide(
+              color: pdf.PdfColors.grey400,
+              width: 0.5,
+            ),
+          )
+        : c.style.theme.gridTable
         ? pw.TableBorder.all(color: line, width: 0.7)
         : pw.TableBorder(
             top: pw.BorderSide(color: line, width: 0.7),
@@ -1174,9 +1485,7 @@ class AiPdf {
               for (final index in visual)
                 pw.Container(
                   alignment: cellAlign(data.rows[r][index].align),
-                  color: data.rows[r][index].background == null
-                      ? null
-                      : pdf.PdfColor.fromHex(data.rows[r][index].background!),
+                  color: _cellFill(data, r, index, c),
                   padding: pw.EdgeInsets.symmetric(
                     horizontal: 6,
                     vertical: 5 * c.density,
@@ -1186,14 +1495,12 @@ class AiPdf {
                     textDirection: c.direction,
                     style: pw.TextStyle(
                       fontSize: 11.5 * c.density,
-                      fontWeight: data.rows[r][index].bold
+                      fontWeight:
+                          data.rows[r][index].bold ||
+                              (c.sheet && (index == 0 || (data.header && r == 0)))
                           ? pw.FontWeight.bold
                           : pw.FontWeight.normal,
-                      color: data.rows[r][index].foreground == null
-                          ? pdf.PdfColors.grey900
-                          : pdf.PdfColor.fromHex(
-                              data.rows[r][index].foreground!,
-                            ),
+                      color: _cellInk(data, r, index, c),
                     ),
                   ),
                 ),
@@ -1202,6 +1509,32 @@ class AiPdf {
       ],
     );
   }
+}
+
+/// Fill of a table cell: the study sheet colours the header and first column.
+pdf.PdfColor? _cellFill(TableData data, int r, int index, _Ctx c) {
+  final cell = data.rows[r][index];
+  if (c.sheet) {
+    if (data.header && r == 0) return _Ctx.navy;
+    if (cell.background != null) return pdf.PdfColor.fromHex(cell.background!);
+    if (index == 0) {
+      return pdf.PdfColor.fromHex('#FFF1F2');
+    }
+    return pdf.PdfColors.white;
+  }
+  if (c.plain) return null;
+  return cell.background == null ? null : pdf.PdfColor.fromHex(cell.background!);
+}
+
+/// Text colour of a table cell.
+pdf.PdfColor _cellInk(TableData data, int r, int index, _Ctx c) {
+  final cell = data.rows[r][index];
+  if (c.sheet) {
+    if (data.header && r == 0) return _Ctx.gold;
+    if (index == 0) return pdf.PdfColor.fromHex(c.style.accent);
+  }
+  if (c.plain || cell.foreground == null) return pdf.PdfColors.grey900;
+  return pdf.PdfColor.fromHex(cell.foreground!);
 }
 
 class _Ctx {
@@ -1233,6 +1566,28 @@ class _Ctx {
 
   /// Counter for numbered level-1 headings.
   int sections = 0;
+
+  /// Black and white: no frames, bands, cards or colour anywhere.
+  bool get plain => !style.colors;
+
+  /// The decorated study sheet (colour only, never in the safe fallback).
+  bool get sheet => style.colors && style.theme.sheet && !safe;
+
+  // Study-sheet palette.
+  static final navy = pdf.PdfColor.fromHex('#1E1B4B');
+  static final gold = pdf.PdfColor.fromHex('#FDE047');
+  static final paper = pdf.PdfColor.fromHex('#FFF4E6');
+  static final termColors = [
+    pdf.PdfColor.fromHex('#B91C1C'),
+    pdf.PdfColor.fromHex('#1D4ED8'),
+    pdf.PdfColor.fromHex('#7E22CE'),
+    pdf.PdfColor.fromHex('#15803D'),
+    pdf.PdfColor.fromHex('#C2410C'),
+  ];
+
+  /// Rotating colour for the next highlighted term of a study sheet.
+  int termIndex = 0;
+  pdf.PdfColor nextTerm() => termColors[termIndex++ % termColors.length];
 
   double get scaleMargin => density < 1 ? 0.85 + 0.15 * density : 1;
 

@@ -285,6 +285,18 @@ class AiPlanner {
   final AiWeb web;
 
   Future<AiAnalysis> analyze(AiRequest request) async {
+    try {
+      return await _analyze(request);
+    } on AiException catch (e) {
+      // Planning is a nicety: when it fails for a passing reason the document
+      // is still written, without questions. A wrong key or address would
+      // fail the writing too, so those are reported now.
+      if (e.status == 401 || e.status == 403 || e.status == 404) rethrow;
+      return const AiAnalysis();
+    }
+  }
+
+  Future<AiAnalysis> _analyze(AiRequest request) async {
     final text = await client.chat(
       [
         const AiMessage('system', AiPrompts.analysisSystem),
@@ -334,6 +346,10 @@ class AiPlanner {
       pages: request.pages,
       facts: {for (final e in answers.entries) labels[e.key] ?? e.key: e.value},
       photos: request.photos,
+      material: [
+        for (final f in request.attachments)
+          '【${f.name}】\n${f.text.length > 3000 ? f.text.substring(0, 3000) : f.text}',
+      ].join('\n\n'),
     );
   }
 

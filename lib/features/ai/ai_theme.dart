@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 
 /// How a level-1 heading is drawn.
-enum AiHeadingLook { underline, bar, band, centered, badge }
+enum AiHeadingLook { underline, bar, band, centered, badge, banner }
 
 /// How the cover page is composed.
 enum AiCoverLook { centered, band, side, framed, split }
@@ -22,6 +22,7 @@ class AiTheme {
     required this.box,
     required this.header,
     required this.gridTable,
+    this.sheet = false,
   });
 
   final String id;
@@ -39,6 +40,11 @@ class AiTheme {
 
   /// Tables with full grid lines (otherwise only horizontal rules).
   final bool gridTable;
+
+  /// A decorated study sheet: tinted page with a striped frame, banner
+  /// headings, coloured key terms, a page-number badge. Only drawn when the
+  /// document is in colour; in black and white every theme is plain.
+  final bool sheet;
 
   static const classic = AiTheme(
     id: 'classic',
@@ -137,6 +143,21 @@ class AiTheme {
     gridTable: false,
   );
 
+  static const study = AiTheme(
+    id: 'study',
+    title: 'study sheet: tinted page with striped red/blue frame, dark banner headings with yellow text, '
+        'red-outlined chapter boxes, diamond bullets, multi-coloured key terms, blue-bordered tables '
+        '(summaries, lecture notes, revision sheets, school and university study material)',
+    accent: '#B91C1C',
+    accent2: '#1D4ED8',
+    heading: AiHeadingLook.banner,
+    cover: AiCoverLook.framed,
+    box: AiBoxLook.outline,
+    header: false,
+    gridTable: true,
+    sheet: true,
+  );
+
   static const presets = [
     classic,
     modern,
@@ -146,7 +167,12 @@ class AiTheme {
     ocean,
     forest,
     sunset,
+    study,
   ];
+
+  /// Themes chosen by chance when the model names none ([study] only when it
+  /// is asked for).
+  static final _auto = [for (final t in presets) if (t.id != 'study') t];
 
   /// The theme with [id], or [classic].
   static AiTheme byId(String? id) {
@@ -166,7 +192,7 @@ class AiTheme {
     for (final unit in seed.codeUnits) {
       hash = (hash * 31 + unit) & 0x7fffffff;
     }
-    return presets[hash % presets.length];
+    return _auto[hash % _auto.length];
   }
 
   /// "id: description" lines for the writing prompt.
