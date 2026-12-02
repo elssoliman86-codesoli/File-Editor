@@ -28,3 +28,4 @@ jobs:
           sed 's/^/FMT| /' /tmp/fmt.diff
 # run 2
 # run 3
+# run 4
