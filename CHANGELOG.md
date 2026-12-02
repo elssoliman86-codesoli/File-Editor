@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+- **Designs that differ**: eight themes (classic, modern, academic, bold, soft, ocean, forest, sunset) with their own cover, heading, callout and table styles; the model picks one per document and two matching colours, so files no longer look alike.
+- **Colour is more than the title**: coloured callout kinds (definition, tip, warning, example, success…), highlighted key terms, big-number cards, zebra tables, themed covers and running headers.
+- **Exact page count**: the PDF is measured after rendering; missing pages are written by the model and the line density is tuned to land on the requested number, with no blank pages. Very long documents (hundreds of pages) are planned as an outline and written section by section.
+- **Logos**: a famous university or company in the request gets its official logo (Wikidata/Commons) on the first page.
+- **Pictures that load**: standard Wikimedia sizes, several sources (Wikipedia, Commons, Openverse), de-duplicated, sized (small, medium, large, full width) and placed side by side when they are small; a missing picture leaves no hole.
+- **Better diagrams**: flow, tree, cycle, timeline and mind-map layouts in the document colours.
+- **Scanned files** (photos or PDFs without text) are read by your vision model and can be used as attachments or as the source of the AI assistant.
+- **Web chat helper**: shows what it is doing, waits while you sign in, checks that the message was really sent, copies the question to the clipboard when it cannot be sent automatically, and can be skipped. It also asks the chat for relevant picture links.
+- Longer waits and a clearer message when a very large file cannot be finished; the part already written is kept.
+- Home list: room under the last file so the floating button never covers its menu.
+
 ## 0.2.0 — 2026-12-01
 
 - One installable app for every supported extension (single package id).
