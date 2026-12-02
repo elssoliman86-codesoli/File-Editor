@@ -21,6 +21,10 @@ class AiPdfResult {
 class AiPdf {
   const AiPdf._();
 
+  /// Why the last decorated build fell back to the plain one (null when it
+  /// did not); kept for diagnosis and tests.
+  static String? lastError;
+
   static const _pageWidth = 595.28;
   static const _pageHeight = 841.89;
 
@@ -38,6 +42,7 @@ class AiPdf {
     AiStyle style, {
     double density = 1.0,
   }) async {
+    lastError = null;
     final regular = pw.Font.ttf(
       await rootBundle.load('assets/fonts/Tajawal-Regular.ttf'),
     );
@@ -53,9 +58,10 @@ class AiPdf {
         density,
         safe: false,
       );
-    } on Object {
+    } on Object catch (e, stack) {
       // A widget that cannot fit a page must not lose the whole document:
       // retry with plain, undecorated blocks and no pictures.
+      lastError = '$e\n${stack.toString().split('\n').take(10).join('\n')}';
       return _assemble(blocks, style, regular, bold, density, safe: true);
     }
   }
@@ -89,8 +95,7 @@ class AiPdf {
       flow = <AiBlock>[];
       final widgets = _flowWidgets(items, c);
       if (widgets.isEmpty) return;
-      final base = pagesNow();
-      document.addPage(_flowPage(widgets, c, base));
+      document.addPage(_flowPage(widgets, c));
     }
 
     for (var i = 0; i < blocks.length; i++) {
@@ -512,8 +517,9 @@ class AiPdf {
     ),
   );
 
-  static pw.Widget _footer(pw.Context context, _Ctx c, int base) {
-    final number = '${context.pageNumber + base}';
+  static pw.Widget _footer(pw.Context context, _Ctx c) {
+    // pageNumber already counts the cover pages that come before.
+    final number = '${context.pageNumber}';
     if (c.plain) {
       return pw.Padding(
         padding: const pw.EdgeInsets.only(top: 8),
@@ -574,7 +580,7 @@ class AiPdf {
     );
   }
 
-  static pw.Page _flowPage(List<pw.Widget> widgets, _Ctx c, int base) {
+  static pw.Page _flowPage(List<pw.Widget> widgets, _Ctx c) {
     // A framed sheet needs more room around the text.
     final margin = (c.sheet ? 58 : 48) * c.scaleMargin;
     final insets = pw.EdgeInsets.fromLTRB(
@@ -612,7 +618,7 @@ class AiPdf {
         ),
         // The default of 20 pages would reject any longer document.
         maxPages: 1000,
-        footer: (context) => _footer(context, c, base),
+        footer: (context) => _footer(context, c),
         build: (_) => widgets,
       );
     }
@@ -622,7 +628,7 @@ class AiPdf {
       textDirection: c.direction,
       maxPages: 1000,
       header: header,
-      footer: (context) => _footer(context, c, base),
+      footer: (context) => _footer(context, c),
       build: (_) => widgets,
     );
   }

@@ -200,6 +200,7 @@ void main() {
           ),
         ))!;
         expect(utf8.decode(bytes.sublist(0, 5)), '%PDF-', reason: theme.id);
+        expect(AiPdf.lastError, isNull, reason: theme.id);
       }
     });
   });
@@ -239,6 +240,7 @@ void main() {
         ),
       ))!;
       expect(utf8.decode(bytes.sublist(0, 5)), '%PDF-');
+      expect(AiPdf.lastError, isNull);
       await save('study-color', bytes);
     });
 
@@ -251,6 +253,7 @@ void main() {
           ),
         ))!;
         expect(utf8.decode(bytes.sublist(0, 5)), '%PDF-', reason: theme.id);
+        expect(AiPdf.lastError, isNull, reason: theme.id);
         if (theme.id == 'study' || theme.id == 'modern') {
           await save('plain-${theme.id}', bytes);
         }
