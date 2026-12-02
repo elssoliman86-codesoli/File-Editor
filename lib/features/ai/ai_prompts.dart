@@ -333,9 +333,7 @@ $source
         .map((e) => '- ${e.key}: ${e.value.trim()}')
         .join('\n');
     final arabic = language != 'en';
-    final cut = material.length > 8000
-        ? material.substring(0, 8000)
-        : material;
+    final cut = material.length > 8000 ? material.substring(0, 8000) : material;
     if (arabic) {
       return '''
 أنا أعدّ مستنداً (النوع: $docType، حوالي $pages صفحة) وأحتاج منك بحثاً منظماً يصلح مادة جاهزة للكتابة.

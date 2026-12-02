@@ -262,7 +262,10 @@ void main() {
         '{"t":"table","header":["أ","ب"],"rows":[["1","2"],["3","4"]]}',
       ).whereType<TableBlock>().single;
       final plain = table.toTableData(const AiStyle(colors: false));
-      expect(plain.rows.expand((r) => r).every((c) => c.background == null), isTrue);
+      expect(
+        plain.rows.expand((r) => r).every((c) => c.background == null),
+        isTrue,
+      );
       final colour = table.toTableData(const AiStyle(colors: true));
       expect(colour.rows.first.first.background, isNotNull);
     });

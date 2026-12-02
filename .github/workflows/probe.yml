@@ -26,15 +26,15 @@ jobs:
         continue-on-error: true
         run: |
           sudo apt-get install -y poppler-utils >/dev/null 2>&1 || true
-          cd "$RUNNER_TEMP/samples" && for f in *.pdf; do pdftoppm -r 60 -png -f 1 -l 4 "$f" "${f%.pdf}"; done; ls
-      - uses: actions/upload-artifact@v4
-        with:
-          name: samples
-          path: ${{ runner.temp }}/samples
+          cd "$RUNNER_TEMP/samples" && for f in *.pdf; do pdftoppm -r 70 -png -f 1 -l 3 "$f" "${f%.pdf}"; done; ls
+      - name: dump images
+        continue-on-error: true
+        run: |
+          cd "$RUNNER_TEMP/samples" && for f in *.png; do echo "IMG|$f|$(base64 -w0 "$f")"; done
       - name: format diff
         run: |
           dart format . >/dev/null
           git diff --no-color > /tmp/fmt.diff || true
           echo "FMT-LINES: $(wc -l < /tmp/fmt.diff)"
           sed 's/^/FMT| /' /tmp/fmt.diff
-# trigger
+# run b

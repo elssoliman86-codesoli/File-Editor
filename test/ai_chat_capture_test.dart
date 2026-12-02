@@ -66,14 +66,17 @@ void main() {
     expect(driver.marked.single, contains('السؤال'));
   });
 
-  test('a reply on a site with unknown elements is read from new text', () async {
-    final long = List.filled(30, 'معلومة').join(' ');
-    final driver = ScriptedDriver([
-      state(fresh: 'Thinking'),
-      state(fresh: long),
-    ]);
-    expect(await bridge(driver).ask('q'), long);
-  });
+  test(
+    'a reply on a site with unknown elements is read from new text',
+    () async {
+      final long = List.filled(30, 'معلومة').join(' ');
+      final driver = ScriptedDriver([
+        state(fresh: 'Thinking'),
+        state(fresh: long),
+      ]);
+      expect(await bridge(driver).ask('q'), long);
+    },
+  );
 
   test('a short placeholder is not taken for the answer', () async {
     final driver = ScriptedDriver([

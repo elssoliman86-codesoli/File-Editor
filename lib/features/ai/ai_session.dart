@@ -98,7 +98,9 @@ class AiSession extends ChangeNotifier {
     // A study sheet keeps its own red/blue scheme.
     return AiStyle(
       colors: request.colors,
-      accent: theme.sheet ? theme.accent : _usable(info.metaAccent) ?? theme.accent,
+      accent: theme.sheet
+          ? theme.accent
+          : _usable(info.metaAccent) ?? theme.accent,
       accent2: theme.sheet
           ? theme.accent2
           : _usable(info.metaAccent2) ?? theme.accent2,

@@ -732,11 +732,7 @@ class AiPdf {
                     // on the font.
                     ? pw.Transform.rotate(
                         angle: 0.785398,
-                        child: pw.Container(
-                          width: 6,
-                          height: 6,
-                          color: c.main,
-                        ),
+                        child: pw.Container(width: 6, height: 6, color: c.main),
                       )
                     : pw.Container(
                         width: 5.5,
@@ -773,7 +769,12 @@ class AiPdf {
     if (c.plain && block.level > 1) {
       return pw.Padding(
         padding: pw.EdgeInsets.only(top: 5 * d, bottom: 4 * d),
-        child: _rich(block.text, c, size: block.level == 2 ? 16.5 : 14.5, bold: true),
+        child: _rich(
+          block.text,
+          c,
+          size: block.level == 2 ? 16.5 : 14.5,
+          bold: true,
+        ),
       );
     }
     if (c.sheet && block.level == 2) {
@@ -1497,7 +1498,8 @@ class AiPdf {
                       fontSize: 11.5 * c.density,
                       fontWeight:
                           data.rows[r][index].bold ||
-                              (c.sheet && (index == 0 || (data.header && r == 0)))
+                              (c.sheet &&
+                                  (index == 0 || (data.header && r == 0)))
                           ? pw.FontWeight.bold
                           : pw.FontWeight.normal,
                       color: _cellInk(data, r, index, c),
@@ -1523,7 +1525,9 @@ pdf.PdfColor? _cellFill(TableData data, int r, int index, _Ctx c) {
     return pdf.PdfColors.white;
   }
   if (c.plain) return null;
-  return cell.background == null ? null : pdf.PdfColor.fromHex(cell.background!);
+  return cell.background == null
+      ? null
+      : pdf.PdfColor.fromHex(cell.background!);
 }
 
 /// Text colour of a table cell.

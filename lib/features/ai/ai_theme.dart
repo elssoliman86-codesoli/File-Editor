@@ -145,7 +145,8 @@ class AiTheme {
 
   static const study = AiTheme(
     id: 'study',
-    title: 'study sheet: tinted page with striped red/blue frame, dark banner headings with yellow text, '
+    title:
+        'study sheet: tinted page with striped red/blue frame, dark banner headings with yellow text, '
         'red-outlined chapter boxes, diamond bullets, multi-coloured key terms, blue-bordered tables '
         '(summaries, lecture notes, revision sheets, school and university study material)',
     accent: '#B91C1C',
@@ -172,7 +173,10 @@ class AiTheme {
 
   /// Themes chosen by chance when the model names none ([study] only when it
   /// is asked for).
-  static final _auto = [for (final t in presets) if (t.id != 'study') t];
+  static final _auto = [
+    for (final t in presets)
+      if (t.id != 'study') t,
+  ];
 
   /// The theme with [id], or [classic].
   static AiTheme byId(String? id) {

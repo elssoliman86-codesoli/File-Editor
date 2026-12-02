@@ -143,7 +143,10 @@ void main() {
             }),
           ),
         );
-      final client = AiClient(config(), retryDelays: const [Duration.zero, Duration.zero]);
+      final client = AiClient(
+        config(),
+        retryDelays: const [Duration.zero, Duration.zero],
+      );
       expect(await client.chat([const AiMessage('user', 'hi')]), 'تم');
       expect(bodies.length, 3);
 
@@ -153,8 +156,10 @@ void main() {
         ..add(const Reply(200, '{}'));
       bodies.clear();
       await expectLater(
-        AiClient(config(), retryDelays: const [Duration.zero])
-            .chat([const AiMessage('user', 'hi')]),
+        AiClient(
+          config(),
+          retryDelays: const [Duration.zero],
+        ).chat([const AiMessage('user', 'hi')]),
         throwsA(isA<AiException>()),
       );
       expect(bodies.length, 1);
