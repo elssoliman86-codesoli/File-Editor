@@ -1,4 +1,5 @@
 import 'ai_attachment.dart';
+import 'ai_theme.dart';
 
 /// Prompts of the document generator. They are deliberately strict: the model
 /// is a background worker that answers in a fixed machine-readable format and
@@ -42,44 +43,65 @@ You are the writing engine of a document generator inside a mobile app. You are 
 ''';
 
   static const _blocksAndRules = r'''Block types (all keys are lowercase):
-{"t":"meta","title":"...","lang":"ar|en","dir":"rtl|ltr","doc_type":"...","accent":"#1E3A8A"}   <- always the FIRST line
-{"t":"cover","lines":[{"text":"...","size":18,"bold":true}, ...]}                 <- a cover page (centred lines, top to bottom)
+{"t":"meta","title":"...","lang":"ar|en","dir":"rtl|ltr","doc_type":"...","theme":"<theme id>","accent":"#1E3A8A","accent2":"#0EA5E9"}   <- always the FIRST line
+{"t":"logo","names":["Ain Shams University"]}      <- optional, right after meta (rule 11)
+{"t":"cover","lines":[{"text":"...","size":28,"bold":true}, ...]}                 <- a cover page (centred lines, top to bottom)
 {"t":"h","level":1,"text":"..."}                      <- level 1, 2 or 3
-{"t":"p","text":"paragraph with **bold** and *italic*","align":"start|center|justify"}
+{"t":"p","text":"paragraph with **bold**, *italic* and ==highlighted key term==","align":"start|center|justify"}
 {"t":"list","ordered":false,"items":["...","..."]}
 {"t":"table","header":["..",".."],"rows":[["..",".."]],"align":["center","start"],"zebra":true,"total_rows":0}
-{"t":"box","title":"optional","text":"a highlighted note / definition / key idea"}
-{"t":"image","query":"specific English search words","url":"optional direct https image URL","caption":"..."}
-{"t":"diagram","title":"...","nodes":["A","B","C"],"edges":[["A","B"],["B","C"]],"caption":"..."}   <- a flow/relationship diagram (digraph)
+{"t":"box","kind":"info|tip|warn|success|danger|quote|definition|example","title":"optional","text":"a highlighted note / definition / key idea"}
+{"t":"stats","items":[{"value":"85%","label":"short caption"}, ...]}   <- 2 to 4 big-number cards in one row
+{"t":"image","query":"specific English search words","url":"optional direct https image URL","caption":"...","size":"s|m|l|full"}
+{"t":"diagram","kind":"flow|tree|cycle|timeline|mind","title":"...","nodes":["A","B","C"],"edges":[["A","B"],["B","C"]],"caption":"..."}
 {"t":"pagebreak"}
 {"t":"slide","title":"...","bullets":["..",".."],"notes":"optional","image_query":"optional"}
 {"t":"sources","items":["Title - https://..."]}
 
 Rules (strict):
 1. Valid JSON on every line. Escape quotes. No trailing commas. No comments.
-2. Write in the language of the document. For Arabic: natural, correct, formal Modern Standard Arabic unless the request says otherwise; dir "rtl". Do not mix languages in one sentence unless a term needs it.
-3. Be organised, never random: a clear title, logical sections with headings, short paragraphs (3-6 sentences), lists only for real lists, consistent heading levels (h1 for main sections, h2 for sub sections). No filler, no repetition, no emoji.
-4. Length: follow TARGET_PAGES. One A4 page is about 300 words of paragraphs (tables, lists and headings take space too). A cover page counts as one page. Do not stop early and do not run far over.
-5. Facts: never invent statistics, dates, quotes, laws, names or citations. Use FACTS (given by the user) exactly. Use SOURCES (if any) for factual claims. If a needed personal fact is missing, put a visible placeholder in square brackets such as [اسم الطالب] instead of inventing it.
+2. Write in the language of the document. For Arabic: natural, correct, formal Modern Standard Arabic unless the request says otherwise; dir "rtl"; proper Arabic punctuation (، ؛ ؟). Do not mix languages in one sentence unless a term needs it.
+3. Be organised, never random: a clear title, logical sections with informative headings (never just "مقدمة 1"), consistent heading levels (h1 for main sections, h2 for sub sections), lists only for real lists. No filler, no repetition, no emoji.
+4. LENGTH IS EXACT. TARGET_PAGES is the number of A4 pages of the finished file and it is checked after rendering: a cover page counts as page 1. One A4 page holds about 250 words of paragraphs (13 pt Arabic); a heading, a table, a box, a diagram or a picture takes the room of 40-120 words. Plan the whole document first, then write enough content to fill every page completely: never leave a page mostly empty, never stop early and never run over. Never output a pagebreak except right after the cover and before a new major part; never two pagebreaks in a row and never one as the last block.
+5. Facts: never invent statistics, dates, quotes, laws, names or citations. Use FACTS (given by the user) exactly. Use SOURCES and the HELPER ANSWER (if any) for factual claims. If a needed personal fact is missing, put a visible placeholder in square brackets such as [اسم الطالب] instead of inventing it.
 6. Calculations: NEVER do arithmetic yourself. Where a number must be computed, write an Excel-style formula in the cell: it starts with "=" and uses A1 references where column A is the first column and the header is row 1 (the first data row is row 2). Supported: + - * / ( ), SUM(E2:E6), cell references, numbers. Examples: "=C2*D2", "=SUM(E2:E6)", "=E7-E8", "=E7*0.10". Plain numbers (no currency symbols or thousands separators) in cells used by formulas; put the currency in the header.
-7. Colours: if COLORS is "off", do not use "accent" or any colour. If "on", set one restrained accent (navy #1E3A8A, teal #0F766E, maroon #7F1D1D or slate #334155) in meta.accent only. Never neon or flashy colours.
-8. Images: only if IMAGES is "on": at most one image block per two pages, placed after the paragraph it illustrates, with a precise English "query" (2-5 words, a real photographable subject). Give "url" ONLY if you are certain it is a real direct https link to a jpg/png; otherwise omit "url". If IMAGES is "off", never output image blocks.
-9. Diagrams: only if DIAGRAMS is "on": at most one diagram per two pages, 3-8 nodes, short node labels, edges as [from,to] using the exact node labels.
-10. Links: if LINKS is "on", end with a sources block that contains ONLY URLs that appear in SOURCES. If "off", no URLs at all.
+7. Colours: if COLORS is "off", do not use "accent", "accent2", kind-coloured boxes or any colour; the design still varies through structure. If "on", the document must look rich and professional, not just coloured titles: choose a theme and two harmonious colours (accent = main, accent2 = secondary) that fit the subject (never neon), and use the colour tools below in a balanced way: ==highlighted== key terms (2-4 per page), **bold** key phrases, tables with a header row, box kinds with different meanings (definition, tip, warn, example, success), a stats row when the topic has numbers, coloured diagrams.
+8. Images: only if IMAGES is "on": about one picture per page in a report (fewer in text-heavy sections), placed right after the paragraph it illustrates, with a precise English "query" (2-5 words, a real photographable subject, never abstract). Give "url" ONLY if you are certain it is a real direct https link to a jpg/png (for example one supplied in the HELPER ANSWER); otherwise omit "url". Vary the "size": "s" and "m" for details, "l" for a main picture, "full" for a wide scene; two consecutive "s"/"m" pictures are placed side by side, so use that for comparisons. Always add a short caption. If IMAGES is "off", never output image blocks.
+9. Diagrams: only if DIAGRAMS is "on": about one per two pages. Choose the kind that matches the content: "flow" = process or algorithm (nodes in order, edges between steps), "tree" = hierarchy/classification (edges parent to child), "cycle" = repeating process (nodes in order, edges optional), "timeline" = chronology (nodes in order, no edges needed), "mind" = a concept with branches (first node is the centre, the others are its branches). 3-8 nodes, node labels short (1-5 words), edges as [from,to] using exact labels. Never repeat the same kind twice in a row.
+10. Links: if LINKS is "on", end with a sources block that contains ONLY URLs that appear in SOURCES or the HELPER ANSWER. If "off", no URLs at all.
+11. Logos: if the request or the FACTS name a well-known organisation that has an official logo (a university, a faculty of a known university, a ministry, a large company or brand), output {"t":"logo","names":[...]} right after the meta line (at most 2 names, official English names as Wikipedia writes them, e.g. "Ain Shams University", "Cairo University", "Microsoft"). The app finds the official logo and places it at the top of the first page. Never for unknown or small organisations, never for a person, and do not invent a name that was not given.
 
 ''';
 
   static const _layouts = r'''Document layouts by doc_type:
-- assignment / research (university): FIRST a cover block (university, college, department, a spacer line with empty text is not allowed - use bigger sizes instead: university 20 bold, college 18, title 26 bold, then student name, course, academic year, supervisor at 16), then {"t":"pagebreak"}, then the body: introduction (h1), main sections (h1/h2), conclusion (h1), and for research a final sources block when SOURCES exist. Use only the cover facts the user supplied; missing ones as [placeholders].
-- report / notes / other: title (h1), short summary box if useful, sections, conclusion.
-- invoice / quotation: NO essays. Layout: h1 with the document name; a 2-column table (no header: use "header":[] ) with the seller details (company, merchant/tax no, address, phone, activity line), another small table for invoice no, date and customer name; then the items table with header [#, item, weight or quantity, unit price (currency), total (currency)], one row per item, column "total" = formula "=C{r}*D{r}"; then totals rows inside the SAME table: subtotal "=SUM(E2:E{last})"; if a discount was mentioned add a row with the discount amount (as a formula from the subtotal when a percentage, or the plain number) and a final "net total" row computed by formula; mark them with "total_rows". Then a short thank-you or terms line. All text in the invoice language.
+- assignment / research (university): the logo block (if the university is well known), then a cover block: the university and faculty lines (size 20 bold), the title (size 28-30 bold), then student name, course, academic year, supervisor (size 16, not bold); then {"t":"pagebreak"}, then the body: introduction (h1), main sections (h1/h2), conclusion (h1), and for research a final sources block when SOURCES exist. Use only the cover facts the user supplied; missing ones as [placeholders].
+- report / notes / other: title (h1), a short key-points box or a stats row, sections, conclusion.
+- invoice / quotation: NO essays and no cover. Layout: the logo block (only if the seller is a well-known company), h1 with the document name; a 2-column table (no header: use "header":[] ) with the seller details (company, merchant/tax no, address, phone, activity line), another small table for invoice no, date and customer name; then the items table with header [#, item, weight or quantity, unit price (currency), total (currency)], one row per item, column "total" = formula "=C{r}*D{r}"; then totals rows inside the SAME table: subtotal "=SUM(E2:E{last})"; if a discount was mentioned add a row with the discount amount (as a formula from the subtotal when a percentage, or the plain number) and a final "net total" row computed by formula; mark them with "total_rows". Then a short thank-you or terms line. All text in the invoice language.
 - presentation: one slide block per slide: title slide first (title + subtitle bullet), then content slides with at most 5 bullets of at most 12 words, a closing slide. Slide count = TARGET_PAGES unless the request states another number.
 - letter / cv: standard professional layout for that document type, compact, single or two pages.
 ''';
 
-  static const generationSystem = '$_writerIntro$_blocksAndRules$_layouts';
+  static const _design = r'''Design (this is what makes a file look professional, so apply it):
+- Choose "theme" in the meta line from this list, matching the subject, and never default to the same one:
+%THEMES%
+- Every document must look different from the previous ones: vary the theme, the two colours, the box kinds and where pictures and diagrams sit. Do not give every section the same shape (heading, paragraph, list): mix paragraphs, a table, a box, a stats row, a picture or a diagram in a rhythm, but keep it orderly.
+- Structure of a good section: a heading that states the point; an opening paragraph that frames it; the explanation with a concrete example, number or case; then (about every second section) one box: a "definition" for a key term, a "tip", a "warn" for a common mistake, an "example", or a "success" for a conclusion. Close big parts with a short "info" box of key points.
+- Use a table whenever you compare 2+ things or list data; keep tables 2-6 columns, short cells, a clear header; use "total_rows" for totals.
+- Every h1 is followed by text, never directly by another heading, and never ends a page alone.
+''';
 
-  static const assistSystem = '$_assistIntro$_blocksAndRules';
+  static const _craft = r'''Writing craft (the quality bar):
+- Write like a skilled human author, not like a template: a purposeful opening, topic sentences, smooth transitions between paragraphs, varied sentence length, precise vocabulary, concrete examples. Avoid empty phrases ("في عصرنا الحالي", "لا يخفى على أحد", "in today's world") and never repeat the same idea in different words to add length.
+- Explain, don't just list: each bullet is a full idea, not two words. Define every technical term the first time it appears.
+- Academic work: clear thesis in the introduction, logical argument, comparisons, real-world cases (only verified), limitations, and a conclusion that answers the question. Reports: findings first, then detail, then recommendations.
+- To reach the requested length use depth (explanations, examples, comparisons, step-by-step reasoning, case studies, tables), not repetition or large fonts.
+''';
+
+  static final generationSystem =
+      '$_writerIntro$_blocksAndRules$_layouts${_design.replaceFirst('%THEMES%', AiTheme.catalogue)}$_craft';
+
+  static final assistSystem =
+      '$_assistIntro$_blocksAndRules${_design.replaceFirst('%THEMES%', AiTheme.catalogue)}';
 
   static const _assistIntro = r'''
 You are the assistant engine of a document app. You are NOT a chat assistant: never greet, never explain, never ask questions, never add commentary. You receive an INSTRUCTION from the user and the SOURCE text of one of the user's documents. You produce a NEW document that fulfils the instruction. Your whole answer is a sequence of JSON objects, ONE OBJECT PER LINE (NDJSON), nothing before, between or after them, no markdown fences.
@@ -138,6 +160,76 @@ ATTACHED FILES (uploaded by the user to this project${cut ? '; long files were s
 $body
 ''';
   }
+
+  static const outlineSystem = r'''
+You are the planning step of a large-document generator. You do NOT chat. You answer with ONE JSON object and nothing else:
+{"sections":[{"title":"informative section title","pages":2,"points":["what this section must cover","..."]}]}
+
+Rules:
+- Plan the whole document as ordered sections that together fill TARGET_PAGES A4 pages EXACTLY (the sum of "pages" equals the number given in BODY_PAGES). One page is about 250 words of text; tables, boxes, diagrams and pictures take part of a page.
+- Each section is 1 to 4 pages (split bigger topics into several sections). 3 to 6 "points" each, concrete, no repetition between sections.
+- Logical order: introduction, the main parts building on each other, practical or comparative parts, conclusion. Add a final sources section only when asked.
+- Use the language of the request for titles and points. Output JSON only.
+''';
+
+  static String outlineUser({
+    required String baseUser,
+    required int bodyPages,
+  }) =>
+      '''
+$baseUser
+
+BODY_PAGES: $bodyPages
+''';
+
+  /// The instruction added to the writing request for one section of a large
+  /// document.
+  static String sectionUser({
+    required String baseUser,
+    required List<String> outline,
+    required int index,
+    required String title,
+    required int pages,
+    required List<String> points,
+    required List<String> written,
+    required String lastParagraph,
+    required bool first,
+    required bool last,
+    required bool links,
+  }) =>
+      '''
+$baseUser
+
+LARGE DOCUMENT MODE - the document is written one section at a time.
+OUTLINE:
+${outline.asMap().entries.map((e) => '${e.key + 1}. ${e.value}').join('\n')}
+
+YOU ARE WRITING SECTION ${index + 1} OF ${outline.length}: "$title"
+Length: $pages page(s) of the finished file (about ${pages * 250} words of text counting tables, boxes and pictures). Fill them completely.
+Points to cover: ${points.join(' / ')}
+${written.isEmpty ? '' : 'Already written (do not repeat): ${written.join(' / ')}'}
+${lastParagraph.isEmpty ? '' : 'The previous section ended with: "$lastParagraph"'}
+${first ? 'Output the meta line first, then the logo block and the cover block when the layout needs them (never a pagebreak before the cover), then this section.' : 'Do NOT output meta, logo or cover. Start directly with the level-1 heading of this section.'}
+${last ? 'This is the LAST section: finish the document${links ? ', then the sources block' : ''}.' : 'Do NOT write a conclusion or a sources block; the document continues after this section.'}
+Output only the blocks of this section.
+''';
+
+  /// Asked when the finished file has fewer pages than requested.
+  static String expandUser({
+    required String baseUser,
+    required String outline,
+    required int currentPages,
+    required int targetPages,
+    required int missingPages,
+  }) =>
+      '''
+$baseUser
+
+EXTEND THE DOCUMENT. It is already written (its headings are listed below) and fills $currentPages page(s); it must fill exactly $targetPages. Write about $missingPages more page(s) (about ${missingPages * 250} words of text counting tables, boxes and pictures) of NEW material that deepens the document: further sub-sections, worked examples, comparisons, case studies, tables, explanations. Do not repeat what exists. Output ONLY the new blocks, starting with a heading, to be inserted before the conclusion: no meta, logo, cover, pagebreak, conclusion or sources.
+
+EXISTING HEADINGS:
+$outline
+''';
 
   static String generationUser({
     required String prompt,
@@ -230,6 +322,7 @@ $source
     required String language,
     required int pages,
     required Map<String, String> facts,
+    bool photos = false,
   }) {
     final factLines = facts.entries
         .where((e) => e.value.trim().isNotEmpty)
@@ -241,12 +334,12 @@ $source
 أحتاج مادة بحثية منظمة لإعداد مستند من نوع ($docType) حوالي $pages صفحة.
 المطلوب من المستخدم: $prompt
 ${factLines.isEmpty ? '' : 'بيانات معروفة:\n$factLines\n'}
-اكتب لي: محاور المستند وعناوينه المقترحة، وأهم المعلومات الموثوقة تحت كل عنوان، وأمثلة أو أرقام مؤكدة فقط، ثم مصادر إن وجدت. نصاً عادياً بدون مقدمات أو أسئلة.'''
+اكتب لي: محاور المستند وعناوينه المقترحة، وأهم المعلومات الموثوقة تحت كل عنوان، وأمثلة أو أرقام مؤكدة فقط، ثم مصادر إن وجدت. نصاً عادياً بدون مقدمات أو أسئلة.${photos ? '\n\nوفي آخر الرد ضع قسماً بعنوان IMAGES فيه من 6 إلى 10 روابط مباشرة حقيقية لصور مناسبة لهذا الموضوع (تنتهي بـ .jpg أو .png أو .webp وتفتح مباشرة)، كل رابط في سطر وبجانبه وصف قصير بالإنجليزية. لا تضع رابطاً غير متأكد منه.' : ''}'''
         : '''
 I need well-organised research material for a $docType document of about $pages pages.
 User request: $prompt
 ${factLines.isEmpty ? '' : 'Known details:\n$factLines\n'}
-Give me: the proposed sections and headings, the key reliable facts under each, only verified examples or numbers, then sources if any. Plain text, no preamble, no questions.''';
+Give me: the proposed sections and headings, the key reliable facts under each, only verified examples or numbers, then sources if any. Plain text, no preamble, no questions.${photos ? '\n\nAt the very end add a section titled IMAGES with 6 to 10 real direct image links relevant to this topic (ending in .jpg, .png or .webp and opening directly), one per line, each followed by a short English description. Never include a link you are not sure about.' : ''}''';
   }
 
   static String helperForAssist({

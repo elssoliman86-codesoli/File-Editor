@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../document_editor/table/table_model.dart';
 import 'ai_blocks.dart';
+import 'ai_theme.dart';
 
 const _ink = Color(0xFF111827);
 const _muted = Color(0xFF64748B);
@@ -19,6 +20,7 @@ class AiBlockView extends StatelessWidget {
   final AiStyle style;
 
   Color get _accent => style.colors ? _color(style.accent) : _ink;
+  Color get _second => style.colors ? _color(style.accent2) : _muted;
 
   TextAlign _align(String align) => switch (align) {
     'center' => TextAlign.center,
@@ -35,6 +37,12 @@ class AiBlockView extends StatelessWidget {
           style: TextStyle(
             fontWeight: run.bold ? FontWeight.w800 : null,
             fontStyle: run.italic ? FontStyle.italic : null,
+            color: run.bold && style.colors ? _accent : null,
+            backgroundColor: run.mark
+                ? (style.colors
+                      ? _color(AiColors.tint(style.accent2, 0.62))
+                      : const Color(0xFFE5E7EB))
+                : null,
           ),
         ),
     ],
@@ -74,23 +82,64 @@ class AiBlockView extends StatelessWidget {
           ),
         );
       case HeadingBlock(:final level, :final text, :final color):
-        return Padding(
-          padding: EdgeInsets.only(top: level == 1 ? 14 : 8, bottom: 6),
-          child: Text.rich(
-            _span(
-              text,
-              TextStyle(
-                fontSize: switch (level) {
-                  1 => 21.0,
-                  2 => 17.0,
-                  _ => 15.0,
-                },
-                fontWeight: FontWeight.w800,
-                height: 1.35,
-                color: style.colors && color != null ? _color(color) : _accent,
-              ),
+        final tone = style.colors && color != null
+            ? _color(color)
+            : (level == 1 ? _accent : (level == 2 ? _second : _ink));
+        final banded =
+            level == 1 &&
+            style.colors &&
+            style.theme.heading == AiHeadingLook.band;
+        final heading = Text.rich(
+          _span(
+            text,
+            TextStyle(
+              fontSize: switch (level) {
+                1 => 21.0,
+                2 => 17.0,
+                _ => 15.0,
+              },
+              fontWeight: FontWeight.w800,
+              height: 1.35,
+              color: banded ? Colors.white : tone,
             ),
           ),
+          textAlign: level == 1 && style.theme.heading == AiHeadingLook.centered
+              ? TextAlign.center
+              : null,
+        );
+        return Padding(
+          padding: EdgeInsets.only(top: level == 1 ? 14 : 8, bottom: 6),
+          child: level == 1
+              ? Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: banded
+                        ? _accent
+                        : (style.theme.heading == AiHeadingLook.bar
+                              ? _accent.withAlpha(style.colors ? 18 : 0)
+                              : null),
+                    borderRadius: BorderRadius.circular(banded ? 8 : 0),
+                    border:
+                        style.theme.heading == AiHeadingLook.bar
+                        ? BorderDirectional(
+                            start: BorderSide(color: _second, width: 5),
+                          )
+                        : (banded
+                              ? null
+                              : Border(
+                                  bottom: BorderSide(
+                                    color: _second,
+                                    width: 2,
+                                  ),
+                                )),
+                  ),
+                  child: heading,
+                )
+              : heading,
         );
       case ParagraphBlock(:final text, :final align):
         return Padding(
@@ -141,22 +190,35 @@ class AiBlockView extends StatelessWidget {
         );
       case TableBlock():
         return _table(block as TableBlock);
-      case BoxBlock(:final title, :final text, :final color):
-        final tone = style.colors ? _color(color ?? style.accent) : _muted;
+      case BoxBlock(
+        :final title,
+        :final text,
+        :final color,
+        :final kind,
+      ):
+        final palette = AiColors.tone(
+          kind,
+          colors: style.colors,
+          accent: style.accent,
+          accent2: style.accent2,
+          custom: color,
+        );
+        final tone = _color(palette.main, _muted);
+        final label = title.isNotEmpty ? title : boxKindLabel(kind, style.rtl);
         return Container(
           margin: const EdgeInsets.only(bottom: 10),
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: tone.withAlpha(24),
+            color: _color(palette.soft, const Color(0xFFF1F5F9)),
             borderRadius: BorderRadius.circular(12),
             border: BorderDirectional(start: BorderSide(color: tone, width: 4)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (title.isNotEmpty)
+              if (label.isNotEmpty)
                 Text(
-                  title,
+                  label,
                   style: TextStyle(fontWeight: FontWeight.w800, color: tone),
                 ),
               Text.rich(
@@ -168,8 +230,72 @@ class AiBlockView extends StatelessWidget {
             ],
           ),
         );
-      case ImageBlock(:final bytes, :final caption):
-        return _picture(bytes, caption, Icons.image_outlined);
+      case StatsBlock(:final items):
+        final tones = [style.accent, style.accent2, '#0F766E', '#B45309'];
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Row(
+            children: [
+              for (var i = 0; i < items.length; i++)
+                Expanded(
+                  child: Container(
+                    margin: const EdgeInsets.symmetric(horizontal: 3),
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    decoration: BoxDecoration(
+                      color: style.colors
+                          ? _color(AiColors.tint(tones[i % 4], 0.9))
+                          : const Color(0xFFF1F5F9),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Column(
+                      children: [
+                        Text(
+                          items[i].value,
+                          style: TextStyle(
+                            fontSize: 21,
+                            fontWeight: FontWeight.w800,
+                            color: style.colors
+                                ? _color(tones[i % 4])
+                                : _ink,
+                          ),
+                        ),
+                        Text(
+                          items[i].label,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(fontSize: 11.5, color: _muted),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        );
+      case LogoBlock(:final images):
+        if (images.isEmpty) return const SizedBox.shrink();
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              for (final bytes in images)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  child: SizedBox(
+                    height: 58,
+                    child: Image.memory(bytes, fit: BoxFit.contain),
+                  ),
+                ),
+            ],
+          ),
+        );
+      case ImageBlock(:final bytes, :final caption, :final widthFraction):
+        return _picture(
+          bytes,
+          caption,
+          Icons.image_outlined,
+          fraction: widthFraction,
+        );
       case DiagramBlock(:final bytes, :final caption, :final title):
         return Column(
           children: [
@@ -244,12 +370,19 @@ class AiBlockView extends StatelessWidget {
     }
   }
 
-  Widget _picture(Uint8List? bytes, String caption, IconData icon) {
+  Widget _picture(
+    Uint8List? bytes,
+    String caption,
+    IconData icon, {
+    double fraction = 1,
+  }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Column(
         children: [
-          ClipRRect(
+          FractionallySizedBox(
+            widthFactor: fraction,
+            child: ClipRRect(
             borderRadius: BorderRadius.circular(10),
             child: bytes == null
                 ? Container(
@@ -262,6 +395,7 @@ class AiBlockView extends StatelessWidget {
                     constraints: const BoxConstraints(maxHeight: 230),
                     child: Image.memory(bytes, fit: BoxFit.contain),
                   ),
+            ),
           ),
           if (caption.isNotEmpty)
             Padding(

@@ -340,6 +340,14 @@ class AppLocalizations {
     'aiWebWorking': 'مساعد الشات يبحث لك…',
     'aiWebWorkingSub': 'ثم يكتب الموديل الرئيسي الملف أمامك',
     'aiWebSkipped': 'تعذّر الاتصال بشات الويب، وسيكمل الموديل الرئيسي وحده.',
+    'aiWebLoading': 'جارٍ فتح صفحة الشات…',
+    'aiWebLogin': 'لو الصفحة بتطلب تسجيل دخول، سجّل دخولك من النافذة تحت وسأكمل تلقائياً.',
+    'aiWebSending': 'جارٍ كتابة السؤال وإرساله للشات…',
+    'aiWebWaiting': 'تم الإرسال، بانتظار رد الشات…',
+    'aiWebManual': 'لم أستطع الإرسال تلقائياً. السؤال منسوخ في الحافظة: الصقه في الشات من النافذة تحت وأرسله، وسأنتظر الرد.',
+    'aiWebSkip': 'تخطّي المساعد',
+    'aiReadingScan': 'جارٍ قراءة الملف الممسوح ضوئياً بالموديل…',
+    'aiFitting': 'جارٍ ضبط عدد الصفحات والتنسيق…',
   };
 
   static const _en = <String, String>{
@@ -660,6 +668,14 @@ class AppLocalizations {
     'aiWebWorkingSub': 'Then the main model writes the file in front of you',
     'aiWebSkipped':
         'Could not reach the web chat; the main model continues alone.',
+    'aiWebLoading': 'Opening the chat page…',
+    'aiWebLogin': 'If the page asks you to sign in, do it in the window below and I will continue automatically.',
+    'aiWebSending': 'Typing the question and sending it to the chat…',
+    'aiWebWaiting': 'Sent, waiting for the chat to answer…',
+    'aiWebManual': 'I could not send it automatically. The question is on your clipboard: paste it into the chat below and send it, and I will wait for the reply.',
+    'aiWebSkip': 'Skip the helper',
+    'aiReadingScan': 'Reading the scanned file with the model…',
+    'aiFitting': 'Fitting the page count and layout…',
   };
 }
 

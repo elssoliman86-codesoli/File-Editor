@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:webview_flutter/webview_flutter.dart';
@@ -132,18 +134,30 @@ class WebViewChatDriver implements AiChatDriver {
   }
 }
 
+/// Thrown when the user skips the web chat helper.
+class AiHelperSkipped implements Exception {
+  const AiHelperSkipped();
+  @override
+  String toString() => 'The chat helper was skipped.';
+}
+
 /// Types a question into the user's web chat, waits for the complete reply and
 /// returns it. Sites differ, so the page script tries the common selectors of
-/// ChatGPT, Claude, Gemini and generic chat pages; when none match the helper
-/// fails and the API model simply writes without it.
+/// ChatGPT, Claude, Gemini and generic chat pages. When the page asks for a
+/// sign-in the bridge waits for the user to do it in the visible view; when
+/// the message cannot be typed or sent automatically, the question is copied
+/// to the clipboard and the bridge keeps waiting while the user pastes and
+/// sends it by hand. [status] always says what is happening (an l10n key).
 class AiWebChatBridge implements AiHelper {
   AiWebChatBridge(
     this.address, {
     AiChatDriver? driver,
     this.poll = const Duration(milliseconds: 1500),
     this.inputWait = const Duration(seconds: 25),
+    this.loginWait = const Duration(minutes: 4),
     this.replyStart = const Duration(seconds: 40),
-    this.replyLimit = const Duration(minutes: 4),
+    this.replyLimit = const Duration(minutes: 5),
+    this.manualWait = const Duration(minutes: 5),
     this.settle = const Duration(milliseconds: 1500),
     this.stablePolls = 3,
   }) : driver = driver ?? WebViewChatDriver();
@@ -152,10 +166,24 @@ class AiWebChatBridge implements AiHelper {
   final AiChatDriver driver;
   final Duration poll;
   final Duration inputWait;
+  final Duration loginWait;
   final Duration replyStart;
   final Duration replyLimit;
+  final Duration manualWait;
   final Duration settle;
   final int stablePolls;
+
+  /// Key (see l10n) of what the bridge is doing now; empty when idle.
+  final ValueNotifier<String> status = ValueNotifier('');
+
+  bool _skipped = false;
+
+  /// Gives up on the helper; the pending [ask] throws [AiHelperSkipped].
+  void skip() => _skipped = true;
+
+  void _check() {
+    if (_skipped) throw const AiHelperSkipped();
+  }
 
   /// The controller to show in a `WebViewWidget`, or null with a fake driver.
   WebViewController? get webController {
@@ -198,6 +226,9 @@ class AiWebChatBridge implements AiHelper {
       var el = q(INPUTS);
       if (!el) return 'no-input';
       el.focus();
+      var read = function () {
+        return ((el.value !== undefined ? el.value : el.innerText) || '').trim().length;
+      };
       if (el.tagName === 'TEXTAREA' || el.tagName === 'INPUT') {
         var setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value').set;
         setter.call(el, text);
@@ -208,10 +239,26 @@ class AiWebChatBridge implements AiHelper {
         range.selectNodeContents(el);
         sel.removeAllRanges();
         sel.addRange(range);
-        document.execCommand('insertText', false, text);
+        var ok = false;
+        try { ok = document.execCommand('insertText', false, text); } catch (e) {}
+        if (!ok || read() === 0) {
+          try {
+            var data = new DataTransfer();
+            data.setData('text/plain', text);
+            el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+          } catch (e) {}
+        }
+        if (read() === 0) {
+          el.textContent = text;
+        }
         el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: text }));
       }
-      return 'typed';
+      return read() > 0 ? 'typed' : 'empty';
+    },
+    landed: function () {
+      var el = q(INPUTS);
+      var left = el ? ((el.value !== undefined ? el.value : el.innerText) || '').trim().length : 0;
+      return (left === 0 || !!q(STOP)) ? 'yes' : 'no';
     },
     click: function () {
       var b = q(SEND);
@@ -240,54 +287,115 @@ class AiWebChatBridge implements AiHelper {
     return driver.eval(expression);
   }
 
-  @override
-  Future<String> ask(String prompt) async {
-    await driver.load(address);
-
-    // 1. Wait for the chat box (sign-in pages never show one).
-    final inputDeadline = DateTime.now().add(inputWait);
-    var hasInput = false;
-    while (DateTime.now().isBefore(inputDeadline)) {
-      if (await _call('window.__midad.hasInput()') == 'yes') {
-        hasInput = true;
-        break;
+  Future<bool> _waitForInput(Duration limit) async {
+    final deadline = DateTime.now().add(limit);
+    while (DateTime.now().isBefore(deadline)) {
+      _check();
+      try {
+        if (await _call('window.__midad.hasInput()') == 'yes') return true;
+      } on Object {
+        // The page is still navigating; try again.
       }
       await Future<void>.delayed(poll);
     }
+    return false;
+  }
+
+  Future<void> _copy(String text) async {
+    try {
+      await Clipboard.setData(ClipboardData(text: text));
+    } on Object {
+      // No clipboard (tests): the user can still type the question.
+    }
+  }
+
+  @override
+  Future<String> ask(String prompt) async {
+    _skipped = false;
+    try {
+      return await _ask(prompt);
+    } finally {
+      status.value = '';
+    }
+  }
+
+  Future<String> _ask(String prompt) async {
+    status.value = 'aiWebLoading';
+    await driver.load(address);
+
+    // 1. Wait for the chat box. A sign-in page never shows one: say so and
+    //    keep waiting while the user signs in inside the view.
+    var hasInput = await _waitForInput(inputWait);
     if (!hasInput) {
+      status.value = 'aiWebLogin';
+      hasInput = await _waitForInput(loginWait);
+    }
+    if (!hasInput) {
+      await _copy(prompt);
       throw const AiException(
         'No chat box found on the page. Sign in from Settings first.',
       );
     }
+    _check();
     await Future<void>.delayed(settle); // let the page finish hydrating
 
-    // 2. Type and send.
+    // 2. Type and send, checking each step really happened.
+    status.value = 'aiWebSending';
     final before = int.tryParse(await _call('window.__midad.count()')) ?? 0;
-    final typed = await _call('window.__midad.send(${jsonEncode(prompt)})');
-    if (typed != 'typed') {
-      throw const AiException('Could not type into the chat box.');
+    var delivered = false;
+    for (var attempt = 0; attempt < 3 && !delivered; attempt++) {
+      _check();
+      final typed = await _call('window.__midad.send(${jsonEncode(prompt)})');
+      if (typed != 'typed') {
+        await Future<void>.delayed(poll);
+        continue;
+      }
+      await Future<void>.delayed(settle);
+      for (var click = 0; click < 3 && !delivered; click++) {
+        final sent = await _call('window.__midad.click()');
+        if (sent == 'no-send') break;
+        await Future<void>.delayed(settle);
+        // Let the page react, then see whether the box emptied (or the stop
+        // button appeared): that is how a sent message looks.
+        for (var look = 0; look < 3 && !delivered; look++) {
+          delivered = await _call('window.__midad.landed()') == 'yes';
+          if (!delivered) await Future<void>.delayed(poll);
+        }
+      }
     }
-    await Future<void>.delayed(settle);
-    final sent = await _call('window.__midad.click()');
-    if (sent == 'no-send')
-      throw const AiException('Could not send the message.');
 
-    // 3. Wait for a complete reply: more replies than before, the stop button
-    //    gone, and the text unchanged for a few polls.
+    // 3. Wait for a complete reply. When the message could not be sent by the
+    //    script the question is on the clipboard and the user sends it.
+    if (!delivered) {
+      await _copy(prompt);
+      status.value = 'aiWebManual';
+      return _waitReply(before, startLimit: manualWait);
+    }
+    status.value = 'aiWebWaiting';
+    return _waitReply(before, startLimit: replyStart);
+  }
+
+  /// A reply is complete when there are more replies than [before], the stop
+  /// button is gone and the text has not changed for a few polls.
+  Future<String> _waitReply(int before, {required Duration startLimit}) async {
     final started = DateTime.now();
+    DateTime? answeredAt;
     var last = '';
     var stable = 0;
-    while (DateTime.now().difference(started) < replyLimit) {
+    while (DateTime.now().difference(started) < replyLimit + startLimit) {
+      _check();
       await Future<void>.delayed(poll);
       final state = parseState(await _call('window.__midad.state()'));
       if (state == null) continue;
       final answered = state.count > before && state.text.trim().isNotEmpty;
       if (!answered) {
-        if (DateTime.now().difference(started) > replyStart) {
+        if (answeredAt == null &&
+            DateTime.now().difference(started) > startLimit) {
           throw const AiException('The chat did not answer in time.');
         }
         continue;
       }
+      answeredAt ??= DateTime.now();
       if (state.busy || state.text != last) {
         last = state.text;
         stable = 0;

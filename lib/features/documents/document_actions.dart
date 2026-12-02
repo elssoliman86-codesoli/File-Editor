@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:document_core/document_core.dart';
@@ -187,17 +189,22 @@ Future<void> startAiAssistant(
   WidgetRef ref,
   DocumentRecord record,
 ) async {
-  if (record.kind == DocumentKind.image) {
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(context.l10n.t('aiNoTextFile'))));
-    return;
-  }
   if (!await ensureAiConfigured(context, ref) || !context.mounted) return;
   final instruction = await showAiAssistDialog(context, record);
   if (instruction == null || !context.mounted) return;
-  final String text;
+  var text = '';
+  var scans = const <Uint8List>[];
   try {
-    text = await readDocumentText(record);
+    if (record.kind == DocumentKind.image) {
+      scans = await readDocumentScans(record);
+    } else {
+      try {
+        text = await readDocumentText(record);
+      } on AiNoTextException {
+        // A scanned PDF: its pages are read by the vision model.
+        scans = await readDocumentScans(record);
+      }
+    }
   } on Object catch (e) {
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -206,7 +213,7 @@ Future<void> startAiAssistant(
     }
     return;
   }
-  if (text.trim().isEmpty) {
+  if (text.trim().isEmpty && scans.isEmpty) {
     if (context.mounted) {
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(context.l10n.t('aiEmptyFile'))));
@@ -218,6 +225,7 @@ Future<void> startAiAssistant(
     DocumentKind.pdf => AiFormat.pdf,
     DocumentKind.docx => AiFormat.docx,
     DocumentKind.markdown => AiFormat.markdown,
+    DocumentKind.image => AiFormat.docx,
     _ => AiFormat.txt,
   };
   final webChat = await _webChatAddress(ref);
@@ -238,6 +246,7 @@ Future<void> startAiAssistant(
         instruction: instruction,
         sourceText: clipped,
         truncated: truncated,
+        scans: scans,
       ),
     ),
   );

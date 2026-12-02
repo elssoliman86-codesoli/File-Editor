@@ -1,0 +1,207 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:midad/features/ai/ai_blocks.dart';
+import 'package:midad/features/ai/ai_diagram.dart';
+import 'package:midad/features/ai/ai_planner.dart';
+import 'package:midad/features/ai/ai_render_pdf.dart';
+import 'package:midad/features/ai/ai_session.dart';
+import 'package:midad/features/ai/ai_theme.dart';
+import 'package:midad/features/ai/ai_web.dart';
+
+List<AiBlock> longDocument(int sections) {
+  final lines = StringBuffer(
+    '{"t":"meta","title":"بحث","lang":"ar","dir":"rtl","theme":"modern"}\n'
+    '{"t":"cover","lines":[{"text":"جامعة عين شمس","size":22,"bold":true}]}\n'
+    '{"t":"logo","names":["Ain Shams University"]}\n'
+    '{"t":"pagebreak"}\n',
+  );
+  for (var i = 1; i <= sections; i++) {
+    lines.writeln('{"t":"h","level":1,"text":"الفصل $i"}');
+    lines.writeln('{"t":"stats","items":[{"value":"85%","label":"نسبة"}]}');
+    lines.writeln(
+      '{"t":"box","kind":"tip","title":"نصيحة","text":"${'كلمة ' * 30}"}',
+    );
+    lines.writeln('{"t":"p","text":"${'نص تجريبي طويل ' * 120}"}');
+    lines.writeln('{"t":"pagebreak"}');
+  }
+  return AiBlockParser.parseAll(lines.toString());
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  group('themes', () {
+    test('a named theme wins, otherwise the seed picks one', () {
+      expect(AiTheme.resolve('forest', 'x').id, 'forest');
+      final seeds = ['تقرير', 'research', 'invoice', 'بحث الجامعة', 'plan'];
+      final ids = {for (final s in seeds) AiTheme.resolve(null, s).id};
+      expect(ids.length, greaterThan(1));
+      expect(AiTheme.resolve(null, 'same').id, AiTheme.resolve('?', 'same').id);
+    });
+
+    test('presets differ in look and in colour', () {
+      expect(AiTheme.presets.map((t) => t.id).toSet().length, 8);
+      expect(AiTheme.presets.map((t) => t.accent).toSet().length, 8);
+      expect(AiTheme.presets.map((t) => t.heading).toSet().length, greaterThan(3));
+      expect(AiTheme.catalogue, contains('modern'));
+    });
+
+    test('colour helpers', () {
+      expect(AiColors.tint('#000000', 1), '#FFFFFF');
+      expect(AiColors.shade('#FFFFFF', 1), '#000000');
+      expect(AiColors.onColor('#FFFFFF'), '#111827');
+      expect(AiColors.onColor('#1E3A8A'), '#FFFFFF');
+      expect(AiColors.distance('#000000', '#000000'), 0);
+      final plain = AiColors.tone('tip', colors: false, accent: '#111111', accent2: '#222222');
+      expect(plain.main, AiColors.greyMain);
+      final tip = AiColors.tone('tip', colors: true, accent: '#111111', accent2: '#222222');
+      final warn = AiColors.tone('warn', colors: true, accent: '#111111', accent2: '#222222');
+      expect(tip.main, isNot(warn.main));
+    });
+  });
+
+  group('blocks', () {
+    test('stats, logo, box kinds and theme are parsed', () {
+      final blocks = longDocument(1);
+      expect(blocks.whereType<StatsBlock>().single.items.single.value, '85%');
+      expect(blocks.whereType<LogoBlock>().single.names, ['Ain Shams University']);
+      expect(blocks.whereType<BoxBlock>().single.kind, 'tip');
+      final info = AiDocumentInfo.of(blocks, fallback: const AiStyle());
+      expect(info.themeId, 'modern');
+    });
+
+    test('page estimate grows with content', () {
+      final small = AiSession.estimatePages(longDocument(1), rtl: true);
+      final big = AiSession.estimatePages(longDocument(6), rtl: true);
+      expect(big, greaterThan(small));
+    });
+  });
+
+  group('outline', () {
+    test('sections are read and scaled to the body pages', () {
+      final sections = AiSection.parse(
+        jsonEncode({
+          'sections': [
+            {'title': 'أ', 'pages': 2, 'points': ['x', 'y']},
+            {'title': 'ب', 'pages': 2, 'points': []},
+            {'title': 'ج', 'pages': 2},
+          ],
+        }),
+        12,
+      );
+      expect(sections.length, 3);
+      expect(sections.fold<int>(0, (n, s) => n + s.pages), 12);
+      expect(AiSection.parse('garbage', 5), isEmpty);
+    });
+  });
+
+  group('web helpers', () {
+    test('picture links are found once, in order', () {
+      const text = '''
+1. https://upload.wikimedia.org/a/b/Campus.jpg  حرم الجامعة
+2. (https://example.com/x.PNG?w=800) صورة
+3. https://upload.wikimedia.org/a/b/Campus.jpg
+4. https://example.com/page.html
+''';
+      expect(AiWeb.imageLinks(text), [
+        'https://upload.wikimedia.org/a/b/Campus.jpg',
+        'https://example.com/x.PNG?w=800',
+      ]);
+    });
+
+    test('links that mention the query come first', () {
+      final ranked = AiWeb.rankLinks([
+        'https://a.com/random.jpg',
+        'https://a.com/solar-panel.jpg',
+      ], 'solar panel');
+      expect(ranked.first, contains('solar'));
+    });
+
+    test('the logo file name comes from Wikidata claims', () {
+      final name = AiWeb.logoFileName({
+        'claims': {
+          'P154': [
+            {
+              'mainsnak': {
+                'datavalue': {'value': 'Ain Shams University logo.png'},
+              },
+            },
+          ],
+        },
+      });
+      expect(name, 'Ain_Shams_University_logo.png');
+      expect(AiWeb.logoFileName({'claims': {}}), isNull);
+    });
+  });
+
+  group('pdf', () {
+    testWidgets('page count follows the content and density', (tester) async {
+      final result = (await tester.runAsync(
+        () => AiPdf.buildWithPages(
+          longDocument(5),
+          const AiStyle(colors: true, themeId: 'modern'),
+        ),
+      ))!;
+      expect(result.pages, greaterThanOrEqualTo(6));
+      final tight = (await tester.runAsync(
+        () => AiPdf.buildWithPages(
+          longDocument(5),
+          const AiStyle(colors: true, themeId: 'modern'),
+          density: 0.84,
+        ),
+      ))!;
+      expect(tight.pages, lessThanOrEqualTo(result.pages));
+    });
+
+    testWidgets('long documents are not cut at twenty pages', (tester) async {
+      final result = (await tester.runAsync(
+        () => AiPdf.buildWithPages(longDocument(30), const AiStyle()),
+      ))!;
+      expect(result.pages, greaterThan(30));
+    });
+
+    testWidgets('every theme builds', (tester) async {
+      for (final theme in AiTheme.presets) {
+        final bytes = (await tester.runAsync(
+          () => AiPdf.build(
+            longDocument(2),
+            AiStyle(
+              colors: true,
+              accent: theme.accent,
+              accent2: theme.accent2,
+              themeId: theme.id,
+            ),
+          ),
+        ))!;
+        expect(utf8.decode(bytes.sublist(0, 5)), '%PDF-', reason: theme.id);
+      }
+    });
+  });
+
+  group('diagrams', () {
+    testWidgets('each kind renders a PNG', (tester) async {
+      for (final kind in ['flow', 'tree', 'cycle', 'timeline', 'mind']) {
+        final block = DiagramBlock(
+          kind: kind,
+          nodes: const ['البداية', 'المعالجة', 'النتيجة', 'المراجعة'],
+          edges: const [
+            ('البداية', 'المعالجة'),
+            ('المعالجة', 'النتيجة'),
+            ('المعالجة', 'المراجعة'),
+          ],
+        );
+        final bytes = (await tester.runAsync(
+          () => AiDiagram.render(
+            block,
+            rtl: true,
+            accent: '#0F766E',
+            accent2: '#F59E0B',
+            colors: true,
+          ),
+        ))!;
+        expect(bytes.sublist(1, 4), utf8.encode('PNG'), reason: kind);
+      }
+    });
+  });
+}

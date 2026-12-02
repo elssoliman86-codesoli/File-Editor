@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'ai_config.dart';
 
@@ -14,11 +15,28 @@ class AiException implements Exception {
 }
 
 class AiMessage {
-  const AiMessage(this.role, this.content);
+  const AiMessage(this.role, this.content, {this.images = const []});
   final String role;
   final String content;
 
-  Map<String, String> toJson() => {'role': role, 'content': content};
+  /// JPEG pictures sent with the message (needs a vision-capable model).
+  final List<Uint8List> images;
+
+  Map<String, Object> toJson() => {
+    'role': role,
+    'content': images.isEmpty
+        ? content
+        : [
+            {'type': 'text', 'text': content},
+            for (final image in images)
+              {
+                'type': 'image_url',
+                'image_url': {
+                  'url': 'data:image/jpeg;base64,${base64Encode(image)}',
+                },
+              },
+          ],
+  };
 }
 
 /// Minimal client for any OpenAI-compatible server (`/models` and

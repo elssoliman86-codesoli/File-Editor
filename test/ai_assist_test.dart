@@ -57,6 +57,7 @@ class FakeDriver implements AiChatDriver {
       return 'typed';
     }
     if (script.contains('click()')) return 'clicked';
+    if (script.contains('landed()')) return 'yes';
     if (script.contains('state()')) {
       final i = _state < replies.length ? _state : replies.length - 1;
       _state++;
@@ -75,6 +76,7 @@ AiWebChatBridge bridge(FakeDriver driver) => AiWebChatBridge(
   poll: Duration.zero,
   settle: Duration.zero,
   inputWait: const Duration(milliseconds: 50),
+  loginWait: Duration.zero,
   replyStart: const Duration(seconds: 2),
   replyLimit: const Duration(seconds: 5),
 );

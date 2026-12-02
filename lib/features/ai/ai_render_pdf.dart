@@ -6,96 +6,391 @@ import 'package:pdf/widgets.dart' as pw;
 
 import '../document_editor/table/table_model.dart';
 import 'ai_blocks.dart';
+import 'ai_theme.dart';
+
+/// The bytes of a built PDF and how many pages it has.
+class AiPdfResult {
+  const AiPdfResult(this.bytes, this.pages);
+  final Uint8List bytes;
+  final int pages;
+}
 
 /// Renders generated blocks to a real, vector PDF (selectable Arabic text,
-/// tables, photos, diagrams). Slides become landscape pages.
+/// tables, photos, diagrams, logos). The look comes from the document's theme:
+/// headings, cover, callouts and tables differ from one theme to the next.
 class AiPdf {
   const AiPdf._();
 
-  static Future<Uint8List> build(List<AiBlock> blocks, AiStyle style) async {
+  static const _pageWidth = 595.28;
+  static const _pageHeight = 841.89;
+
+  static Future<Uint8List> build(
+    List<AiBlock> blocks,
+    AiStyle style, {
+    double density = 1.0,
+  }) async => (await buildWithPages(blocks, style, density: density)).bytes;
+
+  /// Builds the PDF and reports its page count. [density] below 1 packs the
+  /// text tighter, above 1 spreads it out; it is how a document is fitted to
+  /// the requested number of pages.
+  static Future<AiPdfResult> buildWithPages(
+    List<AiBlock> blocks,
+    AiStyle style, {
+    double density = 1.0,
+  }) async {
     final regular = pw.Font.ttf(
       await rootBundle.load('assets/fonts/Tajawal-Regular.ttf'),
     );
     final bold = pw.Font.ttf(
       await rootBundle.load('assets/fonts/Tajawal-Bold.ttf'),
     );
+    try {
+      return await _assemble(blocks, style, regular, bold, density, safe: false);
+    } on Object {
+      // A widget that cannot fit a page must not lose the whole document:
+      // retry with plain, undecorated blocks and no pictures.
+      return _assemble(blocks, style, regular, bold, density, safe: true);
+    }
+  }
+
+  static Future<AiPdfResult> _assemble(
+    List<AiBlock> blocks,
+    AiStyle style,
+    pw.Font regular,
+    pw.Font bold,
+    double density, {
+    required bool safe,
+  }) async {
     final theme = pw.ThemeData.withFont(base: regular, bold: bold);
     final info = AiDocumentInfo.of(blocks, fallback: style);
     final direction = style.rtl ? pw.TextDirection.rtl : pw.TextDirection.ltr;
-    final accent = pdf.PdfColor.fromHex(
-      style.colors ? style.accent : '#111827',
-    );
-    final soft = pdf.PdfColor.fromHex(style.colors ? '#EAF1FF' : '#F1F5F9');
     final document = pw.Document(
       compress: true,
       theme: theme,
       title: info.title,
       creator: 'Midad',
     );
-    final ctx = _Ctx(style, direction, accent, soft);
+    final c = _Ctx(style, direction, info.title, density.clamp(0.7, 1.4), safe);
 
-    // Segments split at page breaks; a cover and slides get their own pages.
-    var segment = <AiBlock>[];
+    var flow = <AiBlock>[];
+    LogoBlock? pendingLogo;
+    int pagesNow() => document.document.pdfPageList.pages.length;
+
     void flush() {
-      if (segment.isEmpty) return;
-      final items = segment;
-      segment = <AiBlock>[];
-      if (items.first is CoverBlock) {
-        document.addPage(_coverPage(items.first as CoverBlock, ctx));
-        final rest = items.skip(1).toList();
-        if (rest.isNotEmpty) document.addPage(_flowPage(rest, ctx));
-        return;
-      }
-      document.addPage(_flowPage(items, ctx));
+      if (flow.isEmpty) return;
+      final items = flow;
+      flow = <AiBlock>[];
+      final widgets = _flowWidgets(items, c);
+      if (widgets.isEmpty) return;
+      final base = pagesNow();
+      document.addPage(_flowPage(widgets, c, base));
     }
 
-    for (final block in blocks) {
+    for (var i = 0; i < blocks.length; i++) {
+      final block = blocks[i];
       if (block is MetaBlock) continue;
-      if (block is PageBreakBlock) {
+      if (block is LogoBlock && c.logoNext(blocks, i)) {
+        pendingLogo = block;
+        continue;
+      }
+      if (block is CoverBlock) {
         flush();
+        document.addPage(_coverPage(block, pendingLogo, c));
+        pendingLogo = null;
       } else if (block is SlideBlock) {
         flush();
-        document.addPage(_slidePage(block, ctx));
+        document.addPage(_slidePage(block, c, pagesNow() + 1));
       } else {
-        segment.add(block);
+        flow.add(block);
       }
     }
     flush();
-    if (document.document.pdfPageList.pages.isEmpty) {
+    if (pagesNow() == 0) {
       document.addPage(pw.Page(build: (_) => pw.SizedBox()));
     }
-    return document.save();
+    final pages = pagesNow();
+    return AiPdfResult(await document.save(), pages);
   }
 
-  static pw.Page _coverPage(CoverBlock cover, _Ctx c) => pw.Page(
-    pageFormat: pdf.PdfPageFormat.a4,
-    margin: const pw.EdgeInsets.all(48),
-    textDirection: c.direction,
-    build: (_) => pw.Center(
-      child: pw.Column(
-        mainAxisAlignment: pw.MainAxisAlignment.center,
-        children: [
-          for (final line in cover.lines) ...[
-            pw.Text(
-              line.text,
-              textAlign: pw.TextAlign.center,
-              textDirection: c.direction,
-              style: pw.TextStyle(
-                fontSize: line.size.clamp(10, 40).toDouble(),
-                fontWeight: line.bold
-                    ? pw.FontWeight.bold
-                    : pw.FontWeight.normal,
-                color: line.bold ? c.accent : pdf.PdfColors.black,
-              ),
+  // --------------------------------------------------------------- cover ----
+
+  static pw.Widget _logoRow(LogoBlock? logo, _Ctx c, {double height = 74}) {
+    if (logo == null || logo.images.isEmpty) return pw.SizedBox();
+    return pw.Row(
+      mainAxisAlignment: pw.MainAxisAlignment.center,
+      children: [
+        for (final bytes in logo.images)
+          pw.Padding(
+            padding: const pw.EdgeInsets.symmetric(horizontal: 14),
+            child: pw.SizedBox(
+              height: height,
+              child: pw.Image(pw.MemoryImage(bytes), fit: pw.BoxFit.contain),
             ),
-            pw.SizedBox(height: 14),
-          ],
-        ],
-      ),
-    ),
+          ),
+      ],
+    );
+  }
+
+  static List<CoverLine> _titleLines(CoverBlock cover) {
+    final big = cover.lines.where((l) => l.size >= 22).toList();
+    return big.isEmpty ? [cover.lines.first] : big;
+  }
+
+  static List<CoverLine> _infoLines(CoverBlock cover) {
+    final titles = _titleLines(cover);
+    return [
+      for (final l in cover.lines)
+        if (!titles.contains(l)) l,
+    ];
+  }
+
+  static pw.Widget _lines(
+    List<CoverLine> lines,
+    _Ctx c, {
+    required pdf.PdfColor color,
+    pdf.PdfColor? boldColor,
+    double scale = 1,
+    double gap = 12,
+  }) => pw.Column(
+    mainAxisSize: pw.MainAxisSize.min,
+    children: [
+      for (final line in lines) ...[
+        pw.Text(
+          line.text,
+          textAlign: pw.TextAlign.center,
+          textDirection: c.direction,
+          style: pw.TextStyle(
+            fontSize: (line.size * scale).clamp(11, 44).toDouble(),
+            fontWeight: line.bold ? pw.FontWeight.bold : pw.FontWeight.normal,
+            color: line.bold ? (boldColor ?? color) : color,
+            height: 1.35,
+          ),
+        ),
+        pw.SizedBox(height: gap),
+      ],
+    ],
   );
 
-  static pw.Page _slidePage(SlideBlock slide, _Ctx c) => pw.Page(
+  static pw.Page _coverPage(CoverBlock cover, LogoBlock? logo, _Ctx c) {
+    final titles = _titleLines(cover);
+    final info = _infoLines(cover);
+    final white = pdf.PdfColors.white;
+    pw.Widget whiteLogos() => logo == null || logo.images.isEmpty
+        ? pw.SizedBox()
+        : pw.Container(
+            padding: const pw.EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+            decoration: pw.BoxDecoration(
+              color: white,
+              borderRadius: pw.BorderRadius.circular(12),
+            ),
+            child: _logoRow(logo, c, height: 66),
+          );
+
+    pw.Widget body;
+    switch (c.style.theme.cover) {
+      case AiCoverLook.centered:
+        body = pw.Stack(
+          children: [
+            pw.Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: pw.Container(height: 10, color: c.main),
+            ),
+            pw.Positioned(
+              top: 10,
+              left: 0,
+              right: 0,
+              child: pw.Container(height: 3, color: c.second),
+            ),
+            pw.Positioned(
+              bottom: 0,
+              left: 0,
+              right: 0,
+              child: pw.Container(height: 10, color: c.main),
+            ),
+            pw.Center(
+              child: pw.Padding(
+                padding: const pw.EdgeInsets.symmetric(horizontal: 56),
+                child: pw.Column(
+                  mainAxisSize: pw.MainAxisSize.min,
+                  children: [
+                    _logoRow(logo, c),
+                    if (logo != null && logo.images.isNotEmpty)
+                      pw.SizedBox(height: 26),
+                    _lines(titles, c, color: c.main, gap: 14),
+                    pw.Container(width: 120, height: 3, color: c.second),
+                    pw.SizedBox(height: 22),
+                    _lines(info, c, color: pdf.PdfColors.grey900, gap: 10),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        );
+      case AiCoverLook.band:
+        body = pw.Column(
+          crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+          children: [
+            pw.Container(
+              color: c.main,
+              height: 330,
+              padding: const pw.EdgeInsets.symmetric(horizontal: 48),
+              child: pw.Column(
+                mainAxisAlignment: pw.MainAxisAlignment.center,
+                children: [
+                  whiteLogos(),
+                  if (logo != null && logo.images.isNotEmpty)
+                    pw.SizedBox(height: 22),
+                  _lines(titles, c, color: white, gap: 12),
+                ],
+              ),
+            ),
+            pw.Container(height: 8, color: c.second),
+            pw.Expanded(
+              child: pw.Center(
+                child: pw.Padding(
+                  padding: const pw.EdgeInsets.symmetric(horizontal: 56),
+                  child: _lines(info, c, color: pdf.PdfColors.grey900, boldColor: c.main, gap: 12),
+                ),
+              ),
+            ),
+            pw.Container(height: 6, color: c.main),
+          ],
+        );
+      case AiCoverLook.side:
+        final ribbon = pw.Row(
+          children: [
+            pw.Container(width: 84, color: c.main),
+            pw.Container(width: 7, color: c.second),
+          ],
+        );
+        body = pw.Stack(
+          children: [
+            pw.Positioned(
+              top: 0,
+              bottom: 0,
+              left: c.style.rtl ? null : 0,
+              right: c.style.rtl ? 0 : null,
+              child: pw.SizedBox(width: 91, height: _pageHeight, child: ribbon),
+            ),
+            pw.Center(
+              child: pw.Padding(
+                padding: pw.EdgeInsets.fromLTRB(
+                  c.style.rtl ? 56 : 150,
+                  0,
+                  c.style.rtl ? 150 : 56,
+                  0,
+                ),
+                child: pw.Column(
+                  mainAxisSize: pw.MainAxisSize.min,
+                  children: [
+                    _logoRow(logo, c),
+                    if (logo != null && logo.images.isNotEmpty)
+                      pw.SizedBox(height: 24),
+                    _lines(titles, c, color: c.main, gap: 14),
+                    pw.Container(width: 90, height: 4, color: c.second),
+                    pw.SizedBox(height: 22),
+                    _lines(info, c, color: pdf.PdfColors.grey900, gap: 10),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        );
+      case AiCoverLook.framed:
+        body = pw.Padding(
+          padding: const pw.EdgeInsets.all(30),
+          child: pw.Container(
+            decoration: pw.BoxDecoration(
+              border: pw.Border.all(color: c.main, width: 3),
+            ),
+            padding: const pw.EdgeInsets.all(7),
+            child: pw.Container(
+              decoration: pw.BoxDecoration(
+                border: pw.Border.all(color: c.second, width: 0.9),
+              ),
+              child: pw.Center(
+                child: pw.Padding(
+                  padding: const pw.EdgeInsets.symmetric(horizontal: 44),
+                  child: pw.Column(
+                    mainAxisSize: pw.MainAxisSize.min,
+                    children: [
+                      _logoRow(logo, c),
+                      if (logo != null && logo.images.isNotEmpty)
+                        pw.SizedBox(height: 28),
+                      _lines(titles, c, color: c.main, gap: 14),
+                      pw.Row(
+                        mainAxisAlignment: pw.MainAxisAlignment.center,
+                        children: [
+                          pw.Container(width: 50, height: 1.4, color: c.second),
+                          pw.SizedBox(width: 8),
+                          pw.Container(
+                            width: 8,
+                            height: 8,
+                            decoration: pw.BoxDecoration(
+                              color: c.second,
+                              shape: pw.BoxShape.circle,
+                            ),
+                          ),
+                          pw.SizedBox(width: 8),
+                          pw.Container(width: 50, height: 1.4, color: c.second),
+                        ],
+                      ),
+                      pw.SizedBox(height: 24),
+                      _lines(info, c, color: pdf.PdfColors.grey900, gap: 10),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      case AiCoverLook.split:
+        body = pw.Column(
+          crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+          children: [
+            pw.Expanded(
+              flex: 11,
+              child: pw.Container(
+                color: c.main,
+                padding: const pw.EdgeInsets.symmetric(horizontal: 52),
+                child: pw.Column(
+                  mainAxisAlignment: pw.MainAxisAlignment.end,
+                  children: [
+                    whiteLogos(),
+                    if (logo != null && logo.images.isNotEmpty)
+                      pw.SizedBox(height: 26),
+                    _lines(titles, c, color: white, gap: 12),
+                    pw.SizedBox(height: 34),
+                  ],
+                ),
+              ),
+            ),
+            pw.Container(height: 12, color: c.second),
+            pw.Expanded(
+              flex: 9,
+              child: pw.Center(
+                child: pw.Padding(
+                  padding: const pw.EdgeInsets.symmetric(horizontal: 56),
+                  child: _lines(info, c, color: pdf.PdfColors.grey900, boldColor: c.main, gap: 12),
+                ),
+              ),
+            ),
+          ],
+        );
+    }
+    return pw.Page(
+      pageFormat: pdf.PdfPageFormat.a4,
+      margin: pw.EdgeInsets.zero,
+      textDirection: c.direction,
+      build: (_) => body,
+    );
+  }
+
+  // --------------------------------------------------------------- slide ----
+
+  static pw.Page _slidePage(SlideBlock slide, _Ctx c, int number) => pw.Page(
     pageFormat: pdf.PdfPageFormat.a4.landscape,
     margin: pw.EdgeInsets.zero,
     textDirection: c.direction,
@@ -103,7 +398,7 @@ class AiPdf {
       crossAxisAlignment: pw.CrossAxisAlignment.stretch,
       children: [
         pw.Container(
-          color: c.accent,
+          color: c.main,
           padding: const pw.EdgeInsets.symmetric(horizontal: 40, vertical: 26),
           child: pw.Text(
             slide.title,
@@ -115,6 +410,7 @@ class AiPdf {
             ),
           ),
         ),
+        pw.Container(height: 6, color: c.second),
         pw.Expanded(
           child: pw.Padding(
             padding: const pw.EdgeInsets.fromLTRB(48, 32, 48, 24),
@@ -130,23 +426,112 @@ class AiPdf {
             ),
           ),
         ),
+        pw.Padding(
+          padding: const pw.EdgeInsets.fromLTRB(40, 0, 40, 14),
+          child: pw.Align(
+            alignment: pw.Alignment.center,
+            child: pw.Text(
+              '$number',
+              style: pw.TextStyle(fontSize: 11, color: c.second),
+            ),
+          ),
+        ),
       ],
     ),
   );
 
-  static pw.Page _flowPage(List<AiBlock> blocks, _Ctx c) => pw.MultiPage(
-    pageFormat: pdf.PdfPageFormat.a4,
-    margin: const pw.EdgeInsets.fromLTRB(48, 48, 48, 52),
-    textDirection: c.direction,
-    footer: (context) => pw.Align(
-      alignment: pw.Alignment.center,
-      child: pw.Text(
-        '${context.pageNumber}',
-        style: const pw.TextStyle(fontSize: 9, color: pdf.PdfColors.grey600),
+  // ---------------------------------------------------------------- flow ----
+
+  static pw.Page _flowPage(List<pw.Widget> widgets, _Ctx c, int base) {
+    final margin = 48 * c.scaleMargin;
+    return pw.MultiPage(
+      pageFormat: pdf.PdfPageFormat.a4,
+      margin: pw.EdgeInsets.fromLTRB(margin, margin * 0.95, margin, margin * 1.05),
+      textDirection: c.direction,
+      // The default of 20 pages would reject any longer document.
+      maxPages: 1000,
+      header: c.style.theme.header
+          ? (context) => pw.Container(
+              padding: const pw.EdgeInsets.only(bottom: 5),
+              margin: const pw.EdgeInsets.only(bottom: 12),
+              decoration: pw.BoxDecoration(
+                border: pw.Border(
+                  bottom: pw.BorderSide(color: c.second, width: 1.1),
+                ),
+              ),
+              child: pw.Align(
+                alignment: pw.Alignment.centerLeft,
+                child: pw.Text(
+                  c.title,
+                  textDirection: c.direction,
+                  style: pw.TextStyle(fontSize: 9, color: c.mutedText),
+                ),
+              ),
+            )
+          : null,
+      footer: (context) => pw.Padding(
+        padding: const pw.EdgeInsets.only(top: 8),
+        child: pw.Row(
+          mainAxisAlignment: pw.MainAxisAlignment.center,
+          children: [
+            pw.Container(width: 18, height: 1, color: c.second),
+            pw.SizedBox(width: 6),
+            pw.Text(
+              '${context.pageNumber + base}',
+              style: pw.TextStyle(fontSize: 9.5, color: c.main),
+            ),
+            pw.SizedBox(width: 6),
+            pw.Container(width: 18, height: 1, color: c.second),
+          ],
+        ),
       ),
-    ),
-    build: (_) => [for (final b in blocks) ..._widgets(b, c)],
-  );
+      build: (_) => widgets,
+    );
+  }
+
+  /// The widgets of a run of blocks. Page breaks become [pw.NewPage]; a
+  /// break at the start, the end or doubled never produces an empty page.
+  static List<pw.Widget> _flowWidgets(List<AiBlock> blocks, _Ctx c) {
+    final parts = <Object?>[]; // null = page break
+    var i = 0;
+    while (i < blocks.length) {
+      final block = blocks[i];
+      if (block is PageBreakBlock) {
+        if (parts.isNotEmpty && parts.last != null) parts.add(null);
+        i++;
+        continue;
+      }
+      // Two small pictures in a row sit side by side.
+      if (block is ImageBlock && !c.safe && block.bytes != null) {
+        final next = i + 1 < blocks.length ? blocks[i + 1] : null;
+        if (next is ImageBlock &&
+            next.bytes != null &&
+            block.widthFraction <= 0.6 &&
+            next.widthFraction <= 0.6) {
+          parts.add(_pair(block, next, c));
+          i += 2;
+          continue;
+        }
+      }
+      final widgets = _widgets(block, c);
+      if (widgets.isNotEmpty) parts.add(widgets);
+      i++;
+    }
+    while (parts.isNotEmpty && parts.last == null) {
+      parts.removeLast();
+    }
+    final out = <pw.Widget>[];
+    for (final part in parts) {
+      if (part == null) {
+        out.add(pw.NewPage());
+      } else if (part is List<pw.Widget>) {
+        out.addAll(part);
+      } else if (part is pw.Widget) {
+        out.add(part);
+      }
+    }
+    return out;
+  }
 
   static pw.TextAlign _align(String align, _Ctx c) => switch (align) {
     'center' => pw.TextAlign.center,
@@ -161,14 +546,15 @@ class AiPdf {
     pw.TextAlign? align,
     pdf.PdfColor? color,
     bool bold = false,
+    pdf.PdfColor? boldColor,
   }) => pw.RichText(
     textDirection: c.direction,
     textAlign: align ?? _align('', c),
     text: pw.TextSpan(
       style: pw.TextStyle(
-        fontSize: size,
+        fontSize: size * c.density,
         height: 1.55,
-        color: color ?? pdf.PdfColors.black,
+        color: color ?? pdf.PdfColors.grey900,
         fontWeight: bold ? pw.FontWeight.bold : pw.FontWeight.normal,
       ),
       children: [
@@ -178,6 +564,12 @@ class AiPdf {
             style: pw.TextStyle(
               fontWeight: run.bold ? pw.FontWeight.bold : null,
               fontStyle: run.italic ? pw.FontStyle.italic : null,
+              color: run.bold && c.style.colors && color == null
+                  ? (boldColor ?? c.main)
+                  : null,
+              background: run.mark
+                  ? pw.BoxDecoration(color: c.mark)
+                  : null,
             ),
           ),
       ],
@@ -187,121 +579,278 @@ class AiPdf {
   static pw.Widget _bullet(
     String text,
     _Ctx c, {
-    String marker = '•',
+    String marker = '',
     double size = 13,
   }) => pw.Row(
     crossAxisAlignment: pw.CrossAxisAlignment.start,
     children: [
       pw.SizedBox(
-        width: 18,
-        child: pw.Text(
-          marker,
-          textDirection: c.direction,
-          style: pw.TextStyle(fontSize: size, color: c.accent),
-        ),
+        width: marker.isEmpty ? 16 : 22,
+        child: marker.isEmpty
+            ? pw.Padding(
+                padding: pw.EdgeInsets.only(top: size * c.density * 0.62),
+                child: pw.Container(
+                  width: 5.5,
+                  height: 5.5,
+                  decoration: pw.BoxDecoration(
+                    color: c.second,
+                    shape: c.style.theme.box == AiBoxLook.outline
+                        ? pw.BoxShape.rectangle
+                        : pw.BoxShape.circle,
+                  ),
+                ),
+              )
+            : pw.Text(
+                marker,
+                textDirection: c.direction,
+                style: pw.TextStyle(
+                  fontSize: size * c.density,
+                  color: c.main,
+                  fontWeight: pw.FontWeight.bold,
+                ),
+              ),
       ),
       pw.Expanded(child: _rich(text, c, size: size)),
     ],
   );
 
+  // ------------------------------------------------------------ headings ----
+
+  static pw.Widget _heading(HeadingBlock block, _Ctx c) {
+    final d = c.density;
+    final custom = c.style.colors && block.color != null
+        ? pdf.PdfColor.fromHex(block.color!)
+        : null;
+    if (block.level == 3) {
+      return pw.Padding(
+        padding: pw.EdgeInsets.only(top: 4 * d, bottom: 4 * d),
+        child: _rich(
+          block.text,
+          c,
+          size: 14.5,
+          bold: true,
+          color: custom ?? c.second,
+        ),
+      );
+    }
+    if (block.level == 2) {
+      return pw.Padding(
+        padding: pw.EdgeInsets.only(top: 6 * d, bottom: 5 * d),
+        child: pw.Row(
+          children: [
+            pw.Container(
+              width: 4,
+              height: 15 * d,
+              color: custom ?? c.second,
+              margin: const pw.EdgeInsets.only(left: 6, right: 6),
+            ),
+            pw.Expanded(
+              child: _rich(
+                block.text,
+                c,
+                size: 17,
+                bold: true,
+                color: custom ?? c.main,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    final color = custom ?? c.main;
+    final text = _rich(block.text, c, size: 22, bold: true, color: color);
+    pw.Border startBorder(pdf.PdfColor tone, double w) => c.style.rtl
+        ? pw.Border(right: pw.BorderSide(color: tone, width: w))
+        : pw.Border(left: pw.BorderSide(color: tone, width: w));
+    final top = pw.SizedBox(height: 10 * d);
+    switch (c.style.theme.heading) {
+      case AiHeadingLook.underline:
+        return pw.Column(
+          crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+          children: [
+            top,
+            text,
+            pw.SizedBox(height: 3),
+            pw.Row(
+              children: [
+                pw.Container(width: 56, height: 3.2, color: c.second),
+                pw.Expanded(
+                  child: pw.Container(height: 1, color: c.lineTint),
+                ),
+              ],
+            ),
+            pw.SizedBox(height: 8 * d),
+          ],
+        );
+      case AiHeadingLook.bar:
+        return pw.Column(
+          crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+          children: [
+            top,
+            pw.Container(
+              padding: const pw.EdgeInsets.symmetric(horizontal: 11, vertical: 3),
+              decoration: pw.BoxDecoration(
+                border: startBorder(c.second, 5),
+                color: c.soft,
+              ),
+              child: text,
+            ),
+            pw.SizedBox(height: 8 * d),
+          ],
+        );
+      case AiHeadingLook.band:
+        return pw.Column(
+          crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+          children: [
+            top,
+            pw.Container(
+              padding: const pw.EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: pw.BoxDecoration(
+                color: custom ?? c.main,
+                borderRadius: pw.BorderRadius.circular(5),
+              ),
+              child: _rich(
+                block.text,
+                c,
+                size: 20,
+                bold: true,
+                color: pdf.PdfColors.white,
+              ),
+            ),
+            pw.Container(height: 3, color: c.second, margin: const pw.EdgeInsets.only(top: 2)),
+            pw.SizedBox(height: 8 * d),
+          ],
+        );
+      case AiHeadingLook.centered:
+        return pw.Column(
+          crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+          children: [
+            top,
+            pw.Row(
+              children: [
+                pw.Expanded(child: pw.Container(height: 1.2, color: c.second)),
+                pw.Padding(
+                  padding: const pw.EdgeInsets.symmetric(horizontal: 12),
+                  child: _rich(
+                    block.text,
+                    c,
+                    size: 20,
+                    bold: true,
+                    color: color,
+                    align: pw.TextAlign.center,
+                  ),
+                ),
+                pw.Expanded(child: pw.Container(height: 1.2, color: c.second)),
+              ],
+            ),
+            pw.SizedBox(height: 8 * d),
+          ],
+        );
+      case AiHeadingLook.badge:
+        final number = ++c.sections;
+        return pw.Column(
+          crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+          children: [
+            top,
+            pw.Row(
+              crossAxisAlignment: pw.CrossAxisAlignment.center,
+              children: [
+                pw.Container(
+                  width: 30,
+                  height: 30,
+                  alignment: pw.Alignment.center,
+                  decoration: pw.BoxDecoration(
+                    color: c.second,
+                    shape: pw.BoxShape.circle,
+                  ),
+                  child: pw.Text(
+                    '$number',
+                    style: pw.TextStyle(
+                      fontSize: 14,
+                      fontWeight: pw.FontWeight.bold,
+                      color: pdf.PdfColors.white,
+                    ),
+                  ),
+                ),
+                pw.SizedBox(width: 10),
+                pw.Expanded(child: text),
+              ],
+            ),
+            pw.SizedBox(height: 8 * d),
+          ],
+        );
+    }
+  }
+
+  // -------------------------------------------------------------- blocks ----
+
   static List<pw.Widget> _widgets(AiBlock block, _Ctx c) {
+    final d = c.density;
     switch (block) {
       case MetaBlock() || PageBreakBlock() || CoverBlock() || SlideBlock():
         return const [];
+      case LogoBlock():
+        if (block.images.isEmpty || c.safe) return const [];
+        return [_logoRow(block, c, height: 58), pw.SizedBox(height: 12)];
       case HeadingBlock():
-        final size = switch (block.level) {
-          1 => 22.0,
-          2 => 17.0,
-          _ => 14.5,
-        };
-        return [
-          pw.SizedBox(height: block.level == 1 ? 8 : 4),
-          pw.Align(
-            alignment: c.style.rtl
-                ? pw.Alignment.centerRight
-                : pw.Alignment.centerLeft,
-            child: _rich(
-              block.text,
-              c,
-              size: size,
-              bold: true,
-              color: c.style.colors && block.color != null
-                  ? pdf.PdfColor.fromHex(block.color!)
-                  : c.accent,
-            ),
-          ),
-          pw.SizedBox(height: 5),
-        ];
+        return [_heading(block, c)];
       case ParagraphBlock():
         return [
-          _rich(block.text, c, align: _align(block.align, c)),
-          pw.SizedBox(height: 7),
+          _rich(
+            block.text,
+            c,
+            align: _align(block.align, c),
+            color: c.style.colors && block.color != null
+                ? pdf.PdfColor.fromHex(block.color!)
+                : null,
+          ),
+          pw.SizedBox(height: 7 * d),
         ];
       case ListBlock():
         return [
           for (var i = 0; i < block.items.length; i++)
             pw.Padding(
-              padding: const pw.EdgeInsets.only(bottom: 3),
+              padding: pw.EdgeInsets.only(bottom: 3.5 * d),
               child: _bullet(
                 block.items[i],
                 c,
-                marker: block.ordered ? '${i + 1}.' : '•',
+                marker: block.ordered ? '${i + 1}.' : '',
               ),
             ),
-          pw.SizedBox(height: 6),
+          pw.SizedBox(height: 6 * d),
         ];
       case TableBlock():
-        return [_table(block.toTableData(c.style), c), pw.SizedBox(height: 10)];
+        return [_table(block.toTableData(c.style), c), pw.SizedBox(height: 10 * d)];
       case BoxBlock():
-        return [
-          pw.Container(
-            width: double.infinity,
-            padding: const pw.EdgeInsets.all(10),
-            decoration: pw.BoxDecoration(
-              color: c.soft,
-              border: pw.Border(
-                right: c.style.rtl
-                    ? pw.BorderSide(color: c.accent, width: 3)
-                    : pw.BorderSide.none,
-                left: c.style.rtl
-                    ? pw.BorderSide.none
-                    : pw.BorderSide(color: c.accent, width: 3),
-              ),
-            ),
-            child: pw.Column(
-              crossAxisAlignment: pw.CrossAxisAlignment.start,
-              children: [
-                if (block.title.isNotEmpty)
-                  _rich(block.title, c, bold: true, color: c.accent),
-                _rich(block.text, c, size: 12.5),
-              ],
-            ),
-          ),
-          pw.SizedBox(height: 10),
-        ];
+        return [_box(block, c), pw.SizedBox(height: 10 * d)];
+      case StatsBlock():
+        if (c.safe) {
+          return [
+            for (final s in block.items)
+              _rich('${s.value}  ${s.label}', c, bold: true),
+          ];
+        }
+        return [_stats(block, c), pw.SizedBox(height: 10 * d)];
       case ImageBlock():
         final bytes = block.bytes;
-        if (bytes == null) return const [];
-        return _picture(bytes, block.caption, c);
+        if (bytes == null || c.safe) return const [];
+        return _picture(bytes, block.caption, c, block.widthFraction);
       case DiagramBlock():
         final bytes = block.bytes;
-        if (bytes == null) return const [];
+        if (bytes == null || c.safe) return const [];
         return [
           if (block.title.isNotEmpty)
-            pw.Center(child: _rich(block.title, c, bold: true)),
-          ..._picture(bytes, block.caption, c),
+            pw.Center(child: _rich(block.title, c, bold: true, color: c.main)),
+          pw.SizedBox(height: 4),
+          ..._picture(bytes, block.caption, c, 0.92),
         ];
       case SourcesBlock():
         return [
           pw.SizedBox(height: 6),
-          _rich(
-            c.style.rtl ? 'المصادر' : 'Sources',
+          _heading(
+            HeadingBlock(1, c.style.rtl ? 'المصادر' : 'Sources'),
             c,
-            size: 17,
-            bold: true,
-            color: c.accent,
           ),
-          pw.SizedBox(height: 4),
           for (var i = 0; i < block.items.length; i++)
             pw.Padding(
               padding: const pw.EdgeInsets.only(bottom: 3),
@@ -311,31 +860,228 @@ class AiPdf {
     }
   }
 
-  static List<pw.Widget> _picture(Uint8List bytes, String caption, _Ctx c) {
-    return [
-      pw.Center(
-        child: pw.ConstrainedBox(
-          constraints: const pw.BoxConstraints(maxHeight: 250),
-          child: pw.Image(pw.MemoryImage(bytes), fit: pw.BoxFit.contain),
-        ),
-      ),
-      if (caption.isNotEmpty)
-        pw.Padding(
-          padding: const pw.EdgeInsets.only(top: 4),
-          child: pw.Center(
-            child: pw.Text(
-              caption,
-              textDirection: c.direction,
-              style: pw.TextStyle(
-                fontSize: 10.5,
-                fontStyle: pw.FontStyle.italic,
-                color: pdf.PdfColors.grey700,
+  static pw.Widget _box(BoxBlock block, _Ctx c) {
+    final tone = AiColors.tone(
+      block.kind,
+      colors: c.style.colors,
+      accent: c.style.accent,
+      accent2: c.style.accent2,
+      custom: block.color,
+    );
+    final main = pdf.PdfColor.fromHex(tone.main);
+    final soft = pdf.PdfColor.fromHex(tone.soft);
+    final title = block.title.isNotEmpty
+        ? block.title
+        : boxKindLabel(block.kind, c.style.rtl);
+    if (c.safe) {
+      return pw.Column(
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        children: [
+          if (title.isNotEmpty) _rich(title, c, bold: true, color: main),
+          _rich(block.text, c, size: 12.5),
+        ],
+      );
+    }
+    final content = pw.Column(
+      crossAxisAlignment: pw.CrossAxisAlignment.start,
+      children: [
+        if (title.isNotEmpty) ...[
+          _rich(title, c, bold: true, color: main, size: 13.5),
+          pw.SizedBox(height: 2),
+        ],
+        _rich(block.text, c, size: 12.5),
+      ],
+    );
+    pw.Border startBorder(double w) => c.style.rtl
+        ? pw.Border(right: pw.BorderSide(color: main, width: w))
+        : pw.Border(left: pw.BorderSide(color: main, width: w));
+    switch (c.style.theme.box) {
+      case AiBoxLook.bar:
+        return pw.Container(
+          width: double.infinity,
+          padding: const pw.EdgeInsets.all(10),
+          decoration: pw.BoxDecoration(color: soft, border: startBorder(3.5)),
+          child: content,
+        );
+      case AiBoxLook.card:
+        return pw.Container(
+          width: double.infinity,
+          padding: const pw.EdgeInsets.all(11),
+          decoration: pw.BoxDecoration(
+            color: soft,
+            borderRadius: pw.BorderRadius.circular(9),
+          ),
+          child: content,
+        );
+      case AiBoxLook.outline:
+        return pw.Container(
+          width: double.infinity,
+          padding: const pw.EdgeInsets.all(10),
+          decoration: pw.BoxDecoration(
+            border: pw.Border.all(color: main, width: 1.2),
+            borderRadius: pw.BorderRadius.circular(6),
+          ),
+          child: content,
+        );
+      case AiBoxLook.tab:
+        return pw.Column(
+          crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+          children: [
+            if (title.isNotEmpty)
+              pw.Container(
+                padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                color: main,
+                child: _rich(
+                  title,
+                  c,
+                  bold: true,
+                  size: 13,
+                  color: pdf.PdfColor.fromHex(AiColors.onColor(tone.main)),
+                ),
+              ),
+            pw.Container(
+              padding: const pw.EdgeInsets.all(10),
+              decoration: pw.BoxDecoration(
+                color: soft,
+                border: pw.Border.all(color: main, width: 0.8),
+              ),
+              child: _rich(block.text, c, size: 12.5),
+            ),
+          ],
+        );
+    }
+  }
+
+  static pw.Widget _stats(StatsBlock block, _Ctx c) {
+    final tones = [c.style.accent, c.style.accent2, '#0F766E', '#B45309'];
+    return pw.Row(
+      crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+      children: [
+        for (var i = 0; i < block.items.length; i++)
+          pw.Expanded(
+            child: pw.Container(
+              margin: const pw.EdgeInsets.symmetric(horizontal: 4),
+              padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+              decoration: pw.BoxDecoration(
+                color: c.style.colors
+                    ? pdf.PdfColor.fromHex(AiColors.tint(tones[i % tones.length], 0.9))
+                    : c.soft,
+                borderRadius: pw.BorderRadius.circular(10),
+                border: pw.Border(
+                  top: pw.BorderSide(
+                    color: c.style.colors
+                        ? pdf.PdfColor.fromHex(tones[i % tones.length])
+                        : c.main,
+                    width: 3,
+                  ),
+                ),
+              ),
+              child: pw.Column(
+                mainAxisSize: pw.MainAxisSize.min,
+                children: [
+                  pw.Text(
+                    block.items[i].value,
+                    textAlign: pw.TextAlign.center,
+                    textDirection: c.direction,
+                    style: pw.TextStyle(
+                      fontSize: 24 * c.density,
+                      fontWeight: pw.FontWeight.bold,
+                      color: c.style.colors
+                          ? pdf.PdfColor.fromHex(tones[i % tones.length])
+                          : c.main,
+                    ),
+                  ),
+                  pw.SizedBox(height: 3),
+                  pw.Text(
+                    block.items[i].label,
+                    textAlign: pw.TextAlign.center,
+                    textDirection: c.direction,
+                    style: pw.TextStyle(
+                      fontSize: 11 * c.density,
+                      color: pdf.PdfColors.grey700,
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
+      ],
+    );
+  }
+
+  static double get _contentWidth => _pageWidth - 96;
+
+  static pw.Widget _frame(Uint8List bytes, double width, _Ctx c) =>
+      pw.Container(
+        width: width,
+        decoration: pw.BoxDecoration(
+          borderRadius: pw.BorderRadius.circular(7),
+          border: pw.Border.all(color: c.lineTint, width: 0.8),
         ),
-      pw.SizedBox(height: 10),
-    ];
+        child: pw.ClipRRect(
+          horizontalRadius: 7,
+          verticalRadius: 7,
+          child: pw.ConstrainedBox(
+            constraints: pw.BoxConstraints(maxHeight: 300 * c.density),
+            child: pw.Image(pw.MemoryImage(bytes), fit: pw.BoxFit.contain),
+          ),
+        ),
+      );
+
+  static pw.Widget _caption(String caption, _Ctx c) => pw.Padding(
+    padding: const pw.EdgeInsets.only(top: 4),
+    child: pw.Text(
+      caption,
+      textAlign: pw.TextAlign.center,
+      textDirection: c.direction,
+      style: pw.TextStyle(
+        fontSize: 10.5,
+        fontStyle: pw.FontStyle.italic,
+        color: pdf.PdfColors.grey700,
+      ),
+    ),
+  );
+
+  static List<pw.Widget> _picture(
+    Uint8List bytes,
+    String caption,
+    _Ctx c,
+    double fraction,
+  ) => [
+    pw.Center(
+      child: pw.Column(
+        mainAxisSize: pw.MainAxisSize.min,
+        children: [
+          _frame(bytes, _contentWidth * fraction, c),
+          if (caption.isNotEmpty)
+            pw.SizedBox(
+              width: _contentWidth * fraction,
+              child: _caption(caption, c),
+            ),
+        ],
+      ),
+    ),
+    pw.SizedBox(height: 10 * c.density),
+  ];
+
+  static pw.Widget _pair(ImageBlock a, ImageBlock b, _Ctx c) {
+    final width = _contentWidth * 0.48;
+    pw.Widget one(ImageBlock block) => pw.Column(
+      mainAxisSize: pw.MainAxisSize.min,
+      children: [
+        _frame(block.bytes!, width, c),
+        if (block.caption.isNotEmpty)
+          pw.SizedBox(width: width, child: _caption(block.caption, c)),
+      ],
+    );
+    return pw.Padding(
+      padding: pw.EdgeInsets.only(bottom: 10 * c.density),
+      child: pw.Row(
+        mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        children: [one(a), one(b)],
+      ),
+    );
   }
 
   static pw.Widget _table(TableData data, _Ctx c) {
@@ -358,8 +1104,18 @@ class AiPdf {
       'right' => pw.Alignment.centerRight,
       _ => c.style.rtl ? pw.Alignment.centerRight : pw.Alignment.centerLeft,
     };
+    final line = pdf.PdfColor.fromHex(
+      c.style.colors ? AiColors.tint(c.style.accent, 0.55) : '#CBD5E1',
+    );
+    final border = c.style.theme.gridTable
+        ? pw.TableBorder.all(color: line, width: 0.7)
+        : pw.TableBorder(
+            top: pw.BorderSide(color: line, width: 0.7),
+            bottom: pw.BorderSide(color: line, width: 0.7),
+            horizontalInside: pw.BorderSide(color: line, width: 0.5),
+          );
     return pw.Table(
-      border: pw.TableBorder.all(color: pdf.PdfColors.blueGrey200, width: 0.6),
+      border: border,
       columnWidths: weights,
       children: [
         for (var r = 0; r < data.rows.length; r++)
@@ -372,20 +1128,20 @@ class AiPdf {
                   color: data.rows[r][index].background == null
                       ? null
                       : pdf.PdfColor.fromHex(data.rows[r][index].background!),
-                  padding: const pw.EdgeInsets.symmetric(
+                  padding: pw.EdgeInsets.symmetric(
                     horizontal: 6,
-                    vertical: 5,
+                    vertical: 5 * c.density,
                   ),
                   child: pw.Text(
                     data.rows[r][index].shown,
                     textDirection: c.direction,
                     style: pw.TextStyle(
-                      fontSize: 11.5,
+                      fontSize: 11.5 * c.density,
                       fontWeight: data.rows[r][index].bold
                           ? pw.FontWeight.bold
                           : pw.FontWeight.normal,
                       color: data.rows[r][index].foreground == null
-                          ? pdf.PdfColors.black
+                          ? pdf.PdfColors.grey900
                           : pdf.PdfColor.fromHex(
                               data.rows[r][index].foreground!,
                             ),
@@ -400,9 +1156,44 @@ class AiPdf {
 }
 
 class _Ctx {
-  const _Ctx(this.style, this.direction, this.accent, this.soft);
+  _Ctx(this.style, this.direction, this.title, this.density, this.safe)
+    : main = pdf.PdfColor.fromHex(style.main),
+      second = pdf.PdfColor.fromHex(style.second),
+      soft = pdf.PdfColor.fromHex(style.soft),
+      lineTint = pdf.PdfColor.fromHex(
+        style.colors ? AiColors.tint(style.accent, 0.6) : '#CBD5E1',
+      ),
+      mark = pdf.PdfColor.fromHex(
+        style.colors ? AiColors.tint(style.accent2, 0.62) : '#E5E7EB',
+      ),
+      mutedText = pdf.PdfColors.grey600;
+
   final AiStyle style;
   final pw.TextDirection direction;
-  final pdf.PdfColor accent;
+  final String title;
+  final double density;
+
+  /// Plain layout used when the decorated one could not be built.
+  final bool safe;
+  final pdf.PdfColor main;
+  final pdf.PdfColor second;
   final pdf.PdfColor soft;
+  final pdf.PdfColor lineTint;
+  final pdf.PdfColor mark;
+  final pdf.PdfColor mutedText;
+
+  /// Counter for numbered level-1 headings.
+  int sections = 0;
+
+  double get scaleMargin => density < 1 ? 0.85 + 0.15 * density : 1;
+
+  /// True when the logo at [index] is followed by a cover page.
+  bool logoNext(List<AiBlock> blocks, int index) {
+    for (var j = index + 1; j < blocks.length; j++) {
+      final b = blocks[j];
+      if (b is MetaBlock) continue;
+      return b is CoverBlock;
+    }
+    return false;
+  }
 }
