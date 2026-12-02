@@ -43,7 +43,10 @@ void main() {
     test('presets differ in look and in colour', () {
       expect(AiTheme.presets.map((t) => t.id).toSet().length, 8);
       expect(AiTheme.presets.map((t) => t.accent).toSet().length, 8);
-      expect(AiTheme.presets.map((t) => t.heading).toSet().length, greaterThan(3));
+      expect(
+        AiTheme.presets.map((t) => t.heading).toSet().length,
+        greaterThan(3),
+      );
       expect(AiTheme.catalogue, contains('modern'));
     });
 
@@ -53,10 +56,25 @@ void main() {
       expect(AiColors.onColor('#FFFFFF'), '#111827');
       expect(AiColors.onColor('#1E3A8A'), '#FFFFFF');
       expect(AiColors.distance('#000000', '#000000'), 0);
-      final plain = AiColors.tone('tip', colors: false, accent: '#111111', accent2: '#222222');
+      final plain = AiColors.tone(
+        'tip',
+        colors: false,
+        accent: '#111111',
+        accent2: '#222222',
+      );
       expect(plain.main, AiColors.greyMain);
-      final tip = AiColors.tone('tip', colors: true, accent: '#111111', accent2: '#222222');
-      final warn = AiColors.tone('warn', colors: true, accent: '#111111', accent2: '#222222');
+      final tip = AiColors.tone(
+        'tip',
+        colors: true,
+        accent: '#111111',
+        accent2: '#222222',
+      );
+      final warn = AiColors.tone(
+        'warn',
+        colors: true,
+        accent: '#111111',
+        accent2: '#222222',
+      );
       expect(tip.main, isNot(warn.main));
     });
   });
@@ -65,7 +83,9 @@ void main() {
     test('stats, logo, box kinds and theme are parsed', () {
       final blocks = longDocument(1);
       expect(blocks.whereType<StatsBlock>().single.items.single.value, '85%');
-      expect(blocks.whereType<LogoBlock>().single.names, ['Ain Shams University']);
+      expect(blocks.whereType<LogoBlock>().single.names, [
+        'Ain Shams University',
+      ]);
       expect(blocks.whereType<BoxBlock>().single.kind, 'tip');
       final info = AiDocumentInfo.of(blocks, fallback: const AiStyle());
       expect(info.themeId, 'modern');
@@ -83,7 +103,11 @@ void main() {
       final sections = AiSection.parse(
         jsonEncode({
           'sections': [
-            {'title': 'أ', 'pages': 2, 'points': ['x', 'y']},
+            {
+              'title': 'أ',
+              'pages': 2,
+              'points': ['x', 'y'],
+            },
             {'title': 'ب', 'pages': 2, 'points': <String>[]},
             {'title': 'ج', 'pages': 2},
           ],

@@ -282,14 +282,14 @@ void main() {
       expect(s.blocks.whereType<ParagraphBlock>().single.text, 'خلاصة الملف');
       expect(bodies.single, contains('لخّص الملف بالكامل'));
       expect(bodies.single, contains('نص الملف الأصلي كامل'));
-      expect(bodies.single, isNot(contains('HELPER ANSWER')));
+      expect(bodies.single, isNot(contains('HELPER ANSWER (')));
     });
 
     test('the helper chat answer is passed to the writing model', () async {
       final s = session(helper: _Helper('معلومات من الشات'));
       await s.start();
       expect(s.phase, AiPhase.done);
-      expect(bodies.single, contains('HELPER ANSWER'));
+      expect(bodies.single, contains('HELPER ANSWER ('));
       expect(bodies.single, contains('معلومات من الشات'));
     });
 
@@ -298,7 +298,7 @@ void main() {
       await s.start();
       expect(s.phase, AiPhase.done);
       expect(s.helperError, isNotNull);
-      expect(bodies.single, isNot(contains('HELPER ANSWER')));
+      expect(bodies.single, isNot(contains('HELPER ANSWER (')));
     });
   });
 }

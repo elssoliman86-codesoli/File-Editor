@@ -27,3 +27,4 @@ jobs:
           echo "FMT-LINES: $(wc -l < /tmp/fmt.diff)"
           sed 's/^/FMT| /' /tmp/fmt.diff
 # run 2
+# run 3
