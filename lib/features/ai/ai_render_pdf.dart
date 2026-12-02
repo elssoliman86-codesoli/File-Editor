@@ -738,25 +738,29 @@ class AiPdf {
                     ? pw.Alignment.topRight
                     : pw.Alignment.topLeft,
                 child: pw.Padding(
-                padding: pw.EdgeInsets.only(top: size * c.density * 0.6),
-                child: c.sheet
-                    // A diamond, drawn rather than typed so it never depends
-                    // on the font.
-                    ? pw.Transform.rotate(
-                        angle: 0.785398,
-                        child: pw.Container(width: 6, height: 6, color: c.main),
-                      )
-                    : pw.Container(
-                        width: 5.5,
-                        height: 5.5,
-                        decoration: pw.BoxDecoration(
-                          color: c.plain ? pdf.PdfColors.grey800 : c.second,
-                          shape: c.style.theme.box == AiBoxLook.outline
-                              ? pw.BoxShape.rectangle
-                              : pw.BoxShape.circle,
+                  padding: pw.EdgeInsets.only(top: size * c.density * 0.6),
+                  child: c.sheet
+                      // A diamond, drawn rather than typed so it never depends
+                      // on the font.
+                      ? pw.Transform.rotate(
+                          angle: 0.785398,
+                          child: pw.Container(
+                            width: 6,
+                            height: 6,
+                            color: c.main,
+                          ),
+                        )
+                      : pw.Container(
+                          width: 5.5,
+                          height: 5.5,
+                          decoration: pw.BoxDecoration(
+                            color: c.plain ? pdf.PdfColors.grey800 : c.second,
+                            shape: c.style.theme.box == AiBoxLook.outline
+                                ? pw.BoxShape.rectangle
+                                : pw.BoxShape.circle,
+                          ),
                         ),
-                      ),
-              ),
+                ),
               )
             : pw.Text(
                 marker,

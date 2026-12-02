@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Study-sheet design ("study" theme)**, modelled on printed study notes: tinted page with a red/blue striped frame, dark banner headings with yellow text, red-outlined chapter boxes with a dark label, diamond bullets, key terms in rotating colours, blue-bordered tables with a coloured header and first column, page number in a badge. It is used when colours are on and the document is study material.
+- **Black and white is really plain**: no frames, bands, cards, fills or coloured text — just headings, paragraphs, lists and simple tables.
+- **Web chat reply capture**: reads the reply even on sites whose page structure is unknown, waits for thinking models, tolerates page reloads while signing in; the research question now carries your request word for word, the attached material and a request for picture links.
+- **Fewer "try again" errors**: busy-server and dropped-connection errors are retried automatically (2, 5 and 12 seconds), and a failed planning step no longer stops the document.
+- Fixed: documents containing number cards silently fell back to a plain layout; page numbers after a cover were off.
 - **Designs that differ**: eight themes (classic, modern, academic, bold, soft, ocean, forest, sunset) with their own cover, heading, callout and table styles; the model picks one per document and two matching colours, so files no longer look alike.
 - **Colour is more than the title**: coloured callout kinds (definition, tip, warning, example, success…), highlighted key terms, big-number cards, zebra tables, themed covers and running headers.
 - **Exact page count**: the PDF is measured after rendering; missing pages are written by the model and the line density is tuned to land on the requested number, with no blank pages. Very long documents (hundreds of pages) are planned as an outline and written section by section.
