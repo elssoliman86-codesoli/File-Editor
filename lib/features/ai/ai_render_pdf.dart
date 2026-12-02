@@ -1304,12 +1304,15 @@ class AiPdf {
       );
     }
     final tones = [c.style.accent, c.style.accent2, '#0F766E', '#B45309'];
+    // Not CrossAxisAlignment.stretch: a stretched row has no height limit
+    // inside a flowing page and the whole page build would be rejected.
     return pw.Row(
-      crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+      crossAxisAlignment: pw.CrossAxisAlignment.start,
       children: [
         for (var i = 0; i < block.items.length; i++)
           pw.Expanded(
             child: pw.Container(
+              constraints: const pw.BoxConstraints(minHeight: 66),
               margin: const pw.EdgeInsets.symmetric(horizontal: 4),
               padding: const pw.EdgeInsets.symmetric(
                 horizontal: 8,

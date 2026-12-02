@@ -39,3 +39,4 @@ jobs:
           sed 's/^/FMT| /' /tmp/fmt.diff
 # run b
 # run c
+# run d
