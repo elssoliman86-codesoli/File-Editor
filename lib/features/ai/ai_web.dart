@@ -333,8 +333,9 @@ class AiWeb {
     final list = (claims?['claims'] as Map?)?['P154'];
     if (list is! List) return null;
     for (final claim in list) {
-      final value = (((claim as Map?)?['mainsnak'] as Map?)?['datavalue']
-          as Map?)?['value'];
+      final value =
+          (((claim as Map?)?['mainsnak'] as Map?)?['datavalue']
+              as Map?)?['value'];
       if (value is String && value.trim().isNotEmpty) {
         return value.trim().replaceAll(' ', '_');
       }

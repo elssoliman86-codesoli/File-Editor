@@ -123,18 +123,14 @@ class AiBlockView extends StatelessWidget {
                               ? _accent.withAlpha(style.colors ? 18 : 0)
                               : null),
                     borderRadius: BorderRadius.circular(banded ? 8 : 0),
-                    border:
-                        style.theme.heading == AiHeadingLook.bar
+                    border: style.theme.heading == AiHeadingLook.bar
                         ? BorderDirectional(
                             start: BorderSide(color: _second, width: 5),
                           )
                         : (banded
                               ? null
                               : Border(
-                                  bottom: BorderSide(
-                                    color: _second,
-                                    width: 2,
-                                  ),
+                                  bottom: BorderSide(color: _second, width: 2),
                                 )),
                   ),
                   child: heading,
@@ -190,12 +186,7 @@ class AiBlockView extends StatelessWidget {
         );
       case TableBlock():
         return _table(block as TableBlock);
-      case BoxBlock(
-        :final title,
-        :final text,
-        :final color,
-        :final kind,
-      ):
+      case BoxBlock(:final title, :final text, :final color, :final kind):
         final palette = AiColors.tone(
           kind,
           colors: style.colors,
@@ -254,9 +245,7 @@ class AiBlockView extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 21,
                             fontWeight: FontWeight.w800,
-                            color: style.colors
-                                ? _color(tones[i % 4])
-                                : _ink,
+                            color: style.colors ? _color(tones[i % 4]) : _ink,
                           ),
                         ),
                         Text(
@@ -383,18 +372,22 @@ class AiBlockView extends StatelessWidget {
           FractionallySizedBox(
             widthFactor: fraction,
             child: ClipRRect(
-            borderRadius: BorderRadius.circular(10),
-            child: bytes == null
-                ? Container(
-                    height: 120,
-                    width: double.infinity,
-                    color: const Color(0xFFF1F5F9),
-                    child: Icon(icon, size: 36, color: const Color(0xFF94A3B8)),
-                  )
-                : ConstrainedBox(
-                    constraints: const BoxConstraints(maxHeight: 230),
-                    child: Image.memory(bytes, fit: BoxFit.contain),
-                  ),
+              borderRadius: BorderRadius.circular(10),
+              child: bytes == null
+                  ? Container(
+                      height: 120,
+                      width: double.infinity,
+                      color: const Color(0xFFF1F5F9),
+                      child: Icon(
+                        icon,
+                        size: 36,
+                        color: const Color(0xFF94A3B8),
+                      ),
+                    )
+                  : ConstrainedBox(
+                      constraints: const BoxConstraints(maxHeight: 230),
+                      child: Image.memory(bytes, fit: BoxFit.contain),
+                    ),
             ),
           ),
           if (caption.isNotEmpty)

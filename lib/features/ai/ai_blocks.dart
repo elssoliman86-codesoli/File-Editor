@@ -31,8 +31,7 @@ class AiStyle {
   String get second => colors ? accent2 : '#64748B';
 
   /// A very light tint of [main] for backgrounds.
-  String get soft =>
-      colors ? AiColors.tint(accent, 0.92) : AiColors.greySoft;
+  String get soft => colors ? AiColors.tint(accent, 0.92) : AiColors.greySoft;
 
   AiStyle copyWith({
     bool? colors,
@@ -366,12 +365,8 @@ class TableBlock extends AiBlock {
   TableData toTableData(AiStyle style) {
     final cols = columns;
     final accent = style.colors ? (headerColor ?? style.accent) : '#334155';
-    final zebraTone = style.colors
-        ? AiColors.tint(accent, 0.94)
-        : '#F3F6FC';
-    final totalTone = style.colors
-        ? AiColors.tint(accent, 0.84)
-        : '#E8EEFB';
+    final zebraTone = style.colors ? AiColors.tint(accent, 0.94) : '#F3F6FC';
+    final totalTone = style.colors ? AiColors.tint(accent, 0.84) : '#E8EEFB';
     String? alignOf(int c) {
       final a = c < align.length ? align[c] : '';
       return switch (a) {

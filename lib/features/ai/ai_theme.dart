@@ -90,7 +90,8 @@ class AiTheme {
 
   static const soft = AiTheme(
     id: 'soft',
-    title: 'violet and pink, numbered badges, rounded cards (education, creative)',
+    title:
+        'violet and pink, numbered badges, rounded cards (education, creative)',
     accent: '#6D28D9',
     accent2: '#EC4899',
     heading: AiHeadingLook.badge,

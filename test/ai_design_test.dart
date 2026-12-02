@@ -84,7 +84,7 @@ void main() {
         jsonEncode({
           'sections': [
             {'title': 'أ', 'pages': 2, 'points': ['x', 'y']},
-            {'title': 'ب', 'pages': 2, 'points': []},
+            {'title': 'ب', 'pages': 2, 'points': <String>[]},
             {'title': 'ج', 'pages': 2},
           ],
         }),
@@ -131,7 +131,7 @@ void main() {
         },
       });
       expect(name, 'Ain_Shams_University_logo.png');
-      expect(AiWeb.logoFileName({'claims': {}}), isNull);
+      expect(AiWeb.logoFileName({'claims': <String, dynamic>{}}), isNull);
     });
   });
 

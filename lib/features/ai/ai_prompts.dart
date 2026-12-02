@@ -81,7 +81,8 @@ Rules (strict):
 - letter / cv: standard professional layout for that document type, compact, single or two pages.
 ''';
 
-  static const _design = r'''Design (this is what makes a file look professional, so apply it):
+  static const _design =
+      r'''Design (this is what makes a file look professional, so apply it):
 - Choose "theme" in the meta line from this list, matching the subject, and never default to the same one:
 %THEMES%
 - Every document must look different from the previous ones: vary the theme, the two colours, the box kinds and where pictures and diagrams sit. Do not give every section the same shape (heading, paragraph, list): mix paragraphs, a table, a box, a stats row, a picture or a diagram in a rhythm, but keep it orderly.

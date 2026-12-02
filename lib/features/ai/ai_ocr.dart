@@ -39,7 +39,7 @@ Rules:
             AiMessage(
               'user',
               'Transcribe these ${chunk.length} page(s). The first picture is '
-              'page ${start + 1}.',
+                  'page ${start + 1}.',
               images: chunk,
             ),
           ],

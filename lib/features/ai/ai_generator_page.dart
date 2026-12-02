@@ -110,9 +110,7 @@ class _AiGeneratorPageState extends ConsumerState<AiGeneratorPage> {
         _session.helperError != null &&
         !_helperNoticeShown) {
       _helperNoticeShown = true;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(
+      ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           duration: const Duration(seconds: 7),
           content: Text(

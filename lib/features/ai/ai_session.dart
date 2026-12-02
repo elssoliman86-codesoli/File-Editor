@@ -180,9 +180,7 @@ class AiSession extends ChangeNotifier {
       if (_cancelled) return;
       final helped = helper == null
           ? ''
-          : await _askHelper(
-              planner.helperQuestion(_req, analysis, _answers),
-            );
+          : await _askHelper(planner.helperQuestion(_req, analysis, _answers));
       if (_cancelled) return;
       _helperImages = AiWeb.imageLinks(helped);
       _set(AiPhase.writing);
@@ -384,11 +382,7 @@ class AiSession extends ChangeNotifier {
     var bestPages = current.pages;
     for (final density in candidates) {
       if (_cancelled) break;
-      final trial = await AiPdf.buildWithPages(
-        blocks,
-        style,
-        density: density,
-      );
+      final trial = await AiPdf.buildWithPages(blocks, style, density: density);
       if ((trial.pages - target).abs() < (bestPages - target).abs()) {
         best = density;
         bestPages = trial.pages;

@@ -327,7 +327,7 @@ class AiWebChatBridge implements AiHelper {
     //    keep waiting while the user signs in inside the view.
     var hasInput = await _waitForInput(inputWait);
     if (!hasInput) {
-      status.value = 'aiWebLogin';
+      status.value = 'aiWebNeedLogin';
       hasInput = await _waitForInput(loginWait);
     }
     if (!hasInput) {

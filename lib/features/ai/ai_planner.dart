@@ -119,7 +119,10 @@ class AiSection {
         if (item is! Map) continue;
         final title = '${item['title'] ?? ''}'.trim();
         if (title.isEmpty) continue;
-        final pages = (num.tryParse('${item['pages']}') ?? 1).round().clamp(1, 6);
+        final pages = (num.tryParse('${item['pages']}') ?? 1).round().clamp(
+          1,
+          6,
+        );
         final points = item['points'];
         out.add(
           AiSection(title, pages, [
@@ -337,7 +340,13 @@ class AiPlanner {
   /// Pages from which a document is planned and written section by section.
   static const bigDocumentPages = 12;
 
-  static const _bigTypes = {'assignment', 'research', 'report', 'notes', 'other'};
+  static const _bigTypes = {
+    'assignment',
+    'research',
+    'report',
+    'notes',
+    'other',
+  };
 
   /// Document types that start with a cover page (it counts as page 1).
   static bool hasCover(String docType) =>
@@ -402,13 +411,17 @@ class AiPlanner {
     final bodyPages = request.pages - (hasCover(analysis.docType) ? 1 : 0);
     List<AiSection> sections;
     try {
-      final text = await client.chat([
-        const AiMessage('system', AiPrompts.outlineSystem),
-        AiMessage(
-          'user',
-          AiPrompts.outlineUser(baseUser: base, bodyPages: bodyPages),
-        ),
-      ], temperature: 0.3, maxTokens: 4000);
+      final text = await client.chat(
+        [
+          const AiMessage('system', AiPrompts.outlineSystem),
+          AiMessage(
+            'user',
+            AiPrompts.outlineUser(baseUser: base, bodyPages: bodyPages),
+          ),
+        ],
+        temperature: 0.3,
+        maxTokens: 4000,
+      );
       sections = AiSection.parse(text, bodyPages);
     } on AiException {
       sections = const [];
@@ -420,9 +433,7 @@ class AiPlanner {
       ], maxTokens: 12000);
       return;
     }
-    final titles = [
-      for (final s in sections) '${s.title} (${s.pages})',
-    ];
+    final titles = [for (final s in sections) '${s.title} (${s.pages})'];
     final written = <String>[];
     var lastParagraph = '';
     for (var i = 0; i < sections.length; i++) {

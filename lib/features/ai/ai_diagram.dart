@@ -177,7 +177,9 @@ class _Canvas {
     canvas.drawRRect(
       rrect,
       Paint()
-        ..color = solid ? b.color : Color.lerp(b.color, const Color(0xFFFFFFFF), 0.88)!,
+        ..color = solid
+            ? b.color
+            : Color.lerp(b.color, const Color(0xFFFFFFFF), 0.88)!,
     );
     if (!solid) {
       canvas.drawRRect(
@@ -255,7 +257,12 @@ class _Canvas {
       final my = (from.dy + to.dy) / 2;
       path.cubicTo(from.dx, my, to.dx, my, to.dx, to.dy);
       canvas.drawPath(path, _line(color));
-      _arrowHead(canvas, to, to.dy >= from.dy ? math.pi / 2 : -math.pi / 2, color);
+      _arrowHead(
+        canvas,
+        to,
+        to.dy >= from.dy ? math.pi / 2 : -math.pi / 2,
+        color,
+      );
     } else {
       final mx = (from.dx + to.dx) / 2;
       path.cubicTo(mx, from.dy, mx, to.dy, to.dx, to.dy);
@@ -286,17 +293,26 @@ class _Canvas {
     };
     var y = pad;
     for (final layer in layers) {
-      final sizes = [for (final n in layer) _boxSize(boxes[n]!, minW: math.min(150, boxMax))];
+      final sizes = [
+        for (final n in layer) _boxSize(boxes[n]!, minW: math.min(150, boxMax)),
+      ];
       final rowHeight = sizes.fold<double>(0, (m, s) => math.max(m, s.height));
       final total =
           sizes.fold<double>(0, (sum, s) => sum + s.width) +
           hGap * (layer.length - 1);
       var x = (width - total) / 2;
-      final order = rtl ? [for (var i = layer.length - 1; i >= 0; i--) i] : [for (var i = 0; i < layer.length; i++) i];
+      final order = rtl
+          ? [for (var i = layer.length - 1; i >= 0; i--) i]
+          : [for (var i = 0; i < layer.length; i++) i];
       for (final k in order) {
         final n = layer[k];
         final size = sizes[k];
-        boxes[n]!.rect = Rect.fromLTWH(x, y + (rowHeight - size.height) / 2, size.width, size.height);
+        boxes[n]!.rect = Rect.fromLTWH(
+          x,
+          y + (rowHeight - size.height) / 2,
+          size.width,
+          size.height,
+        );
         x += size.width + hGap;
       }
       y += rowHeight + vGap;
@@ -373,7 +389,8 @@ class _Canvas {
         place(k, d + 1);
       }
       final placed = kids.where(seen.contains).toList();
-      slot[n] = placed.map((k) => slot[k]).reduce((a, b) => a + b) / placed.length;
+      slot[n] =
+          placed.map((k) => slot[k]).reduce((a, b) => a + b) / placed.length;
     }
 
     for (final r in roots) {
@@ -389,7 +406,8 @@ class _Canvas {
     final cell = (width - pad * 2) / slots;
     final boxMax = math.min(280.0, math.max(110.0, cell - 16));
     final boxes = <int, _Box>{
-      for (var i = 0; i < nodes.length; i++) i: _box(nodes[i], _color(depth[i]), boxMax, size: slots > 4 ? 20 : 23),
+      for (var i = 0; i < nodes.length; i++)
+        i: _box(nodes[i], _color(depth[i]), boxMax, size: slots > 4 ? 20 : 23),
     };
     final rowHeights = List<double>.filled(levels, 0);
     for (var i = 0; i < nodes.length; i++) {
@@ -425,7 +443,12 @@ class _Canvas {
             ..lineTo(b.rect.topCenter.dx, midY)
             ..lineTo(b.rect.topCenter.dx, b.rect.top - 2);
           canvas.drawPath(path, _line(a.color));
-          _arrowHead(canvas, Offset(b.rect.topCenter.dx, b.rect.top), math.pi / 2, a.color);
+          _arrowHead(
+            canvas,
+            Offset(b.rect.topCenter.dx, b.rect.top),
+            math.pi / 2,
+            a.color,
+          );
         }
       }
       for (var i = 0; i < nodes.length; i++) {
@@ -527,7 +550,11 @@ class _Canvas {
         ..color = const Color(0xFFCBD5E1)
         ..strokeWidth = 6
         ..strokeCap = StrokeCap.round;
-      canvas.drawLine(Offset(pad / 2, lineY), Offset(width - pad / 2, lineY), axis);
+      canvas.drawLine(
+        Offset(pad / 2, lineY),
+        Offset(width - pad / 2, lineY),
+        axis,
+      );
       for (var i = 0; i < n; i++) {
         final cx = pad + step * (i + 0.5);
         final x = rtl ? width - cx : cx;
@@ -549,8 +576,17 @@ class _Canvas {
             ..style = PaintingStyle.stroke
             ..strokeWidth = 4,
         );
-        final number = _text('${i + 1}', maxWidth: 40, size: 17, color: const Color(0xFFFFFFFF), lines: 1);
-        number.paint(canvas, Offset(x - number.width / 2, lineY - number.height / 2));
+        final number = _text(
+          '${i + 1}',
+          maxWidth: 40,
+          size: 17,
+          color: const Color(0xFFFFFFFF),
+          lines: 1,
+        );
+        number.paint(
+          canvas,
+          Offset(x - number.width / 2, lineY - number.height / 2),
+        );
         _drawBox(canvas, card);
       }
     });
@@ -565,14 +601,19 @@ class _Canvas {
     final boxMax = math.min(250.0, width * 0.25);
     final hub = _box(nodes.first, _color(0), 260, size: 27);
     final hubSize = _boxSize(hub, minW: 190, minH: 90);
-    hub.rect = Rect.fromCenter(center: center, width: hubSize.width, height: hubSize.height);
+    hub.rect = Rect.fromCenter(
+      center: center,
+      width: hubSize.width,
+      height: hubSize.height,
+    );
     final rest = <_Box>[];
     final others = n - 1;
     final rx = width * 0.36;
     final ry = height * 0.37;
     for (var i = 0; i < others; i++) {
       final box = _box(nodes[i + 1], _color(i + 1), boxMax, size: 21);
-      final turn = (rtl ? -1 : 1) * 2 * math.pi * i / math.max(1, others) - math.pi / 2;
+      final turn =
+          (rtl ? -1 : 1) * 2 * math.pi * i / math.max(1, others) - math.pi / 2;
       final s = _boxSize(box, minW: 120, minH: 56);
       box.rect = Rect.fromCenter(
         center: center + Offset(rx * math.cos(turn), ry * math.sin(turn)),
@@ -584,7 +625,12 @@ class _Canvas {
     final index = _index(nodes);
     final extra = [
       for (final (a, b) in edges)
-        if (index[a] != null && index[b] != null && index[a] != 0 && index[b] != 0 && a != b) (index[a]!, index[b]!),
+        if (index[a] != null &&
+            index[b] != null &&
+            index[a] != 0 &&
+            index[b] != 0 &&
+            a != b)
+          (index[a]!, index[b]!),
     ];
     _ops.add((canvas) {
       for (final box in rest) {
@@ -592,16 +638,24 @@ class _Canvas {
         final b = _edgePoint(box.rect, hub.rect.center);
         final path = Path()
           ..moveTo(a.dx, a.dy)
-          ..quadraticBezierTo((a.dx + b.dx) / 2 + (b.dy - a.dy) * 0.12, (a.dy + b.dy) / 2 - (b.dx - a.dx) * 0.12, b.dx, b.dy);
-        canvas.drawPath(
-          path,
-          _line(box.color)..strokeWidth = 5,
-        );
+          ..quadraticBezierTo(
+            (a.dx + b.dx) / 2 + (b.dy - a.dy) * 0.12,
+            (a.dy + b.dy) / 2 - (b.dx - a.dx) * 0.12,
+            b.dx,
+            b.dy,
+          );
+        canvas.drawPath(path, _line(box.color)..strokeWidth = 5);
       }
       for (final (a, b) in extra) {
         final from = rest[a - 1];
         final to = rest[b - 1];
-        _curve(canvas, _edgePoint(from.rect, to.rect.center), _edgePoint(to.rect, from.rect.center), from.color, bow: 36);
+        _curve(
+          canvas,
+          _edgePoint(from.rect, to.rect.center),
+          _edgePoint(to.rect, from.rect.center),
+          from.color,
+          bow: 36,
+        );
       }
       _drawBox(canvas, hub, solid: true);
       for (final box in rest) {

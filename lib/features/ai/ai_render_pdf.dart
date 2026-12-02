@@ -45,7 +45,14 @@ class AiPdf {
       await rootBundle.load('assets/fonts/Tajawal-Bold.ttf'),
     );
     try {
-      return await _assemble(blocks, style, regular, bold, density, safe: false);
+      return await _assemble(
+        blocks,
+        style,
+        regular,
+        bold,
+        density,
+        safe: false,
+      );
     } on Object {
       // A widget that cannot fit a page must not lose the whole document:
       // retry with plain, undecorated blocks and no pictures.
@@ -178,7 +185,10 @@ class AiPdf {
     pw.Widget whiteLogos() => logo == null || logo.images.isEmpty
         ? pw.SizedBox()
         : pw.Container(
-            padding: const pw.EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+            padding: const pw.EdgeInsets.symmetric(
+              horizontal: 18,
+              vertical: 10,
+            ),
             decoration: pw.BoxDecoration(
               color: white,
               borderRadius: pw.BorderRadius.circular(12),
@@ -251,7 +261,13 @@ class AiPdf {
               child: pw.Center(
                 child: pw.Padding(
                   padding: const pw.EdgeInsets.symmetric(horizontal: 56),
-                  child: _lines(info, c, color: pdf.PdfColors.grey900, boldColor: c.main, gap: 12),
+                  child: _lines(
+                    info,
+                    c,
+                    color: pdf.PdfColors.grey900,
+                    boldColor: c.main,
+                    gap: 12,
+                  ),
                 ),
               ),
             ),
@@ -373,7 +389,13 @@ class AiPdf {
               child: pw.Center(
                 child: pw.Padding(
                   padding: const pw.EdgeInsets.symmetric(horizontal: 56),
-                  child: _lines(info, c, color: pdf.PdfColors.grey900, boldColor: c.main, gap: 12),
+                  child: _lines(
+                    info,
+                    c,
+                    color: pdf.PdfColors.grey900,
+                    boldColor: c.main,
+                    gap: 12,
+                  ),
                 ),
               ),
             ),
@@ -446,7 +468,12 @@ class AiPdf {
     final margin = 48 * c.scaleMargin;
     return pw.MultiPage(
       pageFormat: pdf.PdfPageFormat.a4,
-      margin: pw.EdgeInsets.fromLTRB(margin, margin * 0.95, margin, margin * 1.05),
+      margin: pw.EdgeInsets.fromLTRB(
+        margin,
+        margin * 0.95,
+        margin,
+        margin * 1.05,
+      ),
       textDirection: c.direction,
       // The default of 20 pages would reject any longer document.
       maxPages: 1000,
@@ -567,9 +594,7 @@ class AiPdf {
               color: run.bold && c.style.colors && color == null
                   ? (boldColor ?? c.main)
                   : null,
-              background: run.mark
-                  ? pw.BoxDecoration(color: c.mark)
-                  : null,
+              background: run.mark ? pw.BoxDecoration(color: c.mark) : null,
             ),
           ),
       ],
@@ -660,8 +685,12 @@ class AiPdf {
     final color = custom ?? c.main;
     final text = _rich(block.text, c, size: 22, bold: true, color: color);
     pw.Border startBorder(pdf.PdfColor tone, double w) => c.style.rtl
-        ? pw.Border(right: pw.BorderSide(color: tone, width: w))
-        : pw.Border(left: pw.BorderSide(color: tone, width: w));
+        ? pw.Border(
+            right: pw.BorderSide(color: tone, width: w),
+          )
+        : pw.Border(
+            left: pw.BorderSide(color: tone, width: w),
+          );
     final top = pw.SizedBox(height: 10 * d);
     switch (c.style.theme.heading) {
       case AiHeadingLook.underline:
@@ -674,9 +703,7 @@ class AiPdf {
             pw.Row(
               children: [
                 pw.Container(width: 56, height: 3.2, color: c.second),
-                pw.Expanded(
-                  child: pw.Container(height: 1, color: c.lineTint),
-                ),
+                pw.Expanded(child: pw.Container(height: 1, color: c.lineTint)),
               ],
             ),
             pw.SizedBox(height: 8 * d),
@@ -688,7 +715,10 @@ class AiPdf {
           children: [
             top,
             pw.Container(
-              padding: const pw.EdgeInsets.symmetric(horizontal: 11, vertical: 3),
+              padding: const pw.EdgeInsets.symmetric(
+                horizontal: 11,
+                vertical: 3,
+              ),
               decoration: pw.BoxDecoration(
                 border: startBorder(c.second, 5),
                 color: c.soft,
@@ -704,7 +734,10 @@ class AiPdf {
           children: [
             top,
             pw.Container(
-              padding: const pw.EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              padding: const pw.EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 6,
+              ),
               decoration: pw.BoxDecoration(
                 color: custom ?? c.main,
                 borderRadius: pw.BorderRadius.circular(5),
@@ -717,7 +750,11 @@ class AiPdf {
                 color: pdf.PdfColors.white,
               ),
             ),
-            pw.Container(height: 3, color: c.second, margin: const pw.EdgeInsets.only(top: 2)),
+            pw.Container(
+              height: 3,
+              color: c.second,
+              margin: const pw.EdgeInsets.only(top: 2),
+            ),
             pw.SizedBox(height: 8 * d),
           ],
         );
@@ -820,7 +857,10 @@ class AiPdf {
           pw.SizedBox(height: 6 * d),
         ];
       case TableBlock():
-        return [_table(block.toTableData(c.style), c), pw.SizedBox(height: 10 * d)];
+        return [
+          _table(block.toTableData(c.style), c),
+          pw.SizedBox(height: 10 * d),
+        ];
       case BoxBlock():
         return [_box(block, c), pw.SizedBox(height: 10 * d)];
       case StatsBlock():
@@ -847,10 +887,7 @@ class AiPdf {
       case SourcesBlock():
         return [
           pw.SizedBox(height: 6),
-          _heading(
-            HeadingBlock(1, c.style.rtl ? 'المصادر' : 'Sources'),
-            c,
-          ),
+          _heading(HeadingBlock(1, c.style.rtl ? 'المصادر' : 'Sources'), c),
           for (var i = 0; i < block.items.length; i++)
             pw.Padding(
               padding: const pw.EdgeInsets.only(bottom: 3),
@@ -893,8 +930,12 @@ class AiPdf {
       ],
     );
     pw.Border startBorder(double w) => c.style.rtl
-        ? pw.Border(right: pw.BorderSide(color: main, width: w))
-        : pw.Border(left: pw.BorderSide(color: main, width: w));
+        ? pw.Border(
+            right: pw.BorderSide(color: main, width: w),
+          )
+        : pw.Border(
+            left: pw.BorderSide(color: main, width: w),
+          );
     switch (c.style.theme.box) {
       case AiBoxLook.bar:
         return pw.Container(
@@ -929,7 +970,10 @@ class AiPdf {
           children: [
             if (title.isNotEmpty)
               pw.Container(
-                padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const pw.EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 color: main,
                 child: _rich(
                   title,
@@ -961,10 +1005,15 @@ class AiPdf {
           pw.Expanded(
             child: pw.Container(
               margin: const pw.EdgeInsets.symmetric(horizontal: 4),
-              padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+              padding: const pw.EdgeInsets.symmetric(
+                horizontal: 8,
+                vertical: 12,
+              ),
               decoration: pw.BoxDecoration(
                 color: c.style.colors
-                    ? pdf.PdfColor.fromHex(AiColors.tint(tones[i % tones.length], 0.9))
+                    ? pdf.PdfColor.fromHex(
+                        AiColors.tint(tones[i % tones.length], 0.9),
+                      )
                     : c.soft,
                 borderRadius: pw.BorderRadius.circular(10),
                 border: pw.Border(
