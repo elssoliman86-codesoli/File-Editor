@@ -731,7 +731,13 @@ class AiPdf {
       pw.SizedBox(
         width: marker.isEmpty ? 16 : 22,
         child: marker.isEmpty
-            ? pw.Padding(
+            // Align loosens the tight width of the marker column, otherwise
+            // the little shape is stretched to fill it.
+            ? pw.Align(
+                alignment: c.style.rtl
+                    ? pw.Alignment.topRight
+                    : pw.Alignment.topLeft,
+                child: pw.Padding(
                 padding: pw.EdgeInsets.only(top: size * c.density * 0.6),
                 child: c.sheet
                     // A diamond, drawn rather than typed so it never depends
@@ -750,6 +756,7 @@ class AiPdf {
                               : pw.BoxShape.circle,
                         ),
                       ),
+              ),
               )
             : pw.Text(
                 marker,
@@ -795,7 +802,7 @@ class AiPdf {
               ),
               decoration: pw.BoxDecoration(
                 color: c.main,
-                borderRadius: pw.BorderRadius.circular(14),
+                borderRadius: pw.BorderRadius.circular(10),
               ),
               child: _rich(
                 block.text,
@@ -817,6 +824,7 @@ class AiPdf {
           children: [
             pw.Transform.rotate(
               angle: 0.785398,
+              alignment: pw.Alignment.center,
               child: pw.Container(width: 7, height: 7, color: c.second),
             ),
             pw.SizedBox(width: 9),
@@ -1274,7 +1282,7 @@ class AiPdf {
               ),
               decoration: pw.BoxDecoration(
                 color: pdf.PdfColors.grey900,
-                borderRadius: pw.BorderRadius.circular(14),
+                borderRadius: pw.BorderRadius.circular(10),
               ),
               child: _rich(
                 title,
