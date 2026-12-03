@@ -192,7 +192,9 @@ class AiEditEngine {
       out.writeln(block);
     }
     if (omitted > 0) {
-      out.writeln('(… $omitted more items omitted because the document is long)');
+      out.writeln(
+        '(… $omitted more items omitted because the document is long)',
+      );
     }
     return out.toString().trimRight();
   }
@@ -350,7 +352,8 @@ class AiEditEngine {
         return before == items.length ? 'nothing in that range' : null;
       case 'set_style':
         final item = _byId(op['id']);
-        if (item == null || item.kind != EditKind.line) return 'not a paragraph';
+        if (item == null || item.kind != EditKind.line)
+          return 'not a paragraph';
         item.style = _style(op['style'], item.style);
         item.changed = true;
         return null;

@@ -72,7 +72,15 @@ void main() {
     test('Arabic names are ordered alphabetically, alef variants together', () {
       final names = ['يوسف', 'أحمد', 'ابراهيم', 'إسلام', 'بسمة', 'آية', 'سارة'];
       names.sort(compareCells);
-      expect(names, ['ابراهيم', 'أحمد', 'إسلام', 'آية', 'بسمة', 'سارة', 'يوسف']);
+      expect(names, [
+        'ابراهيم',
+        'أحمد',
+        'إسلام',
+        'آية',
+        'بسمة',
+        'سارة',
+        'يوسف',
+      ]);
     });
 
     test('numeric mode compares numbers, not text', () {
@@ -220,7 +228,13 @@ void main() {
       ]);
       final result = engine.apply(
         const AiEditPlan('x', [
-          {'op': 'add_column', 'table': 2, 'header': 'م', 'numbered': true, 'index': 0},
+          {
+            'op': 'add_column',
+            'table': 2,
+            'header': 'م',
+            'numbered': true,
+            'index': 0,
+          },
           {
             'op': 'set_cells',
             'table': 2,
@@ -273,7 +287,12 @@ void main() {
       final result = engine.apply(
         const AiEditPlan('x', [
           {'op': 'replace', 'id': 99, 'text': 'x'},
-          {'op': 'fill_column', 'table': 1, 'col': 0, 'values': ['a']},
+          {
+            'op': 'fill_column',
+            'table': 1,
+            'col': 0,
+            'values': ['a'],
+          },
           {'op': 'dance'},
           {'op': 'delete', 'id': 1},
         ]),
@@ -286,7 +305,10 @@ void main() {
   group('outline', () {
     test('a table of 600 empty rows is summarised, not dumped', () {
       final table = TableData.blank(601, 3);
-      final engine = AiEditEngine([EditItem.line('عنوان'), EditItem.table(table)]);
+      final engine = AiEditEngine([
+        EditItem.line('عنوان'),
+        EditItem.table(table),
+      ]);
       final outline = engine.outline();
       expect(outline, contains('[2] TABLE 601 rows x 3 columns'));
       expect(outline, contains('completely empty'));
@@ -316,12 +338,9 @@ void main() {
         '{"summary":"تم","ops":[{"op":"replace","id":1,"text":"جديد"}]}',
       ]);
       final engine = AiEditEngine(textToItems('قديم'));
-      final result = await AiEditor(client).edit(
-        engine,
-        instruction: 'غيّر',
-        documentName: 'a.txt',
-        plain: true,
-      );
+      final result = await AiEditor(
+        client,
+      ).edit(engine, instruction: 'غيّر', documentName: 'a.txt', plain: true);
       expect(client.calls, 2);
       expect(result.applied, 1);
       expect(itemsToText(result.items), 'جديد');

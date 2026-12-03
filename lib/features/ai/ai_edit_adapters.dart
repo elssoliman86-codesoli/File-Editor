@@ -253,7 +253,9 @@ List<EditItem> textToItems(String text) {
   final items = <EditItem>[];
   var offset = 0;
   for (final line in lines) {
-    items.add(EditItem.line(line, start: offset, end: offset + line.length + 1));
+    items.add(
+      EditItem.line(line, start: offset, end: offset + line.length + 1),
+    );
     offset += line.length + 1;
   }
   return items;
