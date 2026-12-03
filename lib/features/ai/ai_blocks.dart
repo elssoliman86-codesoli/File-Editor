@@ -152,7 +152,9 @@ sealed class AiBlock {
           if (width == 0) width = 1;
           final numbered = json['numbered'] == true;
           for (var i = 1; i <= blank; i++) {
-            rows.add([for (var c = 0; c < width; c++) numbered && c == 0 ? '$i' : '']);
+            rows.add([
+              for (var c = 0; c < width; c++) numbered && c == 0 ? '$i' : '',
+            ]);
           }
         }
         if (header.isEmpty && rows.isEmpty) return null;
