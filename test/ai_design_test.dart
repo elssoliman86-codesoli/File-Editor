@@ -93,6 +93,20 @@ void main() {
       expect(info.themeId, 'modern');
     });
 
+    test('a roster table gets its numbered empty rows from the app', () {
+      final table = AiBlockParser.parseAll(
+        '{"t":"table","header":["الرقم","الاسم","الدرجة"],"rows":[],'
+        '"blank_rows":599,"numbered":true}',
+      ).whereType<TableBlock>().single;
+      expect(table.rows.length, 599);
+      expect(table.rows.first, ['1', '', '']);
+      expect(table.rows.last, ['599', '', '']);
+      final capped = AiBlockParser.parseAll(
+        '{"t":"table","header":["أ"],"rows":[],"blank_rows":99999}',
+      ).whereType<TableBlock>().single;
+      expect(capped.rows.length, AiBlockParser.maxBlankRows);
+    });
+
     test('page estimate grows with content', () {
       final small = AiSession.estimatePages(longDocument(1), rtl: true);
       final big = AiSession.estimatePages(longDocument(6), rtl: true);

@@ -418,11 +418,17 @@ class AiBlockView extends StatelessWidget {
       'right' => TextAlign.right,
       _ => TextAlign.start,
     };
+    AlignmentGeometry boxAlign(String? a) => switch (a) {
+      'center' => Alignment.center,
+      'left' => Alignment.centerLeft,
+      'right' => Alignment.centerRight,
+      _ => AlignmentDirectional.centerStart,
+    };
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Table(
         border: TableBorder.all(color: const Color(0xFFCBD5E1), width: 0.8),
-        defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+        defaultVerticalAlignment: TableCellVerticalAlignment.fill,
         children: [
           for (final row in data.rows)
             TableRow(
@@ -430,6 +436,7 @@ class AiBlockView extends StatelessWidget {
                 for (final cell in row)
                   Container(
                     color: colorFromHex(cell.background),
+                    alignment: boxAlign(cell.align),
                     padding: const EdgeInsets.symmetric(
                       horizontal: 6,
                       vertical: 7,

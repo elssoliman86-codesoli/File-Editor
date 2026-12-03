@@ -138,6 +138,23 @@ sealed class AiBlock {
             if (row is List) rows.add([for (final c in row) _text(c)]);
           }
         }
+        // Rosters: the app writes the empty numbered rows (a model should
+        // not spend its answer on hundreds of blank lines).
+        final blank = (int.tryParse('${json['blank_rows']}') ?? 0).clamp(
+          0,
+          AiBlockParser.maxBlankRows,
+        );
+        if (blank > 0) {
+          var width = header.length;
+          for (final row in rows) {
+            if (row.length > width) width = row.length;
+          }
+          if (width == 0) width = 1;
+          final numbered = json['numbered'] == true;
+          for (var i = 1; i <= blank; i++) {
+            rows.add([for (var c = 0; c < width; c++) numbered && c == 0 ? '$i' : '']);
+          }
+        }
         if (header.isEmpty && rows.isEmpty) return null;
         return TableBlock(
           header,
@@ -600,6 +617,9 @@ class SourcesBlock extends AiBlock {
 /// one-object-per-line output, pretty-printed JSON, ``` fences and chatter
 /// around the objects are all handled; text outside objects is ignored.
 class AiBlockParser {
+  /// Most empty rows one table block may add.
+  static const maxBlankRows = 3000;
+
   final StringBuffer _buffer = StringBuffer();
   int _depth = 0;
   bool _inString = false;
