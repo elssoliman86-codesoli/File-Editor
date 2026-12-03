@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Choose the design yourself**: with colours on, both the AI Generator and the AI assistant show a design row (Auto, Classic, Modern, Academic, Bold, Soft, Ocean, Forest, Sunset, Study sheet).
+- **AI assistant output is no longer always plain**: colours are on by default there and it has the same design row (before, it always produced a plain file).
+- **"Sheet" and table requests are tables**: schedules, attendance and grade sheets, price lists and rosters are written from your data and the attached list (every row, empty cells to fill) and are never turned into a research paper; no web research and no chat research question are sent for them.
 - **Study-sheet design ("study" theme)**, modelled on printed study notes: tinted page with a red/blue striped frame, dark banner headings with yellow text, red-outlined chapter boxes with a dark label, diamond bullets, key terms in rotating colours, blue-bordered tables with a coloured header and first column, page number in a badge. It is used when colours are on and the document is study material.
 - **Black and white is really plain**: no frames, bands, cards, fills or coloured text — just headings, paragraphs, lists and simple tables.
 - **Web chat reply capture**: reads the reply even on sites whose page structure is unknown, waits for thinking models, tolerates page reloads while signing in; the research question now carries your request word for word, the attached material and a request for picture links.

@@ -122,13 +122,17 @@ void main() {
       expect(guessed.docType, AiPlanner.tableType);
       expect(guessed.searchQueries, isEmpty);
       expect(
-        AiPlanner.applyFormat(const AiAnalysis(docType: 'invoice'), sheet)
-            .docType,
+        AiPlanner.applyFormat(
+          const AiAnalysis(docType: 'invoice'),
+          sheet,
+        ).docType,
         'invoice',
       );
       expect(
-        AiPlanner.applyFormat(const AiAnalysis(docType: 'research'), pdf)
-            .docType,
+        AiPlanner.applyFormat(
+          const AiAnalysis(docType: 'research'),
+          pdf,
+        ).docType,
         'research',
       );
     });

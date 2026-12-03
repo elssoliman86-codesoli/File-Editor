@@ -298,7 +298,8 @@ class AiPlanner {
   static const _noResearch = {'table', 'invoice', 'quotation', 'letter', 'cv'};
 
   static bool needsResearch(AiAnalysis analysis, AiRequest request) =>
-      request.format != AiFormat.sheet && !_noResearch.contains(analysis.docType);
+      request.format != AiFormat.sheet &&
+      !_noResearch.contains(analysis.docType);
 
   /// The "Sheet" format is a table document whatever the planner guessed
   /// (an invoice stays an invoice).
