@@ -114,7 +114,7 @@ class _AiEditDialogState extends State<_AiEditDialog> {
                 maxLines: 10,
                 textInputAction: TextInputAction.newline,
                 decoration: InputDecoration(
-                  hintText: l10n.t('aiEditHint'),
+                  hintText: l10n.t('aiEditPasteHint'),
                   errorText: _error ? l10n.t('aiEditEmpty') : null,
                 ),
                 onChanged: (_) {

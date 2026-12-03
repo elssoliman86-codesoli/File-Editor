@@ -7,6 +7,7 @@ import 'package:docx_engine/docx_engine.dart';
 import 'package:document_core/document_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_quill/flutter_quill.dart';
+import 'package:flutter_quill/quill_delta.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:txt_engine/txt_engine.dart';
