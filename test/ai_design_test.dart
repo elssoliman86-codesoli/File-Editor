@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:midad/features/ai/ai_blocks.dart';
 import 'package:midad/features/ai/ai_diagram.dart';
 import 'package:midad/features/ai/ai_planner.dart';
+import 'package:midad/features/ai/ai_prompts.dart';
 import 'package:midad/features/ai/ai_render_pdf.dart';
 import 'package:midad/features/ai/ai_session.dart';
 import 'package:midad/features/ai/ai_theme.dart';
@@ -96,6 +97,82 @@ void main() {
       final small = AiSession.estimatePages(longDocument(1), rtl: true);
       final big = AiSession.estimatePages(longDocument(6), rtl: true);
       expect(big, greaterThan(small));
+    });
+  });
+
+  group('tables and chosen designs', () {
+    const sheet = AiRequest(
+      name: 'x',
+      format: AiFormat.sheet,
+      pages: 2,
+      prompt: 'جدول محاضرات لكلية الهندسة',
+    );
+    const pdf = AiRequest(
+      name: 'x',
+      format: AiFormat.pdf,
+      pages: 2,
+      prompt: 'بحث',
+    );
+
+    test('the sheet format is a table, an invoice stays an invoice', () {
+      final guessed = AiPlanner.applyFormat(
+        const AiAnalysis(docType: 'research', searchQueries: ['q']),
+        sheet,
+      );
+      expect(guessed.docType, AiPlanner.tableType);
+      expect(guessed.searchQueries, isEmpty);
+      expect(
+        AiPlanner.applyFormat(const AiAnalysis(docType: 'invoice'), sheet)
+            .docType,
+        'invoice',
+      );
+      expect(
+        AiPlanner.applyFormat(const AiAnalysis(docType: 'research'), pdf)
+            .docType,
+        'research',
+      );
+    });
+
+    test('tables, invoices and letters are never researched', () {
+      bool research(String type, AiRequest r) =>
+          AiPlanner.needsResearch(AiAnalysis(docType: type), r);
+      expect(research('table', pdf), isFalse);
+      expect(research('invoice', pdf), isFalse);
+      expect(research('letter', pdf), isFalse);
+      expect(research('research', pdf), isTrue);
+      expect(research('research', sheet), isFalse);
+    });
+
+    test('the analysis accepts the table type', () {
+      final a = AiAnalysis.parse('{"doc_type":"table","language":"ar"}');
+      expect(a.docType, 'table');
+      expect(AiPrompts.analysisSystem, contains('table'));
+    });
+
+    String user({String? themeId, bool colors = true}) =>
+        AiPrompts.generationUser(
+          prompt: 'ملزمة',
+          docType: 'notes',
+          language: 'ar',
+          pages: 4,
+          photos: false,
+          links: false,
+          diagrams: false,
+          colors: colors,
+          format: 'pdf',
+          themeId: themeId,
+          facts: const {},
+          sources: '',
+        );
+
+    test('a design chosen by the user is passed to the model', () {
+      expect(user(themeId: 'study'), contains('THEME: study'));
+      expect(user(), isNot(contains('THEME:')));
+      expect(user(themeId: 'study', colors: false), isNot(contains('THEME:')));
+    });
+
+    test('the writing rules describe tables', () {
+      expect(AiPrompts.generationSystem, contains('table (timetables'));
     });
   });
 

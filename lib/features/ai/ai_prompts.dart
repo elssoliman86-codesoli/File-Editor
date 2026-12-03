@@ -11,7 +11,7 @@ You are the planning step of a document generator inside a mobile app. You do NO
 Decide what kind of document the user wants and which essential facts are still missing.
 
 JSON schema:
-{"doc_type":"assignment|research|report|invoice|quotation|presentation|letter|cv|notes|other",
+{"doc_type":"assignment|research|report|invoice|quotation|presentation|letter|cv|notes|table|other",
  "language":"ar|en",
  "title":"short document title in the document language",
  "missing":[{"id":"snake_case_id","label":"question label in the USER's language","hint":"short example, optional","multiline":false}],
@@ -22,7 +22,8 @@ How to choose doc_type:
 - research: a research paper / بحث (university or general).
 - invoice: a sales invoice / فاتورة بيع / receipt. quotation: عرض سعر.
 - presentation: slides / برزنتيشن / عرض تقديمي.
-- Never treat an invoice as a research paper or the opposite.
+- table: anything that is mainly a table or a list of data and not prose: a timetable or exam schedule (جدول محاضرات / امتحانات / توزيع), attendance sheet (كشف حضور), grade sheet (كشف درجات), price list, register, roster, plan, checklist, any "sheet" or spreadsheet-like request, and always when OUTPUT_FORMAT is sheet (except invoice/quotation). A university name, subjects or a student list in such a request does NOT make it an assignment or a research paper. search_queries for a table is [].
+- Never treat an invoice as a research paper or the opposite, and never treat a table request as research.
 
 Which facts are REQUIRED (ask only for those the user did NOT already give in the request):
 - assignment and university research: university, college, department (optional), student name, course/subject, academic year, assignment/research title (if not clear), supervisor/doctor (optional - ask only if the request suggests a cover page with it).
@@ -75,6 +76,7 @@ Rules (strict):
 
   static const _layouts = r'''Document layouts by doc_type:
 - assignment / research (university): the logo block (if the university is well known), then a cover block: the university and faculty lines (size 20 bold), the title (size 28-30 bold), then student name, course, academic year, supervisor (size 16, not bold); then {"t":"pagebreak"}, then the body: introduction (h1), main sections (h1/h2), conclusion (h1), and for research a final sources block when SOURCES exist. Use only the cover facts the user supplied; missing ones as [placeholders].
+- table (timetables, attendance and grade sheets, price lists, registers, rosters, any "sheet"): NOT an essay and no research. Layout: an h1 with the document title; a 2-column table without header ("header":[]) with the details the user gave (university, college, department, term, date, group); then the main table(s) built from the user's data: use EVERY row of the attached list or data (never summarise, skip or invent people), add the columns the sheet needs and leave the cells the user must fill empty (""). Timetables are a grid of days (or times) against periods, with the subjects placed sensibly (no clashes, balanced days) and a short notes box at the end. Attendance or grades: one row per student with empty cells for dates or marks and a total column when it makes sense. Use several tables when the data has groups or sections (a heading before each). At most one short box of notes; no cover, no stats cards, no long paragraphs, no diagrams. Continue the table until the list is complete.
 - report / notes / other: title (h1), a short key-points box or a stats row, sections, conclusion.
 - invoice / quotation: NO essays and no cover. Layout: the logo block (only if the seller is a well-known company), h1 with the document name; a 2-column table (no header: use "header":[] ) with the seller details (company, merchant/tax no, address, phone, activity line), another small table for invoice no, date and customer name; then the items table with header [#, item, weight or quantity, unit price (currency), total (currency)], one row per item, column "total" = formula "=C{r}*D{r}"; then totals rows inside the SAME table: subtotal "=SUM(E2:E{last})"; if a discount was mentioned add a row with the discount amount (as a formula from the subtotal when a percentage, or the plain number) and a final "net total" row computed by formula; mark them with "total_rows". Then a short thank-you or terms line. All text in the invoice language.
 - presentation: one slide block per slide: title slide first (title + subtitle bullet), then content slides with at most 5 bullets of at most 12 words, a closing slide. Slide count = TARGET_PAGES unless the request states another number.
@@ -246,6 +248,7 @@ $outline
     required String format,
     required Map<String, String> facts,
     required String sources,
+    String? themeId,
     String helper = '',
     String attachments = '',
   }) {
@@ -262,7 +265,7 @@ IMAGES: ${photos ? 'on' : 'off'}
 DIAGRAMS: ${diagrams ? 'on' : 'off'}
 LINKS: ${links ? 'on' : 'off'}
 COLORS: ${colors ? 'on' : 'off'}
-
+${themeId == null || !colors ? '' : 'THEME: $themeId (chosen by the user: write exactly "theme":"$themeId" in the meta line and compose the document for that design)\n'}
 USER REQUEST:
 $prompt
 
@@ -301,6 +304,7 @@ $documentLines
     required String source,
     required bool truncated,
     required bool colors,
+    String? themeId,
     String helper = '',
   }) =>
       '''
@@ -308,7 +312,7 @@ IMAGES: off
 DIAGRAMS: off
 LINKS: off
 COLORS: ${colors ? 'on' : 'off'}
-
+${themeId == null || !colors ? '' : 'THEME: $themeId (chosen by the user: write exactly "theme":"$themeId" in the meta line)\n'}
 INSTRUCTION:
 $instruction
 

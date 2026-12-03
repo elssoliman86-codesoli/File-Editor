@@ -92,7 +92,7 @@ class AiSession extends ChangeNotifier {
       fallback: AiStyle(rtl: analysis.arabic, colors: request.colors),
     );
     final theme = AiTheme.resolve(
-      info.themeId,
+      request.themeId ?? info.themeId,
       '${info.title}|${analysis.docType}|${request.name}',
     );
     // A study sheet keeps its own red/blue scheme.
@@ -180,10 +180,13 @@ class AiSession extends ChangeNotifier {
         _answers = await _asking!.future;
         if (_cancelled) return;
       }
+      // Tables, invoices and letters are written from the user's own data:
+      // no web research and no research question to the chat.
+      final research = AiPlanner.needsResearch(analysis, _req);
       _set(AiPhase.researching);
-      final sources = await planner.research(analysis);
+      final sources = research ? await planner.research(analysis) : '';
       if (_cancelled) return;
-      final helped = helper == null
+      final helped = helper == null || !research
           ? ''
           : await _askHelper(planner.helperQuestion(_req, analysis, _answers));
       if (_cancelled) return;
@@ -260,6 +263,7 @@ class AiSession extends ChangeNotifier {
     if (assist != null || target <= 0) return;
     if (blocks.any((b) => b is SlideBlock) ||
         analysis.docType == 'presentation' ||
+        analysis.docType == AiPlanner.tableType ||
         analysis.docType == 'invoice' ||
         analysis.docType == 'quotation') {
       return;

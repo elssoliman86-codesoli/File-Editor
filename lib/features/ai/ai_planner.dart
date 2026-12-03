@@ -72,6 +72,7 @@ class AiRequest {
     this.links = false,
     this.diagrams = false,
     this.colors = false,
+    this.themeId,
     this.attachments = const [],
   });
 
@@ -83,6 +84,10 @@ class AiRequest {
   final bool links;
   final bool diagrams;
   final bool colors;
+
+  /// A design chosen by the user (see `AiTheme.presets`); null lets the model
+  /// pick one that suits the subject.
+  final String? themeId;
   final List<AiAttachment> attachments;
 
   AiRequest copyWith({List<AiAttachment>? attachments}) => AiRequest(
@@ -94,6 +99,7 @@ class AiRequest {
     links: links,
     diagrams: diagrams,
     colors: colors,
+    themeId: themeId,
     attachments: attachments ?? this.attachments,
   );
 }
@@ -284,15 +290,43 @@ class AiPlanner {
   final AiClient client;
   final AiWeb web;
 
+  /// Document types that are tables, not prose: schedules, attendance and
+  /// grade sheets, price lists, registers. They are never researched.
+  static const tableType = 'table';
+
+  /// Types that need no research and no chat helper.
+  static const _noResearch = {'table', 'invoice', 'quotation', 'letter', 'cv'};
+
+  static bool needsResearch(AiAnalysis analysis, AiRequest request) =>
+      request.format != AiFormat.sheet && !_noResearch.contains(analysis.docType);
+
+  /// The "Sheet" format is a table document whatever the planner guessed
+  /// (an invoice stays an invoice).
+  static AiAnalysis applyFormat(AiAnalysis analysis, AiRequest request) {
+    if (request.format != AiFormat.sheet ||
+        analysis.docType == tableType ||
+        analysis.docType == 'invoice' ||
+        analysis.docType == 'quotation') {
+      return analysis;
+    }
+    return AiAnalysis(
+      docType: tableType,
+      language: analysis.language,
+      title: analysis.title,
+      questions: analysis.questions,
+      searchQueries: const [],
+    );
+  }
+
   Future<AiAnalysis> analyze(AiRequest request) async {
     try {
-      return await _analyze(request);
+      return applyFormat(await _analyze(request), request);
     } on AiException catch (e) {
       // Planning is a nicety: when it fails for a passing reason the document
       // is still written, without questions. A wrong key or address would
       // fail the writing too, so those are reported now.
       if (e.status == 401 || e.status == 403 || e.status == 404) rethrow;
-      return const AiAnalysis();
+      return applyFormat(const AiAnalysis(), request);
     }
   }
 
@@ -391,6 +425,7 @@ class AiPlanner {
       diagrams: request.diagrams,
       colors: request.colors,
       format: request.format.code,
+      themeId: request.themeId,
       facts: facts,
       sources: sources,
       helper: helper,
@@ -549,6 +584,7 @@ class AiPlanner {
           source: task.sourceText,
           truncated: task.truncated,
           colors: request.colors,
+          themeId: request.themeId,
           helper: helper,
         ),
       ),

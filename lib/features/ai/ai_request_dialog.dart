@@ -9,6 +9,7 @@ import 'ai_attachment.dart';
 import 'ai_client.dart';
 import 'ai_planner.dart';
 import 'ai_source_text.dart';
+import 'ai_theme_picker.dart';
 
 /// The centred "AI Generator" form: name, format, pages, content and the
 /// optional extras. Returns null when dismissed.
@@ -35,6 +36,9 @@ class _AiRequestDialogState extends State<_AiRequestDialog> {
   bool _links = false;
   bool _diagrams = false;
   bool _colors = false;
+
+  /// A design chosen by the user; null = the model picks one.
+  String? _theme;
   bool _showError = false;
   final List<AiAttachment> _files = [];
   bool _reading = false;
@@ -115,6 +119,7 @@ class _AiRequestDialogState extends State<_AiRequestDialog> {
         links: _links,
         diagrams: _diagrams,
         colors: _colors,
+        themeId: _colors ? _theme : null,
         attachments: List.of(_files),
       ),
     );
@@ -319,6 +324,15 @@ class _AiRequestDialogState extends State<_AiRequestDialog> {
                   ),
                 ],
               ),
+              if (_colors) ...[
+                const SizedBox(height: 14),
+                Text(l10n.t('aiDesign')),
+                const SizedBox(height: 8),
+                AiThemePicker(
+                  selected: _theme,
+                  onSelected: (id) => setState(() => _theme = id),
+                ),
+              ],
               const SizedBox(height: 18),
               Row(
                 children: [
@@ -342,3 +356,4 @@ class _AiRequestDialogState extends State<_AiRequestDialog> {
     );
   }
 }
+

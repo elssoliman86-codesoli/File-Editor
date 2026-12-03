@@ -190,8 +190,9 @@ Future<void> startAiAssistant(
   DocumentRecord record,
 ) async {
   if (!await ensureAiConfigured(context, ref) || !context.mounted) return;
-  final instruction = await showAiAssistDialog(context, record);
-  if (instruction == null || !context.mounted) return;
+  final choice = await showAiAssistDialog(context, record);
+  if (choice == null || !context.mounted) return;
+  final instruction = choice.instruction;
   var text = '';
   var scans = const <Uint8List>[];
   try {
@@ -239,6 +240,8 @@ Future<void> startAiAssistant(
         format: format,
         pages: 0,
         prompt: instruction,
+        colors: choice.colors,
+        themeId: choice.themeId,
       ),
       assist: AiAssistTask(
         sourceId: record.id,
