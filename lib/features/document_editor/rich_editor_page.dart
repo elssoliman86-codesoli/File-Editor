@@ -20,6 +20,9 @@ import '../../l10n/app_localizations.dart';
 import '../../shared/widgets/auto_hide_chrome.dart';
 import '../../shared/widgets/compatibility_banner.dart';
 import '../../shared/widgets/search_replace_bar.dart';
+import '../ai/ai_edit.dart';
+import '../ai/ai_edit_adapters.dart';
+import '../ai/ai_edit_flow.dart';
 import 'table/table_embed.dart';
 import 'word_ribbon.dart';
 
@@ -316,6 +319,11 @@ class _RichEditorPageState extends ConsumerState<RichEditorPage> {
       ),
       actions: [
         IconButton(
+          tooltip: l10n.t('aiEdit'),
+          onPressed: _aiEdit,
+          icon: const Icon(Icons.auto_fix_high_rounded),
+        ),
+        IconButton(
           tooltip: l10n.t('search'),
           onPressed: () {
             _searchVisible = !_searchVisible;
@@ -345,6 +353,39 @@ class _RichEditorPageState extends ConsumerState<RichEditorPage> {
         ),
       ],
     );
+  }
+
+  /// "Edit with AI": the model reads the whole document and changes it here.
+  Future<void> _aiEdit() => runAiEdit(
+    context,
+    ref,
+    documentName: _nameController.text,
+    plain: false,
+    read: () => quillToItems(_operations),
+    selection: () {
+      final s = _controller.selection;
+      return s.isValid ? (s.start, s.end) : (0, 0);
+    },
+    write: _applyEditedItems,
+    undo: () => _controller.undo(),
+  );
+
+  void _applyEditedItems(List<EditItem> items) {
+    final operations = itemsToQuill(items);
+    try {
+      // A diff keeps the editor's undo history and leaves the rest alone.
+      final diff = _controller.document.toDelta().diff(
+        Delta.fromJson(operations),
+      );
+      _controller.compose(
+        diff,
+        const TextSelection.collapsed(offset: 0),
+        ChangeSource.local,
+      );
+    } on Object {
+      _controller.document = Document.fromJson(operations);
+    }
+    if (mounted) setState(() => _dirty = true);
   }
 
   Future<void> _insertImage() async {
