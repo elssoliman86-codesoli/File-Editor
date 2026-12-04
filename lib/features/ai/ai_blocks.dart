@@ -690,10 +690,10 @@ class AiBlockParser {
         if (_depth == 0) {
           _blockEnd = _fed + i + 1;
           final source = _buffer.toString();
-          final block = _decode(source);
+          final (block, unreadable) = _decode(source);
           if (block != null) {
             out.add(block);
-          } else if (_isBlockLike(source)) {
+          } else if (unreadable && _isBlockLike(source)) {
             rejected.add(source);
             out.add(source);
           }
@@ -708,17 +708,18 @@ class AiBlockParser {
   static bool _isBlockLike(String source) =>
       RegExp(r'"(t|type)"\s*:\s*"').hasMatch(source);
 
-  static AiBlock? _decode(String source) {
+  /// The block, and whether the text was not even valid JSON (as opposed
+  /// to valid JSON that is not a block we know).
+  static (AiBlock?, bool) _decode(String source) {
     for (final text in [source, repairJson(source)]) {
       try {
         final decoded = jsonDecode(text);
-        if (decoded is Map) return AiBlock.fromJson(decoded);
-        return null;
+        return (decoded is Map ? AiBlock.fromJson(decoded) : null, false);
       } on FormatException {
         continue;
       }
     }
-    return null;
+    return (null, true);
   }
 
   /// Fixes what models usually get wrong in a JSON line: a trailing comma,

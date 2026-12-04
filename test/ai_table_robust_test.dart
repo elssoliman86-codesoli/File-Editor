@@ -135,7 +135,7 @@ void main() {
     test('the repaired block lands in its place', () async {
       final client = _Scripted(
         '{"t":"meta","title":"x"}\n'
-            '{"t":"h1","text":"عنوان"}\n'
+            '{"t":"heading","text":"عنوان","level":1}\n'
             '{"t":"table","header":["a","b"],"rows":[[}\n'
             '{"t":"p","text":"خاتمة"}\n',
         '{"t":"table","header":["a","b"],"rows":[["1","2"]]}',
