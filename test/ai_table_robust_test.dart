@@ -70,9 +70,11 @@ void main() {
     testWidgets('a roster of 599 blank rows builds with height', (
       tester,
     ) async {
-      final block = AiBlockParser.parseAll(
-        '{"t":"table","header":["م","الاسم","الدرجة"],"blank_rows":599,"numbered":true}',
-      ).single as TableBlock;
+      final block =
+          AiBlockParser.parseAll(
+                '{"t":"table","header":["م","الاسم","الدرجة"],"blank_rows":599,"numbered":true}',
+              ).single
+              as TableBlock;
       await pumpBlock(tester, block);
       expect(tester.takeException(), isNull);
       expect(tester.getSize(find.byType(Table)).height, greaterThan(5000));
@@ -120,15 +122,20 @@ void main() {
       expect(AiBlockParser().feedAll('{"hello": 1}'), isEmpty);
     });
 
-    test('rows written as objects or as "a | b" strings still make a table', () {
-      final block = AiBlockParser.parseAll(
-        '{"t":"table","header":["a","b"],"rows":[{"x":"1","y":"2"},"3 | 4"]}',
-      ).single as TableBlock;
-      expect(block.rows, [
-        ['1', '2'],
-        ['3', '4'],
-      ]);
-    });
+    test(
+      'rows written as objects or as "a | b" strings still make a table',
+      () {
+        final block =
+            AiBlockParser.parseAll(
+                  '{"t":"table","header":["a","b"],"rows":[{"x":"1","y":"2"},"3 | 4"]}',
+                ).single
+                as TableBlock;
+        expect(block.rows, [
+          ['1', '2'],
+          ['3', '4'],
+        ]);
+      },
+    );
   });
 
   group('planner asks again for a broken block', () {
@@ -154,7 +161,10 @@ void main() {
           .toList();
       expect(client.repairs, 1, reason: client.asked.join('\n---\n'));
       final types = blocks.map((b) => b.runtimeType.toString()).toList();
-      expect(types.indexOf('TableBlock'), lessThan(types.lastIndexOf('ParagraphBlock')));
+      expect(
+        types.indexOf('TableBlock'),
+        lessThan(types.lastIndexOf('ParagraphBlock')),
+      );
       expect(blocks.whereType<TableBlock>().single.rows.single, ['1', '2']);
     });
   });
