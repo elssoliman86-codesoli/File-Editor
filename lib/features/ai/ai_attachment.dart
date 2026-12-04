@@ -1,8 +1,20 @@
+import 'dart:typed_data';
+
 /// A file the user attached to the project: its readable text.
 class AiAttachment {
-  const AiAttachment({required this.name, required this.text});
+  const AiAttachment({
+    required this.name,
+    required this.text,
+    this.images = const [],
+  });
   final String name;
   final String text;
+
+  /// Page pictures (JPEG) of a scanned file whose text must still be read
+  /// by a vision model; [text] is empty until then.
+  final List<Uint8List> images;
+
+  bool get needsOcr => text.isEmpty && images.isNotEmpty;
 
   /// Most files that can be attached to one request.
   static const maxFiles = 3;

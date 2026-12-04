@@ -57,6 +57,7 @@ class FakeDriver implements AiChatDriver {
       return 'typed';
     }
     if (script.contains('click()')) return 'clicked';
+    if (script.contains('landed()')) return 'yes';
     if (script.contains('state()')) {
       final i = _state < replies.length ? _state : replies.length - 1;
       _state++;
@@ -75,6 +76,7 @@ AiWebChatBridge bridge(FakeDriver driver) => AiWebChatBridge(
   poll: Duration.zero,
   settle: Duration.zero,
   inputWait: const Duration(milliseconds: 50),
+  loginWait: Duration.zero,
   replyStart: const Duration(seconds: 2),
   replyLimit: const Duration(seconds: 5),
 );
@@ -280,14 +282,14 @@ void main() {
       expect(s.blocks.whereType<ParagraphBlock>().single.text, 'خلاصة الملف');
       expect(bodies.single, contains('لخّص الملف بالكامل'));
       expect(bodies.single, contains('نص الملف الأصلي كامل'));
-      expect(bodies.single, isNot(contains('HELPER ANSWER')));
+      expect(bodies.single, isNot(contains('from an assistant chat')));
     });
 
     test('the helper chat answer is passed to the writing model', () async {
       final s = session(helper: _Helper('معلومات من الشات'));
       await s.start();
       expect(s.phase, AiPhase.done);
-      expect(bodies.single, contains('HELPER ANSWER'));
+      expect(bodies.single, contains('from an assistant chat'));
       expect(bodies.single, contains('معلومات من الشات'));
     });
 
@@ -296,7 +298,7 @@ void main() {
       await s.start();
       expect(s.phase, AiPhase.done);
       expect(s.helperError, isNotNull);
-      expect(bodies.single, isNot(contains('HELPER ANSWER')));
+      expect(bodies.single, isNot(contains('from an assistant chat')));
     });
   });
 }

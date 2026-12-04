@@ -110,9 +110,16 @@ class _AiGeneratorPageState extends ConsumerState<AiGeneratorPage> {
         _session.helperError != null &&
         !_helperNoticeShown) {
       _helperNoticeShown = true;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(context.l10n.t('aiWebSkipped'))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          duration: const Duration(seconds: 7),
+          content: Text(
+            _session.helperError is AiHelperSkipped
+                ? context.l10n.t('aiWebSkipped')
+                : '${context.l10n.t('aiWebSkipped')}\n${_session.helperError}',
+          ),
+        ),
+      );
     }
     if (phase == AiPhase.done &&
         _session.partialError != null &&
@@ -318,7 +325,13 @@ class _AiGeneratorPageState extends ConsumerState<AiGeneratorPage> {
     return stop ?? false;
   }
 
-  String _phaseLabel(AppLocalizations l10n) => switch (_session.phase) {
+  String _phaseLabel(AppLocalizations l10n) {
+    final note = _session.note;
+    if (note != null) return l10n.t(note);
+    return _basePhaseLabel(l10n);
+  }
+
+  String _basePhaseLabel(AppLocalizations l10n) => switch (_session.phase) {
     AiPhase.analyzing => l10n.t('aiAnalyzing'),
     AiPhase.researching => l10n.t('aiResearching'),
     AiPhase.writing => l10n.t('aiWriting'),
@@ -393,22 +406,42 @@ class _AiGeneratorPageState extends ConsumerState<AiGeneratorPage> {
   /// While the web chat helper works, its page is shown so the user can see
   /// (and, if needed, fix) what it is doing.
   Widget _researchingWithChat(AppLocalizations l10n) {
+    final bridge = _bridge!;
     return Column(
       key: const ValueKey('ai-researching-chat'),
       children: [
-        Expanded(
-          child: AiThinking(
-            label: l10n.t('aiWebWorking'),
-            sublabel: l10n.t('aiWebWorkingSub'),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(18, 14, 18, 8),
+          child: ValueListenableBuilder<String>(
+            valueListenable: bridge.status,
+            builder: (context, key, _) => Row(
+              children: [
+                const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2.4),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    l10n.t(key.isEmpty ? 'aiWebWorking' : key),
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                ),
+                TextButton(
+                  onPressed: bridge.skip,
+                  child: Text(l10n.t('aiWebSkip')),
+                ),
+              ],
+            ),
           ),
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(14, 0, 14, 16),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(18),
-            child: SizedBox(
-              height: 250,
-              child: WebViewWidget(controller: _bridge!.webController!),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 0, 14, 16),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(18),
+              child: WebViewWidget(controller: bridge.webController!),
             ),
           ),
         ),

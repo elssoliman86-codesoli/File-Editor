@@ -16,6 +16,8 @@ import '../../l10n/app_localizations.dart';
 import '../../shared/widgets/auto_hide_chrome.dart';
 import '../../shared/widgets/markdown_preview.dart';
 import '../../shared/widgets/search_replace_bar.dart';
+import '../ai/ai_edit_adapters.dart';
+import '../ai/ai_edit_flow.dart';
 
 class TxtEditorPage extends ConsumerStatefulWidget {
   const TxtEditorPage({required this.record, super.key});
@@ -339,6 +341,11 @@ class _TxtEditorPageState extends ConsumerState<TxtEditorPage> {
         },
       ),
       actions: [
+        IconButton(
+          tooltip: l10n.t('aiEdit'),
+          onPressed: _aiEdit,
+          icon: const Icon(Icons.auto_fix_high_rounded),
+        ),
         if (!_preview) ...[
           IconButton(
             tooltip: l10n.t('undo'),
@@ -383,6 +390,21 @@ class _TxtEditorPageState extends ConsumerState<TxtEditorPage> {
       ],
     );
   }
+
+  /// "Edit with AI": the model reads the whole file and changes it here.
+  Future<void> _aiEdit() => runAiEdit(
+    context,
+    ref,
+    documentName: _nameController.text,
+    plain: true,
+    read: () => textToItems(_textController.text),
+    selection: () {
+      final s = _textController.selection;
+      return s.isValid ? (s.start, s.end) : (0, 0);
+    },
+    write: (items) => _setText(itemsToText(items)),
+    undo: _undo,
+  );
 
   void _setText(String value) {
     _history.push(_textController.text);

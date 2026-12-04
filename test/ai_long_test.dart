@@ -126,6 +126,109 @@ void main() {
       expect(bodies.map((b) => b['max_tokens']), [12000, 6000]);
     });
 
+    test('a busy server is retried, a wrong key is not', () async {
+      replies
+        ..add(const Reply(503, '{"error":"busy"}'))
+        ..add(const Reply(429, '{"error":"slow down"}'))
+        ..add(
+          Reply(
+            200,
+            jsonEncode({
+              'choices': [
+                {
+                  'message': {'content': 'تم'},
+                  'finish_reason': 'stop',
+                },
+              ],
+            }),
+          ),
+        );
+      final client = AiClient(
+        config(),
+        retryDelays: const [Duration.zero, Duration.zero],
+      );
+      expect(await client.chat([const AiMessage('user', 'hi')]), 'تم');
+      expect(bodies.length, 3);
+
+      replies
+        ..clear()
+        ..add(const Reply(401, '{"error":"bad key"}'))
+        ..add(const Reply(200, '{}'));
+      bodies.clear();
+      await expectLater(
+        AiClient(
+          config(),
+          retryDelays: const [Duration.zero],
+        ).chat([const AiMessage('user', 'hi')]),
+        throwsA(isA<AiException>()),
+      );
+      expect(bodies.length, 1);
+    });
+
+    test(
+      'a big document is planned, then written section by section',
+      () async {
+        Reply sse(List<String> lines) =>
+            Reply(200, sseWith(lines, 'stop'), stream: true);
+        replies
+          ..add(
+            Reply(
+              200,
+              jsonEncode({
+                'choices': [
+                  {
+                    'message': {
+                      'content': jsonEncode({
+                        'sections': [
+                          {
+                            'title': 'الأول',
+                            'pages': 3,
+                            'points': ['أ'],
+                          },
+                          {'title': 'الثاني', 'pages': 3},
+                        ],
+                      }),
+                    },
+                    'finish_reason': 'stop',
+                  },
+                ],
+              }),
+            ),
+          )
+          ..add(
+            sse([
+              '{"t":"meta","title":"كبير","lang":"ar","dir":"rtl","theme":"ocean"}\n',
+              '{"t":"h","level":1,"text":"الأول"}\n{"t":"p","text":"نص 1"}\n',
+            ]),
+          )
+          ..add(
+            sse([
+              // Later sections must not repeat the meta line.
+              '{"t":"meta","title":"مكرر"}\n',
+              '{"t":"h","level":1,"text":"الثاني"}\n{"t":"p","text":"نص 2"}\n',
+            ]),
+          );
+        final blocks = await AiPlanner(AiClient(config()))
+            .generate(
+              const AiRequest(
+                name: 'x',
+                format: AiFormat.pdf,
+                pages: 14,
+                prompt: 'تقرير',
+              ),
+              const AiAnalysis(docType: 'report'),
+              const {},
+            )
+            .toList();
+        expect(blocks.whereType<MetaBlock>().length, 1);
+        expect(blocks.whereType<HeadingBlock>().map((h) => h.text), [
+          'الأول',
+          'الثاني',
+        ]);
+        expect(bodies.length, 3);
+      },
+    );
+
     test('a cut answer is continued from the last complete block', () async {
       replies
         ..add(
@@ -152,7 +255,7 @@ void main() {
             const AiRequest(
               name: 'x',
               format: AiFormat.txt,
-              pages: 30,
+              pages: 10,
               prompt: 'كبير',
             ),
             const AiAnalysis(),
@@ -206,7 +309,7 @@ void main() {
         request: const AiRequest(
           name: 'x',
           format: AiFormat.txt,
-          pages: 30,
+          pages: 10,
           prompt: 'تقرير كبير',
         ),
       );

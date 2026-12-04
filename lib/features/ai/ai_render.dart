@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import '../document_editor/table/table_model.dart';
 import 'ai_blocks.dart';
+import 'ai_theme.dart';
 
 /// Turns generated blocks into the editor's content: Quill delta operations
 /// for Word, Markdown, or plain text. (PDF lives in `ai_render_pdf.dart`.)
@@ -19,6 +20,9 @@ class AiRender {
     final ops = <Map<String, dynamic>>[];
     final dir = style.rtl ? 'rtl' : null;
     final accent = style.colors ? style.accent : null;
+    final markColor = style.colors
+        ? AiColors.tint(style.accent2, 0.62)
+        : '#E5E7EB';
 
     Map<String, dynamic> blockAttrs([Map<String, dynamic> extra = const {}]) =>
         {if (dir != null) 'direction': dir, ...extra};
@@ -34,7 +38,10 @@ class AiRender {
         final attrs = {
           ...base,
           if (run.bold) 'bold': true,
+          if (run.bold && accent != null && !base.containsKey('color'))
+            'color': accent,
           if (run.italic) 'italic': true,
+          if (run.mark) 'background': markColor,
         };
         ops.add({
           'insert': run.text,
@@ -94,14 +101,53 @@ class AiRender {
             newline({'align': 'center'});
             newline({'align': 'center'});
           }
+        case LogoBlock():
+          for (final bytes in block.images) {
+            ops
+              ..add({
+                'insert': {'image': dataUri(bytes, png: true)},
+              })
+              ..add({'insert': ' '});
+          }
+          if (block.images.isNotEmpty) newline({'align': 'center'});
+        case StatsBlock():
+          final tones = [style.accent, style.accent2, '#0F766E', '#B45309'];
+          tableOp(
+            TableData(
+              rows: [
+                [
+                  for (var i = 0; i < block.items.length; i++)
+                    TableCellData(
+                      text: '${block.items[i].value}\n${block.items[i].label}',
+                      background: style.colors
+                          ? AiColors.tint(tones[i % tones.length], 0.9)
+                          : '#F1F5F9',
+                      bold: true,
+                      align: 'center',
+                    ),
+                ],
+              ],
+              rtl: style.rtl,
+              header: false,
+            ),
+          );
         case HeadingBlock():
+          final banded =
+              style.colors &&
+              block.level == 1 &&
+              style.theme.heading == AiHeadingLook.band;
           runs(
             block.text,
             base: {
               'bold': true,
               'size': _headingSize[block.level]!,
-              if ((block.color ?? accent) != null && style.colors)
-                'color': block.color ?? accent,
+              if (banded) ...{
+                'background': style.accent,
+                'color': '#FFFFFF',
+              } else if (style.colors)
+                'color':
+                    block.color ??
+                    (block.level == 1 ? style.accent : style.accent2),
             },
           );
           newline({'header': block.level});
@@ -129,27 +175,37 @@ class AiRender {
         case TableBlock():
           tableOp(block.toTableData(style));
         case BoxBlock():
-          final tint = style.colors ? '#EAF1FF' : '#F1F5F9';
+          final tone = AiColors.tone(
+            block.kind,
+            colors: style.colors,
+            accent: style.accent,
+            accent2: style.accent2,
+            custom: block.color,
+          );
+          final title = block.title.isNotEmpty
+              ? block.title
+              : boxKindLabel(block.kind, style.rtl);
           final rows = <List<TableCellData>>[
-            if (block.title.isNotEmpty)
+            if (title.isNotEmpty)
               [
                 TableCellData(
-                  text: block.title,
-                  background: style.colors
-                      ? block.color ?? style.accent
-                      : '#334155',
-                  foreground: '#FFFFFF',
+                  text: title,
+                  background: style.colors ? tone.main : '#334155',
+                  foreground: AiColors.onColor(
+                    style.colors ? tone.main : '#334155',
+                  ),
                   bold: true,
                 ),
               ],
-            [TableCellData(text: stripInline(block.text), background: tint)],
+            [
+              TableCellData(
+                text: stripInline(block.text),
+                background: tone.soft,
+              ),
+            ],
           ];
           tableOp(
-            TableData(
-              rows: rows,
-              rtl: style.rtl,
-              header: block.title.isNotEmpty,
-            ),
+            TableData(rows: rows, rtl: style.rtl, header: title.isNotEmpty),
           );
         case ImageBlock():
           final bytes = block.bytes;
@@ -205,6 +261,13 @@ class AiRender {
       switch (block) {
         case MetaBlock():
           break;
+        case LogoBlock():
+          break;
+        case StatsBlock():
+          out.writeln(
+            block.items.map((i) => '**${i.value}** ${i.label}').join('  |  '),
+          );
+          out.writeln();
         case CoverBlock():
           for (final line in block.lines) {
             out.writeln(line.bold ? '## ${line.text}' : '**${line.text}**');
@@ -241,7 +304,10 @@ class AiRender {
           }
           out.writeln();
         case BoxBlock():
-          if (block.title.isNotEmpty) out.writeln('> **${block.title}**');
+          final title = block.title.isNotEmpty
+              ? block.title
+              : boxKindLabel(block.kind, style.rtl);
+          if (title.isNotEmpty) out.writeln('> **$title**');
           for (final line in block.text.split('\n')) {
             out.writeln('> $line');
           }
@@ -292,8 +358,17 @@ class AiRender {
     final out = StringBuffer();
     for (final block in blocks) {
       switch (block) {
-        case MetaBlock() || PageBreakBlock() || DiagramBlock() || ImageBlock():
+        case MetaBlock() ||
+            PageBreakBlock() ||
+            DiagramBlock() ||
+            ImageBlock() ||
+            LogoBlock():
           if (block is PageBreakBlock) out.writeln();
+        case StatsBlock():
+          out.writeln(
+            block.items.map((i) => '${i.value} ${i.label}').join('  |  '),
+          );
+          out.writeln();
         case CoverBlock():
           for (final line in block.lines) {
             out.writeln(line.text);
@@ -317,7 +392,10 @@ class AiRender {
           }
           out.writeln();
         case BoxBlock():
-          if (block.title.isNotEmpty) out.writeln(block.title);
+          final title = block.title.isNotEmpty
+              ? block.title
+              : boxKindLabel(block.kind, style.rtl);
+          if (title.isNotEmpty) out.writeln(title);
           out.writeln('${stripInline(block.text)}\n');
         case SlideBlock():
           out.writeln(block.title);

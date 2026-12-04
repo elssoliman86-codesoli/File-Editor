@@ -3,14 +3,30 @@ import 'package:flutter/material.dart';
 import '../../data/models/document_group.dart';
 import '../../data/models/document_record.dart';
 import '../../l10n/app_localizations.dart';
+import 'ai_theme_picker.dart';
 
-/// "AI assistant": asks what the model should do with [record]. Returns the
-/// instruction, or null when dismissed.
-Future<String?> showAiAssistDialog(
+/// What the user chose in the assistant dialog.
+class AiAssistChoice {
+  const AiAssistChoice({
+    required this.instruction,
+    required this.colors,
+    this.themeId,
+  });
+
+  final String instruction;
+  final bool colors;
+
+  /// A chosen design, or null to let the model pick one.
+  final String? themeId;
+}
+
+/// "AI assistant": asks what the model should do with [record] and how the
+/// result should look. Null when dismissed.
+Future<AiAssistChoice?> showAiAssistDialog(
   BuildContext context,
   DocumentRecord record,
 ) {
-  return showDialog<String>(
+  return showDialog<AiAssistChoice>(
     context: context,
     builder: (_) => _AiAssistDialog(record: record),
   );
@@ -28,6 +44,10 @@ class _AiAssistDialogState extends State<_AiAssistDialog> {
   final _text = TextEditingController();
   bool _error = false;
 
+  // Colour is on by default here: the assistant's files were all plain.
+  bool _colors = true;
+  String? _theme;
+
   @override
   void dispose() {
     _text.dispose();
@@ -40,7 +60,14 @@ class _AiAssistDialogState extends State<_AiAssistDialog> {
       setState(() => _error = true);
       return;
     }
-    Navigator.pop(context, value);
+    Navigator.pop(
+      context,
+      AiAssistChoice(
+        instruction: value,
+        colors: _colors,
+        themeId: _colors ? _theme : null,
+      ),
+    );
   }
 
   @override
@@ -133,6 +160,23 @@ class _AiAssistDialogState extends State<_AiAssistDialog> {
                   errorText: _error ? l10n.t('aiPromptRequired') : null,
                 ),
               ),
+              const SizedBox(height: 10),
+              FilterChip(
+                key: const ValueKey('ai-assist-colors'),
+                avatar: const Icon(Icons.palette_outlined, size: 18),
+                label: Text(l10n.t('aiColors')),
+                selected: _colors,
+                onSelected: (v) => setState(() => _colors = v),
+              ),
+              if (_colors) ...[
+                const SizedBox(height: 10),
+                Text(l10n.t('aiDesign')),
+                const SizedBox(height: 8),
+                AiThemePicker(
+                  selected: _theme,
+                  onSelected: (id) => setState(() => _theme = id),
+                ),
+              ],
               const SizedBox(height: 8),
               Text(
                 l10n.t('aiAssistNote'),

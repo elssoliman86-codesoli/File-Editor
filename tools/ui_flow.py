@@ -163,7 +163,15 @@ go_home()
 time.sleep(2)
 MENU_LABELS = ("عرض القائمة", "إظهار القائمة", "Show menu")
 show("home before the file menu")
-menus = [n for n in nodes(dump()) if (n["label"] or "") in MENU_LABELS]
+# The new-document button floats over the bottom-left of the list: scroll the
+# list up so a file's menu button is clear of it, then use the highest one.
+adb("shell", "input", "swipe", "160", "540", "160", "200", "400")
+time.sleep(1.5)
+show("home scrolled")
+menus = sorted(
+    (n for n in nodes(dump()) if (n["label"] or "") in MENU_LABELS),
+    key=lambda n: n["center"][1],
+)
 print("menu buttons:", [(n["label"], n["center"]) for n in menus])
 if not menus:
     print("labels on screen:", labels())

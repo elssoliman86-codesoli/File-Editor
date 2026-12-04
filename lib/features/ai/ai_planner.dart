@@ -1,9 +1,11 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'ai_attachment.dart';
 import 'ai_blocks.dart';
 import 'ai_client.dart';
 import 'ai_prompts.dart';
+import 'ai_source_text.dart';
 import 'ai_web.dart';
 
 enum AiFormat {
@@ -32,6 +34,7 @@ class AiAssistTask {
     required this.instruction,
     required this.sourceText,
     this.truncated = false,
+    this.scans = const [],
   });
 
   final String sourceId;
@@ -39,6 +42,23 @@ class AiAssistTask {
   final String instruction;
   final String sourceText;
   final bool truncated;
+
+  /// Page pictures of a scanned source: read by the vision model before the
+  /// assistant starts ([sourceText] is empty until then).
+  final List<Uint8List> scans;
+
+  bool get needsOcr => sourceText.isEmpty && scans.isNotEmpty;
+
+  AiAssistTask withText(String text) {
+    final (clipped, cut) = clipSource(text);
+    return AiAssistTask(
+      sourceId: sourceId,
+      sourceName: sourceName,
+      instruction: instruction,
+      sourceText: clipped,
+      truncated: cut,
+    );
+  }
 }
 
 /// What the user typed in the "AI Generator" dialog.
@@ -52,6 +72,7 @@ class AiRequest {
     this.links = false,
     this.diagrams = false,
     this.colors = false,
+    this.themeId,
     this.attachments = const [],
   });
 
@@ -63,7 +84,90 @@ class AiRequest {
   final bool links;
   final bool diagrams;
   final bool colors;
+
+  /// A design chosen by the user (see `AiTheme.presets`); null lets the model
+  /// pick one that suits the subject.
+  final String? themeId;
   final List<AiAttachment> attachments;
+
+  AiRequest copyWith({List<AiAttachment>? attachments}) => AiRequest(
+    name: name,
+    format: format,
+    pages: pages,
+    prompt: prompt,
+    photos: photos,
+    links: links,
+    diagrams: diagrams,
+    colors: colors,
+    themeId: themeId,
+    attachments: attachments ?? this.attachments,
+  );
+}
+
+/// One planned section of a large document.
+class AiSection {
+  const AiSection(this.title, this.pages, this.points);
+  final String title;
+  final int pages;
+  final List<String> points;
+
+  /// Reads the outline answer; empty when it is unusable. The page counts are
+  /// scaled so that they add up to [bodyPages].
+  static List<AiSection> parse(String text, int bodyPages) {
+    final source = extractJsonObject(text);
+    if (source == null) return const [];
+    try {
+      final json = jsonDecode(source);
+      final raw = json is Map ? json['sections'] : null;
+      if (raw is! List) return const [];
+      final out = <AiSection>[];
+      for (final item in raw) {
+        if (item is! Map) continue;
+        final title = '${item['title'] ?? ''}'.trim();
+        if (title.isEmpty) continue;
+        final pages = (num.tryParse('${item['pages']}') ?? 1).round().clamp(
+          1,
+          6,
+        );
+        final points = item['points'];
+        out.add(
+          AiSection(title, pages, [
+            if (points is List)
+              for (final p in points)
+                if ('$p'.trim().isNotEmpty) '$p'.trim(),
+          ]),
+        );
+        if (out.length == 60) break;
+      }
+      if (out.isEmpty) return const [];
+      return _fit(out, bodyPages);
+    } on FormatException {
+      return const [];
+    }
+  }
+
+  /// Adjusts page counts one page at a time until they sum to [total].
+  static List<AiSection> _fit(List<AiSection> sections, int total) {
+    final pages = [for (final s in sections) s.pages];
+    var sum = pages.fold<int>(0, (a, b) => a + b);
+    var guard = 0;
+    while (sum != total && guard++ < 500) {
+      for (var i = 0; i < pages.length && sum != total; i++) {
+        if (sum < total && pages[i] < 6) {
+          pages[i]++;
+          sum++;
+        } else if (sum > total && pages[i] > 1) {
+          pages[i]--;
+          sum--;
+        }
+      }
+      if (sum > total && pages.every((p) => p == 1)) break;
+    }
+    return [
+      for (var i = 0; i < sections.length; i++)
+        AiSection(sections[i].title, pages[i], sections[i].points),
+    ];
+  }
 }
 
 class AiQuestion {
@@ -186,7 +290,48 @@ class AiPlanner {
   final AiClient client;
   final AiWeb web;
 
+  /// Document types that are tables, not prose: schedules, attendance and
+  /// grade sheets, price lists, registers. They are never researched.
+  static const tableType = 'table';
+
+  /// Types that need no research and no chat helper.
+  static const _noResearch = {'table', 'invoice', 'quotation', 'letter', 'cv'};
+
+  static bool needsResearch(AiAnalysis analysis, AiRequest request) =>
+      request.format != AiFormat.sheet &&
+      !_noResearch.contains(analysis.docType);
+
+  /// The "Sheet" format is a table document whatever the planner guessed
+  /// (an invoice stays an invoice).
+  static AiAnalysis applyFormat(AiAnalysis analysis, AiRequest request) {
+    if (request.format != AiFormat.sheet ||
+        analysis.docType == tableType ||
+        analysis.docType == 'invoice' ||
+        analysis.docType == 'quotation') {
+      return analysis;
+    }
+    return AiAnalysis(
+      docType: tableType,
+      language: analysis.language,
+      title: analysis.title,
+      questions: analysis.questions,
+      searchQueries: const [],
+    );
+  }
+
   Future<AiAnalysis> analyze(AiRequest request) async {
+    try {
+      return applyFormat(await _analyze(request), request);
+    } on AiException catch (e) {
+      // Planning is a nicety: when it fails for a passing reason the document
+      // is still written, without questions. A wrong key or address would
+      // fail the writing too, so those are reported now.
+      if (e.status == 401 || e.status == 403 || e.status == 404) rethrow;
+      return applyFormat(const AiAnalysis(), request);
+    }
+  }
+
+  Future<AiAnalysis> _analyze(AiRequest request) async {
     final text = await client.chat(
       [
         const AiMessage('system', AiPrompts.analysisSystem),
@@ -235,6 +380,57 @@ class AiPlanner {
       language: analysis.language,
       pages: request.pages,
       facts: {for (final e in answers.entries) labels[e.key] ?? e.key: e.value},
+      photos: request.photos,
+      material: [
+        for (final f in request.attachments)
+          '【${f.name}】\n${f.text.length > 3000 ? f.text.substring(0, 3000) : f.text}',
+      ].join('\n\n'),
+    );
+  }
+
+  /// Pages from which a document is planned and written section by section.
+  static const bigDocumentPages = 12;
+
+  static const _bigTypes = {
+    'assignment',
+    'research',
+    'report',
+    'notes',
+    'other',
+  };
+
+  /// Document types that start with a cover page (it counts as page 1).
+  static bool hasCover(String docType) =>
+      docType == 'assignment' || docType == 'research';
+
+  String _baseUser(
+    AiRequest request,
+    AiAnalysis analysis,
+    Map<String, String> answers,
+    String sources,
+    String helper,
+  ) {
+    // Question labels are shown to the model next to the answers so it knows
+    // what each fact means.
+    final labels = {for (final q in analysis.questions) q.id: q.label};
+    final facts = {
+      for (final e in answers.entries) labels[e.key] ?? e.key: e.value,
+    };
+    return AiPrompts.generationUser(
+      prompt: request.prompt,
+      docType: analysis.docType,
+      language: analysis.language,
+      pages: request.pages,
+      photos: request.photos,
+      links: request.links,
+      diagrams: request.diagrams,
+      colors: request.colors,
+      format: request.format.code,
+      themeId: request.themeId,
+      facts: facts,
+      sources: sources,
+      helper: helper,
+      attachments: _attachments(request),
     );
   }
 
@@ -244,34 +440,132 @@ class AiPlanner {
     Map<String, String> answers, {
     String sources = '',
     String helper = '',
+    String note = '',
   }) {
-    // Question labels are shown to the model next to the answers so it knows
-    // what each fact means.
-    final labels = {for (final q in analysis.questions) q.id: q.label};
-    final facts = {
-      for (final e in answers.entries) labels[e.key] ?? e.key: e.value,
-    };
+    final base =
+        _baseUser(request, analysis, answers, sources, helper) +
+        (note.isEmpty ? '' : '\n\nNOTE: $note');
+    if (request.pages >= bigDocumentPages &&
+        _bigTypes.contains(analysis.docType) &&
+        request.format != AiFormat.sheet) {
+      return _bigDocument(request, analysis, base);
+    }
     return _blocks([
-      const AiMessage('system', AiPrompts.generationSystem),
+      AiMessage('system', AiPrompts.generationSystem),
+      AiMessage('user', base),
+    ], maxTokens: 12000);
+  }
+
+  /// Plans an outline, then writes it section by section so a long document
+  /// keeps its length, its structure and its quality.
+  Stream<AiBlock> _bigDocument(
+    AiRequest request,
+    AiAnalysis analysis,
+    String base,
+  ) async* {
+    final bodyPages = request.pages - (hasCover(analysis.docType) ? 1 : 0);
+    List<AiSection> sections;
+    try {
+      final text = await client.chat(
+        [
+          const AiMessage('system', AiPrompts.outlineSystem),
+          AiMessage(
+            'user',
+            AiPrompts.outlineUser(baseUser: base, bodyPages: bodyPages),
+          ),
+        ],
+        temperature: 0.3,
+        maxTokens: 4000,
+      );
+      sections = AiSection.parse(text, bodyPages);
+    } on AiException {
+      sections = const [];
+    }
+    if (sections.isEmpty) {
+      yield* _blocks([
+        AiMessage('system', AiPrompts.generationSystem),
+        AiMessage('user', base),
+      ], maxTokens: 12000);
+      return;
+    }
+    final titles = [for (final s in sections) '${s.title} (${s.pages})'];
+    final written = <String>[];
+    var lastParagraph = '';
+    for (var i = 0; i < sections.length; i++) {
+      final section = sections[i];
+      final messages = [
+        AiMessage('system', AiPrompts.generationSystem),
+        AiMessage(
+          'user',
+          AiPrompts.sectionUser(
+            baseUser: base,
+            outline: titles,
+            index: i,
+            title: section.title,
+            pages: section.pages,
+            points: section.points,
+            written: List.of(written),
+            lastParagraph: lastParagraph,
+            first: i == 0,
+            last: i == sections.length - 1,
+            links: request.links,
+          ),
+        ),
+      ];
+      var produced = 0;
+      try {
+        await for (final block in _blocks(messages, maxTokens: 9000)) {
+          if (i > 0 &&
+              (block is MetaBlock ||
+                  block is CoverBlock ||
+                  block is LogoBlock)) {
+            continue;
+          }
+          if (block is ParagraphBlock) {
+            lastParagraph = block.text.length > 220
+                ? block.text.substring(block.text.length - 220)
+                : block.text;
+          }
+          produced++;
+          yield block;
+        }
+      } on AiException {
+        // One section that fails must not lose the ones already written.
+        if (produced == 0 && i == 0) rethrow;
+        if (produced == 0) continue;
+        rethrow;
+      }
+      written.add(section.title);
+    }
+  }
+
+  /// Streams extra blocks that deepen a finished document so it reaches the
+  /// requested number of pages.
+  Stream<AiBlock> expand(
+    AiRequest request,
+    AiAnalysis analysis,
+    List<AiBlock> current, {
+    required int currentPages,
+    required int missingPages,
+  }) {
+    final headings = [
+      for (final b in current)
+        if (b is HeadingBlock) '${'  ' * (b.level - 1)}${b.text}',
+    ].join('\n');
+    final base = _baseUser(request, analysis, const {}, '', '');
+    return _blocks([
+      AiMessage('system', AiPrompts.generationSystem),
       AiMessage(
         'user',
-        AiPrompts.generationUser(
-          prompt: request.prompt,
-          docType: analysis.docType,
-          language: analysis.language,
-          pages: request.pages,
-          photos: request.photos,
-          links: request.links,
-          diagrams: request.diagrams,
-          colors: request.colors,
-          format: request.format.code,
-          facts: facts,
-          sources: sources,
-          helper: helper,
-          attachments: _attachments(request),
+        AiPrompts.expandUser(
+          baseUser: base,
+          outline: headings,
+          currentPages: currentPages,
+          targetPages: request.pages,
+          missingPages: missingPages,
         ),
       ),
-    ], maxTokens: 12000);
+    ], maxTokens: 9000);
   }
 
   static String _attachments(AiRequest request) {
@@ -285,7 +579,7 @@ class AiPlanner {
     String helper = '',
   }) {
     return _blocks([
-      const AiMessage('system', AiPrompts.assistSystem),
+      AiMessage('system', AiPrompts.assistSystem),
       AiMessage(
         'user',
         AiPrompts.assistUser(
@@ -294,6 +588,7 @@ class AiPlanner {
           source: task.sourceText,
           truncated: task.truncated,
           colors: request.colors,
+          themeId: request.themeId,
           helper: helper,
         ),
       ),
@@ -321,8 +616,33 @@ class AiPlanner {
     ], maxTokens: 12000);
   }
 
+  /// Most broken blocks asked for again in one document.
+  static const maxResends = 6;
+
+  /// Asks the model to rewrite one unreadable block as valid JSON.
+  Future<List<AiBlock>> _resend(String raw) async {
+    final reason = client.lastFinishReason;
+    try {
+      final clipped = raw.length > 30000 ? raw.substring(0, 30000) : raw;
+      final answer = await client.chat([
+        const AiMessage(
+          'system',
+          'You repair JSON. Reply with the repaired JSON object only, on one '
+              'line, no fences and no commentary. Keep every value exactly; '
+              'escape quotes inside strings; no trailing commas.',
+        ),
+        AiMessage('user', 'Repair this invalid JSON object:\n$clipped'),
+      ], temperature: 0);
+      return AiBlockParser.parseAll(answer);
+    } on Object {
+      return <AiBlock>[];
+    } finally {
+      client.lastFinishReason = reason;
+    }
+  }
+
   /// Most extra rounds asked for when the model is cut at its token limit.
-  static const maxContinuations = 8;
+  static const maxContinuations = 12;
 
   /// Streams blocks. A long document does not fit one answer: when the model
   /// is cut off (`finish_reason: length`, or the text stops inside a block) it
@@ -332,6 +652,7 @@ class AiPlanner {
     var count = 0;
     var written = '';
     var rounds = 0;
+    var resends = 0;
     while (true) {
       final parser = AiBlockParser();
       final raw = StringBuffer();
@@ -348,12 +669,19 @@ class AiPlanner {
         maxTokens: maxTokens,
       )) {
         raw.write(chunk);
-        for (final block in parser.feed(chunk)) {
-          // A model that restarts with a new meta line is ignored.
-          if (rounds > 0 && block is MetaBlock) continue;
-          count++;
-          roundCount++;
-          yield block;
+        for (final item in parser.feedAll(chunk)) {
+          // A line the app could not read: ask for just that block again,
+          // so it lands in its place instead of silently vanishing.
+          final blocks = item is String
+              ? (resends++ < maxResends ? await _resend(item) : <AiBlock>[])
+              : [item as AiBlock];
+          for (final block in blocks) {
+            // A model that restarts with a new meta line is ignored.
+            if (rounds > 0 && block is MetaBlock) continue;
+            count++;
+            roundCount++;
+            yield block;
+          }
         }
       }
       final reason = client.lastFinishReason;

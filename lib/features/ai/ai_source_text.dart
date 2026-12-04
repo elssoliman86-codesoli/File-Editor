@@ -2,6 +2,9 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show compute;
+import 'package:image/image.dart' as img;
+
 import 'package:docx_engine/docx_engine.dart';
 import 'package:document_core/document_core.dart';
 import 'package:pdfrx/pdfrx.dart';
@@ -59,11 +62,7 @@ Future<String> readDocumentText(DocumentRecord record) async {
           if (out.length > kMaxSourceChars * 2) break;
         }
         final result = out.toString().trim();
-        if (result.isEmpty) {
-          throw const AiException(
-            'This PDF has no selectable text (it may be a scan).',
-          );
-        }
+        if (result.isEmpty) throw const AiNoTextException();
         return result;
       } finally {
         await document.dispose();
@@ -71,6 +70,17 @@ Future<String> readDocumentText(DocumentRecord record) async {
     default:
       throw const AiException('This file type has no text to work with.');
   }
+}
+
+/// Page pictures of a scanned document (a PDF without text, or a photo).
+Future<List<Uint8List>> readDocumentScans(DocumentRecord record) async {
+  if (record.kind == DocumentKind.image) {
+    final page = await imageFileAsPage(
+      await File(record.originalPath).readAsBytes(),
+    );
+    return page == null ? const [] : [page];
+  }
+  return renderPdfPages(record.originalPath);
 }
 
 /// Shortens [text] to [kMaxSourceChars]; the flag says whether it was cut.
@@ -82,6 +92,11 @@ Future<String> readDocumentText(DocumentRecord record) async {
 const kAttachmentExtensions = [
   'docx',
   'pdf',
+  'jpg',
+  'jpeg',
+  'png',
+  'webp',
+  'bmp',
   'txt',
   'md',
   'csv',
@@ -154,6 +169,19 @@ Future<AiAttachment> readAttachment(String name, Uint8List bytes) async {
       } on Object {
         throw AiException('Could not read "$name" (is it a valid PDF?).');
       }
+      if (text.trim().isEmpty) {
+        final pages = await renderPdfBytes(bytes);
+        if (pages.isEmpty) {
+          throw AiException('"$name" has no readable text.');
+        }
+        return AiAttachment(name: name, text: '', images: pages);
+      }
+    case 'jpg' || 'jpeg' || 'png' || 'webp' || 'bmp':
+      final page = await imageFileAsPage(bytes);
+      if (page == null) {
+        throw AiException('Could not read the picture "$name".');
+      }
+      return AiAttachment(name: name, text: '', images: [page]);
     case 'html' || 'htm':
       text = htmlToText(utf8.decode(bytes, allowMalformed: true));
     default:
@@ -167,4 +195,92 @@ Future<AiAttachment> readAttachment(String name, Uint8List bytes) async {
     throw AiException('"$name" has no readable text (a scanned PDF?).');
   }
   return AiAttachment(name: name, text: text);
+}
+
+/// Longest side of a scanned page picture sent to the model.
+const kScanWidth = 1400.0;
+
+/// Most pages read from one scanned file.
+const kMaxScanPages = 12;
+
+Uint8List _bgraToJpeg((Uint8List, int, int) input) {
+  final (pixels, width, height) = input;
+  final image = img.Image.fromBytes(
+    width: width,
+    height: height,
+    bytes: pixels.buffer,
+    numChannels: 4,
+    order: img.ChannelOrder.bgra,
+  );
+  return Uint8List.fromList(img.encodeJpg(image, quality: 82));
+}
+
+/// Pictures (JPEG) of the first pages of a PDF, for scans that have no text.
+Future<List<Uint8List>> renderPdfPages(
+  String path, {
+  int maxPages = kMaxScanPages,
+}) async {
+  final document = await PdfDocument.openFile(path);
+  try {
+    final out = <Uint8List>[];
+    for (final page in document.pages.take(maxPages)) {
+      final height = kScanWidth * page.height / page.width;
+      final rendered = await page.render(
+        fullWidth: kScanWidth,
+        fullHeight: height,
+        backgroundColor: 0xFFFFFFFF,
+      );
+      if (rendered == null) continue;
+      try {
+        out.add(
+          await compute(_bgraToJpeg, (
+            Uint8List.fromList(rendered.pixels),
+            rendered.width,
+            rendered.height,
+          )),
+        );
+      } finally {
+        rendered.dispose();
+      }
+    }
+    return out;
+  } finally {
+    await document.dispose();
+  }
+}
+
+/// A picture file (jpg, png, webp...) as one JPEG page for the vision model.
+Future<Uint8List?> imageFileAsPage(Uint8List bytes) async =>
+    compute(_imageToJpeg, bytes);
+
+Uint8List? _imageToJpeg(Uint8List bytes) {
+  try {
+    var decoded = img.decodeImage(bytes);
+    if (decoded == null) return null;
+    if (decoded.width > kScanWidth) {
+      decoded = img.copyResize(decoded, width: kScanWidth.round());
+    }
+    return Uint8List.fromList(img.encodeJpg(decoded, quality: 84));
+  } on Object {
+    return null;
+  }
+}
+
+/// Raised when a document has no text layer (a scan or a photo).
+class AiNoTextException implements Exception {
+  const AiNoTextException();
+}
+
+/// Same as [renderPdfPages] for PDF bytes held in memory.
+Future<List<Uint8List>> renderPdfBytes(Uint8List bytes) async {
+  final dir = await Directory.systemTemp.createTemp('midad-scan');
+  try {
+    final file = File('${dir.path}/scan.pdf');
+    await file.writeAsBytes(bytes, flush: true);
+    return await renderPdfPages(file.path);
+  } on Object {
+    return const [];
+  } finally {
+    await dir.delete(recursive: true);
+  }
 }

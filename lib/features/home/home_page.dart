@@ -157,7 +157,7 @@ class HomePage extends ConsumerWidget {
                     ),
                   ),
                 ),
-              const SliverPadding(padding: EdgeInsets.only(bottom: 28)),
+              const SliverPadding(padding: EdgeInsets.only(bottom: 104)),
             ],
           ),
         ),
