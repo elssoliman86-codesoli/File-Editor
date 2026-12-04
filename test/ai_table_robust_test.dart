@@ -11,6 +11,7 @@ class _Scripted extends AiClient {
   final String stream;
   final String repair;
   int repairs = 0;
+  final List<String> asked = [];
 
   @override
   Stream<String> streamChat(
@@ -28,6 +29,7 @@ class _Scripted extends AiClient {
     int? maxTokens,
   }) async {
     repairs++;
+    asked.add(messages.last.content);
     return repair;
   }
 }
@@ -150,7 +152,7 @@ void main() {
             const {},
           )
           .toList();
-      expect(client.repairs, 1);
+      expect(client.repairs, 1, reason: client.asked.join('\n---\n'));
       final types = blocks.map((b) => b.runtimeType.toString()).toList();
       expect(types.indexOf('TableBlock'), lessThan(types.lastIndexOf('ParagraphBlock')));
       expect(blocks.whereType<TableBlock>().single.rows.single, ['1', '2']);
