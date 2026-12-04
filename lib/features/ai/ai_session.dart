@@ -202,6 +202,31 @@ class AiSession extends ChangeNotifier {
         ),
       );
       if (_cancelled) return;
+      // A sheet without its table is useless: ask once more, plainly.
+      if (analysis.docType == AiPlanner.tableType &&
+          !blocks.any((b) => b is TableBlock)) {
+        blocks.clear();
+        notifyListeners();
+        await _consumeKeepingPartial(
+          planner.generate(
+            _req,
+            analysis,
+            _answers,
+            sources: sources,
+            helper: helped,
+            note:
+                'Your previous answer had no readable table. Write the '
+                'table block(s) now: one valid JSON object per line, every '
+                'string in double quotes, rows as arrays of strings.',
+          ),
+        );
+        if (_cancelled) return;
+        if (!blocks.any((b) => b is TableBlock)) {
+          partialError = const AiException(
+            'The model did not return the table. Try again or pick another model.',
+          );
+        }
+      }
       _set(AiPhase.finishing);
       await _finishMedia();
       if (_cancelled) return;

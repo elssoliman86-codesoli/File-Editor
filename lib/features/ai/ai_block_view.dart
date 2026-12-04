@@ -428,7 +428,9 @@ class AiBlockView extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 12),
       child: Table(
         border: TableBorder.all(color: const Color(0xFFCBD5E1), width: 0.8),
-        defaultVerticalAlignment: TableCellVerticalAlignment.fill,
+        // Every cell takes the height of the tallest one in its row. (`fill`
+        // on all cells would make each row zero high and hide the table.)
+        defaultVerticalAlignment: TableCellVerticalAlignment.intrinsicHeight,
         children: [
           for (final row in data.rows)
             TableRow(

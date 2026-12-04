@@ -130,12 +130,22 @@ sealed class AiBlock {
             ? null
             : ListBlock(items, ordered: json['ordered'] == true);
       case 'table':
-        final header = _strings(json['header']);
+        final header = _strings(json['header'] ?? json['headers']);
         final rows = <List<String>>[];
-        final rawRows = json['rows'];
+        final rawRows = json['rows'] ?? json['data'];
         if (rawRows is List) {
           for (final row in rawRows) {
-            if (row is List) rows.add([for (final c in row) _text(c)]);
+            // Models sometimes write a row as an object or as one string.
+            if (row is List) {
+              rows.add([for (final c in row) _text(c)]);
+            } else if (row is Map) {
+              rows.add([for (final c in row.values) _text(c)]);
+            } else if (row is String && row.trim().isNotEmpty) {
+              rows.add([
+                for (final c in row.split('|'))
+                  if (c.trim().isNotEmpty) c.trim(),
+              ]);
+            }
           }
         }
         // Rosters: the app writes the empty numbered rows (a model should
@@ -635,8 +645,18 @@ class AiBlockParser {
   /// Offset, in all the text fed so far, just after the last complete object.
   int get lastBlockEnd => _blockEnd;
 
-  List<AiBlock> feed(String chunk) {
-    final out = <AiBlock>[];
+  /// Objects that could not be read even after repair (raw text), in order.
+  final List<String> rejected = [];
+
+  List<AiBlock> feed(String chunk) => [
+    for (final item in feedAll(chunk))
+      if (item is AiBlock) item,
+  ];
+
+  /// Like [feed], but a rejected object appears in its place in the list as
+  /// a `String` (its raw text) so the caller can ask for it again.
+  List<Object> feedAll(String chunk) {
+    final out = <Object>[];
     for (var i = 0; i < chunk.length; i++) {
       final c = chunk[i];
       if (_depth == 0) {
@@ -669,8 +689,14 @@ class AiBlockParser {
         _depth--;
         if (_depth == 0) {
           _blockEnd = _fed + i + 1;
-          final block = _decode(_buffer.toString());
-          if (block != null) out.add(block);
+          final source = _buffer.toString();
+          final block = _decode(source);
+          if (block != null) {
+            out.add(block);
+          } else if (_isBlockLike(source)) {
+            rejected.add(source);
+            out.add(source);
+          }
         }
       }
     }
@@ -678,13 +704,71 @@ class AiBlockParser {
     return out;
   }
 
+  /// A broken object that was meant as a block (it names a block type).
+  static bool _isBlockLike(String source) =>
+      RegExp(r'"(t|type)"\s*:\s*"').hasMatch(source);
+
   static AiBlock? _decode(String source) {
-    try {
-      final decoded = jsonDecode(source);
-      return decoded is Map ? AiBlock.fromJson(decoded) : null;
-    } on FormatException {
-      return null;
+    for (final text in [source, repairJson(source)]) {
+      try {
+        final decoded = jsonDecode(text);
+        if (decoded is Map) return AiBlock.fromJson(decoded);
+        return null;
+      } on FormatException {
+        continue;
+      }
     }
+    return null;
+  }
+
+  /// Fixes what models usually get wrong in a JSON line: a trailing comma,
+  /// a raw line break inside a string, and a quote inside a string that was
+  /// not escaped (it counts as the end of the string only when a `,` `:` `]`
+  /// or `}` follows it).
+  static String repairJson(String source) {
+    final out = <int>[];
+    var inString = false;
+    for (var i = 0; i < source.length; i++) {
+      final c = source[i];
+      if (inString) {
+        if (c == r'\') {
+          out.add(c.codeUnitAt(0));
+          if (i + 1 < source.length) {
+            out.add(source.codeUnitAt(++i));
+          }
+        } else if (c == '"') {
+          var j = i + 1;
+          while (j < source.length && ' \n\r\t'.contains(source[j])) {
+            j++;
+          }
+          final next = j < source.length ? source[j] : '';
+          if (next.isEmpty || ',:]}'.contains(next)) {
+            inString = false;
+            out.add(0x22);
+          } else {
+            out
+              ..add(0x5C)
+              ..add(0x22);
+          }
+        } else if (c == '\n' || c == '\r' || c == '\t') {
+          out.add(0x20);
+        } else {
+          out.add(source.codeUnitAt(i));
+        }
+        continue;
+      }
+      if (c == '"') {
+        inString = true;
+      } else if (c == '}' || c == ']') {
+        var k = out.length - 1;
+        while (k >= 0 && (out[k] == 0x20 || out[k] == 0x0A || out[k] == 0x0D)) {
+          k--;
+        }
+        if (k >= 0 && out[k] == 0x2C) out.removeRange(k, out.length);
+      }
+      out.add(source.codeUnitAt(i));
+    }
+    return String.fromCharCodes(out);
   }
 
   /// Parses a complete text at once.

@@ -440,8 +440,11 @@ class AiPlanner {
     Map<String, String> answers, {
     String sources = '',
     String helper = '',
+    String note = '',
   }) {
-    final base = _baseUser(request, analysis, answers, sources, helper);
+    final base =
+        _baseUser(request, analysis, answers, sources, helper) +
+        (note.isEmpty ? '' : '\n\nNOTE: $note');
     if (request.pages >= bigDocumentPages &&
         _bigTypes.contains(analysis.docType) &&
         request.format != AiFormat.sheet) {
@@ -613,6 +616,31 @@ class AiPlanner {
     ], maxTokens: 12000);
   }
 
+  /// Most broken blocks asked for again in one document.
+  static const maxResends = 6;
+
+  /// Asks the model to rewrite one unreadable block as valid JSON.
+  Future<List<AiBlock>> _resend(String raw) async {
+    final reason = client.lastFinishReason;
+    try {
+      final clipped = raw.length > 30000 ? raw.substring(0, 30000) : raw;
+      final answer = await client.chat([
+        const AiMessage(
+          'system',
+          'You repair JSON. Reply with the repaired JSON object only, on one '
+              'line, no fences and no commentary. Keep every value exactly; '
+              'escape quotes inside strings; no trailing commas.',
+        ),
+        AiMessage('user', 'Repair this invalid JSON object:\n$clipped'),
+      ], temperature: 0);
+      return AiBlockParser.parseAll(answer);
+    } on Object {
+      return <AiBlock>[];
+    } finally {
+      client.lastFinishReason = reason;
+    }
+  }
+
   /// Most extra rounds asked for when the model is cut at its token limit.
   static const maxContinuations = 12;
 
@@ -624,6 +652,7 @@ class AiPlanner {
     var count = 0;
     var written = '';
     var rounds = 0;
+    var resends = 0;
     while (true) {
       final parser = AiBlockParser();
       final raw = StringBuffer();
@@ -640,12 +669,19 @@ class AiPlanner {
         maxTokens: maxTokens,
       )) {
         raw.write(chunk);
-        for (final block in parser.feed(chunk)) {
-          // A model that restarts with a new meta line is ignored.
-          if (rounds > 0 && block is MetaBlock) continue;
-          count++;
-          roundCount++;
-          yield block;
+        for (final item in parser.feedAll(chunk)) {
+          // A line the app could not read: ask for just that block again,
+          // so it lands in its place instead of silently vanishing.
+          final blocks = item is String
+              ? (resends++ < maxResends ? await _resend(item) : <AiBlock>[])
+              : [item as AiBlock];
+          for (final block in blocks) {
+            // A model that restarts with a new meta line is ignored.
+            if (rounds > 0 && block is MetaBlock) continue;
+            count++;
+            roundCount++;
+            yield block;
+          }
         }
       }
       final reason = client.lastFinishReason;
