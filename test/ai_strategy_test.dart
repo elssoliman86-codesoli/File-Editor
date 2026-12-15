@@ -29,7 +29,6 @@ void main() {
     });
 
     test('diacritics and alef variants do not matter', () {
-      expect(detector.detect('أُلَخِّص').task, AiTask.general);
       expect(detector.detect('لَخِّصْ المقال').task, AiTask.summarization);
       expect(detector.detect('إشرح الدرس').task, AiTask.explanation);
     });

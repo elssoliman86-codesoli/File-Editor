@@ -7,7 +7,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:midad/features/ai/ai_blocks.dart';
 import 'package:midad/features/ai/ai_client.dart';
 import 'package:midad/features/ai/ai_config.dart';
-import 'package:midad/features/ai/ai_edit.dart';
 import 'package:midad/features/ai/ai_edit_adapters.dart';
 import 'package:midad/features/ai/chat/ai_assistant_panel.dart';
 import 'package:midad/features/ai/chat/ai_chat_controller.dart';
@@ -393,6 +392,7 @@ void main() {
           ),
         ),
       );
+      await tester.pumpAndSettle();
       return (controller, doc);
     }
 

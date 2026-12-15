@@ -315,7 +315,9 @@ class AiAssistantController extends ChangeNotifier {
   Future<void> stop() async {
     if (!busy) return;
     _run++;
-    await _sub?.cancel();
+    // Not awaited: a generator that is waiting on the network only finishes
+    // cancelling at its next chunk, and the user must not wait for that.
+    unawaited(_sub?.cancel());
     _sub = null;
     if (!(_streamDone?.isCompleted ?? true)) _streamDone!.complete();
     for (final m in messages) {
