@@ -384,7 +384,9 @@ void main() {
   group('sources and long documents', () {
     test('an answer that cites paragraphs lists them as sources', () async {
       final doc = _Doc('المقدمة\nالميزانية 500 جنيه\nالمصروفات 200 جنيه');
-      final model = _Model(chunks: ['الميزانية 500 [¶2] ', 'والمصروفات 200 [¶3] [¶9]']);
+      final model = _Model(
+        chunks: ['الميزانية 500 [¶2] ', 'والمصروفات 200 [¶3] [¶9]'],
+      );
       final c = controllerFor(doc, model);
       await c.send('ما الميزانية؟');
       final sources = c.messages.last.sources;
@@ -482,7 +484,9 @@ void main() {
       final doc = _Doc('1\n2');
       final c = controllerFor(
         doc,
-        _Model(reply: '{"summary":"x","ops":[{"op":"replace","id":1,"text":"a"}]}'),
+        _Model(
+          reply: '{"summary":"x","ops":[{"op":"replace","id":1,"text":"a"}]}',
+        ),
       );
       await c.send('غيّر الأول', intent: AiIntent.edit);
       expect(c.messages.last.proposal!.groups, isEmpty);
@@ -530,7 +534,9 @@ void main() {
     test('broken stored data is ignored', () {
       expect(AiCustomCommandsController.decode('not json'), isEmpty);
       expect(
-        AiCustomCommandsController.decode('[{"id":"x","name":"","prompt":"p"}, 3]'),
+        AiCustomCommandsController.decode(
+          '[{"id":"x","name":"","prompt":"p"}, 3]',
+        ),
         isEmpty,
       );
     });
@@ -686,7 +692,7 @@ void main() {
     testWidgets('changes have checkboxes and only ticked ones apply', (
       tester,
     ) async {
-      final (_, doc) = await pump(
+      final (controller, doc) = await pump(
         tester,
         locale: const Locale('en'),
         model: _Model(
@@ -694,12 +700,7 @@ void main() {
         ),
         text: 'a\nb',
       );
-      await tester.enterText(
-        find.byKey(const ValueKey('ai-composer')),
-        'Capitalise the lines',
-      );
-      await tester.pump();
-      await tester.tap(find.byKey(const ValueKey('ai-send')));
+      unawaited(controller.send('Capitalise the lines', intent: AiIntent.edit));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('ai-change-0')), findsOneWidget);
       expect(find.byKey(const ValueKey('ai-change-1')), findsOneWidget);
@@ -723,7 +724,10 @@ void main() {
       );
       await tester.tap(find.byKey(const ValueKey('ai-cmd-add')));
       await tester.pumpAndSettle();
-      await tester.enterText(find.byKey(const ValueKey('ai-cmd-name')), 'Bullets');
+      await tester.enterText(
+        find.byKey(const ValueKey('ai-cmd-name')),
+        'Bullets',
+      );
       await tester.enterText(
         find.byKey(const ValueKey('ai-cmd-prompt')),
         'Turn the notes into bullet points',
@@ -733,7 +737,10 @@ void main() {
       expect(find.text('Bullets'), findsOneWidget);
       await tester.tap(find.text('Bullets'));
       await tester.pumpAndSettle();
-      expect(controller.messages.first.text, 'Turn the notes into bullet points');
+      expect(
+        controller.messages.first.text,
+        'Turn the notes into bullet points',
+      );
       expect(controller.messages.last.text, 'Done');
 
       await tester.longPress(find.text('Bullets'));

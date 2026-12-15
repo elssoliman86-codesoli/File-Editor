@@ -30,7 +30,8 @@ void main() {
 
   group('select', () {
     final lines = [
-      for (var i = 1; i <= 500; i++) 'The paragraph number $i is about weather.',
+      for (var i = 1; i <= 500; i++)
+        'The paragraph number $i is about weather.',
     ];
 
     test('a short document is sent whole', () {
@@ -90,10 +91,9 @@ void main() {
       );
       final chunks = AiRetriever.chunks(all, maxChars: 1000);
       expect(chunks.length, greaterThan(3));
-      expect(
-        chunks.expand((c) => c).map((p) => p.number),
-        [for (var i = 1; i <= 300; i++) i],
-      );
+      expect(chunks.expand((c) => c).map((p) => p.number), [
+        for (var i = 1; i <= 300; i++) i,
+      ]);
       for (final c in chunks) {
         expect(AiRetriever.size(c), lessThanOrEqualTo(1000));
       }

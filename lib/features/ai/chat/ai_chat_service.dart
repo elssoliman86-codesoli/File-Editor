@@ -91,10 +91,10 @@ class AiChatService {
         AiMessage(
           'system',
           'You condense one part of a longer document. Keep every fact, '
-          'name, number, date and decision; drop repetition. Write short '
-          'bullet points in the language of the text and keep the paragraph '
-          'markers like [¶3] after the points they support. Part ${i + 1} of '
-          '${pieces.length}.',
+              'name, number, date and decision; drop repetition. Write short '
+              'bullet points in the language of the text and keep the paragraph '
+              'markers like [¶3] after the points they support. Part ${i + 1} of '
+              '${pieces.length}.',
         ),
         AiMessage('user', text),
       ], temperature: temperatures.temperature(AiTask.summarization, prefs));

@@ -251,27 +251,27 @@ class AiAssistantController extends ChangeNotifier {
             modeOverride: modeOverride,
           );
     _sub = stream.listen(
-          (chunk) {
-            if (run != _run) return;
-            buffer.write(chunk);
-            reply
-              ..status = ''
-              ..text = AiChatText.clean(buffer.toString());
-            _notifyThrottled();
-          },
-          onError: (Object e) {
-            if (run == _run) {
-              reply
-                ..error = true
-                ..text = describeError(e);
-            }
-            if (!done.isCompleted) done.complete();
-          },
-          onDone: () {
-            if (!done.isCompleted) done.complete();
-          },
-          cancelOnError: true,
-        );
+      (chunk) {
+        if (run != _run) return;
+        buffer.write(chunk);
+        reply
+          ..status = ''
+          ..text = AiChatText.clean(buffer.toString());
+        _notifyThrottled();
+      },
+      onError: (Object e) {
+        if (run == _run) {
+          reply
+            ..error = true
+            ..text = describeError(e);
+        }
+        if (!done.isCompleted) done.complete();
+      },
+      onDone: () {
+        if (!done.isCompleted) done.complete();
+      },
+      cancelOnError: true,
+    );
     await done.future;
     _sub = null;
     if (run == _run && !reply.error && reply.text.trim().isEmpty) {

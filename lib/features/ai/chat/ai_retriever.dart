@@ -94,9 +94,8 @@ class AiRetriever {
 
   /// Words of [text] that can tell paragraphs apart.
   static Set<String> terms(String text) {
-    final words = AiTaskDetector.normalize(
-      text,
-    ).split(RegExp(r'[^\p{L}\p{N}]+', unicode: true));
+    final words = AiTaskDetector.normalize(text)
+        .split(RegExp(r'[^\p{L}\p{N}]+', unicode: true));
     final out = <String>{};
     for (var w in words) {
       if (w.length < 2) continue;
@@ -293,7 +292,9 @@ class AiRetriever {
         out.add(
           AiSource(
             paragraph: p,
-            quote: p.text.length > 220 ? '${p.text.substring(0, 220)}…' : p.text,
+            quote: p.text.length > 220
+                ? '${p.text.substring(0, 220)}…'
+                : p.text,
           ),
         );
       }

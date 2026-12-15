@@ -382,8 +382,10 @@ class AppLocalizations {
     'aiSelExplainText': 'اشرح النص المحدد بوضوح وبساطة.',
     'aiSelTranslateToEn': 'ترجم النص المحدد إلى الإنجليزية.',
     'aiSelTranslateToAr': 'ترجم النص المحدد إلى العربية.',
-    'aiSelRewriteText': 'أعد صياغة النص المحدد بأسلوب أوضح مع الحفاظ على المعنى.',
-    'aiSelFixText': 'صحّح الأخطاء الإملائية والنحوية في النص المحدد فقط دون تغيير معناه.',
+    'aiSelRewriteText':
+        'أعد صياغة النص المحدد بأسلوب أوضح مع الحفاظ على المعنى.',
+    'aiSelFixText':
+        'صحّح الأخطاء الإملائية والنحوية في النص المحدد فقط دون تغيير معناه.',
     'aiSources': 'المصادر',
     'aiParagraph': 'الفقرة',
     'aiChanges': 'التغييرات',
@@ -825,7 +827,8 @@ class AppLocalizations {
     'aiSelExplainText': 'Explain the selected text clearly and simply.',
     'aiSelTranslateToEn': 'Translate the selected text into English.',
     'aiSelTranslateToAr': 'Translate the selected text into Arabic.',
-    'aiSelRewriteText': 'Rewrite the selected text so it is clearer, keeping its meaning.',
+    'aiSelRewriteText':
+        'Rewrite the selected text so it is clearer, keeping its meaning.',
     'aiSelFixText': 'Fix the spelling and grammar of the selected text only, without changing its meaning.',
     'aiSources': 'Sources',
     'aiParagraph': 'Paragraph',

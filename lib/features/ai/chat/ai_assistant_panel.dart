@@ -473,86 +473,13 @@ class _AiAssistantPanelState extends ConsumerState<AiAssistantPanel> {
   }
 
   /// Creates, edits or deletes one of the user's saved commands.
-  Future<void> _commandDialog([AiCustomCommand? existing]) async {
-    final l10n = context.l10n;
-    final name = TextEditingController(text: existing?.name ?? '');
-    final prompt = TextEditingController(text: existing?.prompt ?? '');
-    var edit = existing?.edit ?? false;
-    final notifier = ref.read(aiCustomCommandsProvider.notifier);
-    await showDialog<void>(
-      context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setLocal) => AlertDialog(
-          title: Text(l10n.t(existing == null ? 'aiCmdNew' : 'aiCmdEditTitle')),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  key: const ValueKey('ai-cmd-name'),
-                  controller: name,
-                  maxLength: 30,
-                  decoration: InputDecoration(labelText: l10n.t('aiCmdName')),
-                ),
-                TextField(
-                  key: const ValueKey('ai-cmd-prompt'),
-                  controller: prompt,
-                  minLines: 3,
-                  maxLines: 6,
-                  decoration: InputDecoration(
-                    labelText: l10n.t('aiCmdPrompt'),
-                    hintText: l10n.t('aiCmdPromptHint'),
-                  ),
-                ),
-                SwitchListTile(
-                  key: const ValueKey('ai-cmd-edit'),
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(l10n.t('aiCmdEdits')),
-                  value: edit,
-                  onChanged: (v) => setLocal(() => edit = v),
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            if (existing != null)
-              TextButton(
-                key: const ValueKey('ai-cmd-delete'),
-                onPressed: () {
-                  notifier.remove(existing.id);
-                  Navigator.pop(context);
-                },
-                child: Text(l10n.t('aiCmdDelete')),
-              ),
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: Text(l10n.t('cancel')),
-            ),
-            FilledButton(
-              key: const ValueKey('ai-cmd-save'),
-              onPressed: () {
-                final n = name.text.trim();
-                final p = prompt.text.trim();
-                if (n.isEmpty || p.isEmpty) return;
-                notifier.upsert(
-                  AiCustomCommand(
-                    id: existing?.id ?? AiCustomCommandsController.newId(),
-                    name: n,
-                    prompt: p,
-                    edit: edit,
-                  ),
-                );
-                Navigator.pop(context);
-              },
-              child: Text(l10n.t('aiCmdSave')),
-            ),
-          ],
-        ),
-      ),
-    );
-    name.dispose();
-    prompt.dispose();
-  }
+  Future<void> _commandDialog([AiCustomCommand? existing]) => showDialog<void>(
+    context: context,
+    builder: (_) => _CommandDialog(
+      existing: existing,
+      notifier: ref.read(aiCustomCommandsProvider.notifier),
+    ),
+  );
 
   /// Shows what is selected in the editor with one-tap actions for it.
   Widget _selectionBar(AppLocalizations l10n, ColorScheme scheme) {
@@ -576,7 +503,9 @@ class _AiAssistantPanelState extends ConsumerState<AiAssistantPanel> {
         ) => ActionChip(
           key: ValueKey('ai-sel-$key'),
           avatar: Icon(icon, size: 16),
-          label: Text(l10n.t('aiSel${key[0].toUpperCase()}${key.substring(1)}')),
+          label: Text(
+            l10n.t('aiSel${key[0].toUpperCase()}${key.substring(1)}'),
+          ),
           visualDensity: VisualDensity.compact,
           onPressed: c.busy
               ? null
@@ -595,7 +524,11 @@ class _AiAssistantPanelState extends ConsumerState<AiAssistantPanel> {
             children: [
               Row(
                 children: [
-                  Icon(Icons.text_fields_rounded, size: 16, color: scheme.primary),
+                  Icon(
+                    Icons.text_fields_rounded,
+                    size: 16,
+                    color: scheme.primary,
+                  ),
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
@@ -1206,7 +1139,9 @@ class _AiAssistantPanelState extends ConsumerState<AiAssistantPanel> {
                     clip(change.before),
                     scheme.error.withValues(alpha: .10),
                     TextStyle(
-                      decoration: after.isNotEmpty || change.kind == AiChangeKind.removed
+                      decoration:
+                          after.isNotEmpty ||
+                              change.kind == AiChangeKind.removed
                           ? TextDecoration.lineThrough
                           : null,
                       color: scheme.onSurfaceVariant,
@@ -1307,6 +1242,105 @@ class _CodeBlockBuilder extends MarkdownElementBuilder {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// The form for one custom command. It owns its text controllers so they live
+/// exactly as long as the dialog (including its closing animation).
+class _CommandDialog extends StatefulWidget {
+  const _CommandDialog({required this.existing, required this.notifier});
+
+  final AiCustomCommand? existing;
+  final AiCustomCommandsController notifier;
+
+  @override
+  State<_CommandDialog> createState() => _CommandDialogState();
+}
+
+class _CommandDialogState extends State<_CommandDialog> {
+  late final _name = TextEditingController(text: widget.existing?.name ?? '');
+  late final _prompt = TextEditingController(
+    text: widget.existing?.prompt ?? '',
+  );
+  late bool _edit = widget.existing?.edit ?? false;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _prompt.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final existing = widget.existing;
+    return AlertDialog(
+      title: Text(l10n.t(existing == null ? 'aiCmdNew' : 'aiCmdEditTitle')),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              key: const ValueKey('ai-cmd-name'),
+              controller: _name,
+              maxLength: 30,
+              decoration: InputDecoration(labelText: l10n.t('aiCmdName')),
+            ),
+            TextField(
+              key: const ValueKey('ai-cmd-prompt'),
+              controller: _prompt,
+              minLines: 3,
+              maxLines: 6,
+              decoration: InputDecoration(
+                labelText: l10n.t('aiCmdPrompt'),
+                hintText: l10n.t('aiCmdPromptHint'),
+              ),
+            ),
+            SwitchListTile(
+              key: const ValueKey('ai-cmd-edit'),
+              contentPadding: EdgeInsets.zero,
+              title: Text(l10n.t('aiCmdEdits')),
+              value: _edit,
+              onChanged: (v) => setState(() => _edit = v),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        if (existing != null)
+          TextButton(
+            key: const ValueKey('ai-cmd-delete'),
+            onPressed: () {
+              widget.notifier.remove(existing.id);
+              Navigator.pop(context);
+            },
+            child: Text(l10n.t('aiCmdDelete')),
+          ),
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(l10n.t('cancel')),
+        ),
+        FilledButton(
+          key: const ValueKey('ai-cmd-save'),
+          onPressed: () {
+            final name = _name.text.trim();
+            final prompt = _prompt.text.trim();
+            if (name.isEmpty || prompt.isEmpty) return;
+            widget.notifier.upsert(
+              AiCustomCommand(
+                id: existing?.id ?? AiCustomCommandsController.newId(),
+                name: name,
+                prompt: prompt,
+                edit: _edit,
+              ),
+            );
+            Navigator.pop(context);
+          },
+          child: Text(l10n.t('aiCmdSave')),
+        ),
+      ],
     );
   }
 }
