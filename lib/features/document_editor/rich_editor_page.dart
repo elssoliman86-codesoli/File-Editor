@@ -23,7 +23,8 @@ import '../../shared/widgets/compatibility_banner.dart';
 import '../../shared/widgets/search_replace_bar.dart';
 import '../ai/ai_edit.dart';
 import '../ai/ai_edit_adapters.dart';
-import '../ai/ai_edit_flow.dart';
+import '../ai/chat/ai_assistant_panel.dart';
+import '../ai/chat/ai_document_handle.dart';
 import 'table/table_embed.dart';
 import 'word_ribbon.dart';
 
@@ -48,6 +49,7 @@ class _RichEditorPageState extends ConsumerState<RichEditorPage> {
   final _stats = ValueNotifier<TextStatistics>(TextStatistics.from(''));
   Object? _loadError;
   bool _searchVisible = false;
+  bool _aiOpen = false;
   bool _dirty = false;
   bool _saving = false;
 
@@ -197,7 +199,11 @@ class _RichEditorPageState extends ConsumerState<RichEditorPage> {
                     },
                   ),
                 Expanded(
-                  child: Container(
+                  child: AiAssistantHost(
+                    open: _aiOpen,
+                    handle: _aiHandle,
+                    onClose: () => setState(() => _aiOpen = false),
+                    child: Container(
                     color: Theme.of(context).brightness == Brightness.dark
                         ? const Color(0xFF111827)
                         : const Color(0xFFE9EDF5),
@@ -254,6 +260,7 @@ class _RichEditorPageState extends ConsumerState<RichEditorPage> {
                           ),
                         ),
                       ),
+                    ),
                     ),
                   ),
                 ),
@@ -320,9 +327,12 @@ class _RichEditorPageState extends ConsumerState<RichEditorPage> {
       ),
       actions: [
         IconButton(
-          tooltip: l10n.t('aiEdit'),
-          onPressed: _aiEdit,
-          icon: const Icon(Icons.auto_fix_high_rounded),
+          key: const ValueKey('ai-assistant-toggle'),
+          tooltip: l10n.t('aiAssistant'),
+          isSelected: _aiOpen,
+          onPressed: () => setState(() => _aiOpen = !_aiOpen),
+          icon: const Icon(Icons.auto_awesome_outlined),
+          selectedIcon: const Icon(Icons.auto_awesome_rounded),
         ),
         IconButton(
           tooltip: l10n.t('search'),
@@ -356,13 +366,12 @@ class _RichEditorPageState extends ConsumerState<RichEditorPage> {
     );
   }
 
-  /// "Edit with AI": the model reads the whole document and changes it here.
-  Future<void> _aiEdit() => runAiEdit(
-    context,
-    ref,
-    documentName: _nameController.text,
+  /// How the assistant reaches this document.
+  AiDocumentHandle get _aiHandle => AiDocumentHandle(
+    key: widget.record.id,
+    name: _nameController.text,
     plain: false,
-    read: () => quillToItems(_operations),
+    read: () async => quillToItems(_operations),
     selection: () {
       final s = _controller.selection;
       return s.isValid ? (s.start, s.end) : (0, 0);

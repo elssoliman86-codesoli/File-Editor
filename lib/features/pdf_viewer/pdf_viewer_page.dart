@@ -8,6 +8,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pdfrx/pdfrx.dart';
 
+import '../ai/ai_edit_adapters.dart';
+import '../ai/ai_source_text.dart' show readDocumentText;
+import '../ai/chat/ai_assistant_panel.dart';
+import '../ai/chat/ai_document_handle.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/services/document_export_service.dart';
 import '../../data/models/document_record.dart';
@@ -35,6 +39,8 @@ class PdfViewerPage extends ConsumerStatefulWidget {
 }
 
 class _PdfViewerPageState extends ConsumerState<PdfViewerPage> {
+  bool _aiOpen = false;
+  Future<String>? _aiText;
   final _controller = PdfViewerController();
   final _searchController = TextEditingController();
   late final PdfTextSearcher _searcher;
@@ -538,7 +544,12 @@ class _PdfViewerPageState extends ConsumerState<PdfViewerPage> {
             : AutoHideBar(
                 controller: _chrome,
                 bar: _viewAppBar(l10n),
-                child: _pdfStack(l10n),
+                child: AiAssistantHost(
+                  open: _aiOpen,
+                  handle: _aiHandle,
+                  onClose: () => setState(() => _aiOpen = false),
+                  child: _pdfStack(l10n),
+                ),
               ),
         bottomNavigationBar: _editing
             ? PdfEditToolbar(settings: _settings, onSignature: _addSignature)
@@ -546,6 +557,16 @@ class _PdfViewerPageState extends ConsumerState<PdfViewerPage> {
       ),
     );
   }
+
+  /// The assistant reads the PDF's text (it cannot edit a PDF here).
+  AiDocumentHandle get _aiHandle => AiDocumentHandle(
+    key: widget.record.id,
+    name: widget.record.name,
+    plain: true,
+    read: () async =>
+        textToItems(await (_aiText ??= readDocumentText(widget.record))),
+    selection: () => (0, 0),
+  );
 
   Widget _pdfStack(AppLocalizations l10n) => Stack(
     children: [
@@ -579,6 +600,14 @@ class _PdfViewerPageState extends ConsumerState<PdfViewerPage> {
     automaticallyImplyLeading: true,
     title: Text(widget.record.name, overflow: TextOverflow.ellipsis),
     actions: [
+      IconButton(
+        key: const ValueKey('ai-assistant-toggle'),
+        tooltip: l10n.t('aiAssistant'),
+        isSelected: _aiOpen,
+        onPressed: () => setState(() => _aiOpen = !_aiOpen),
+        icon: const Icon(Icons.auto_awesome_outlined),
+        selectedIcon: const Icon(Icons.auto_awesome_rounded),
+      ),
       IconButton(
         tooltip: l10n.t('editPdf'),
         onPressed: () {

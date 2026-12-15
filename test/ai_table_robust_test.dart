@@ -16,7 +16,7 @@ class _Scripted extends AiClient {
   @override
   Stream<String> streamChat(
     List<AiMessage> messages, {
-    double temperature = 0.3,
+    double? temperature = 0.3,
     int? maxTokens,
   }) async* {
     yield stream;
@@ -25,7 +25,7 @@ class _Scripted extends AiClient {
   @override
   Future<String> chat(
     List<AiMessage> messages, {
-    double temperature = 0.2,
+    double? temperature = 0.2,
     int? maxTokens,
   }) async {
     repairs++;

@@ -1,0 +1,462 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../ai_client.dart';
+import '../ai_config.dart';
+import '../ai_edit.dart';
+import '../ai_edit_diff.dart';
+import '../ai_source_text.dart' show AiNoTextException;
+import '../preferences/ai_preferences.dart';
+import '../strategy/ai_task_detector.dart';
+import 'ai_chat_message.dart';
+import 'ai_chat_service.dart';
+import 'ai_chat_text.dart';
+import 'ai_document_handle.dart';
+
+/// One conversation: the assistant panel of one open document.
+class AiAssistantController extends ChangeNotifier {
+  AiAssistantController({
+    required this.key,
+    required this.preferences,
+    required this.clientFactory,
+    this.detector = const AiTaskDetector(),
+  });
+
+  final String key;
+
+  /// Current preferences (read on every message).
+  final AiPreferences Function() preferences;
+
+  /// A client for the saved connection, or null when it is not set up.
+  final AiClient? Function() clientFactory;
+  final AiTaskDetector detector;
+
+  final List<AiChatMessage> messages = [];
+  AiDocumentHandle? handle;
+
+  /// What the user picked in the panel; null means "decide automatically".
+  AiResponseMode? modeOverride;
+  AiTask? taskOverride;
+  AiIntent? intentOverride;
+
+  bool busy = false;
+  int _nextId = 1;
+  int _run = 0;
+  StreamSubscription<String>? _sub;
+  Completer<void>? _streamDone;
+  DateTime _lastNotify = DateTime.fromMillisecondsSinceEpoch(0);
+  bool _disposed = false;
+
+  /// The editor attaches itself while it is open.
+  void attach(AiDocumentHandle value) {
+    handle = value;
+  }
+
+  void setMode(AiResponseMode? mode) {
+    modeOverride = mode;
+    notifyListeners();
+  }
+
+  void setTask(AiTask? task) {
+    taskOverride = task;
+    notifyListeners();
+  }
+
+  void setIntent(AiIntent? intent) {
+    intentOverride = intent;
+    notifyListeners();
+  }
+
+  AiChatMessage? get pendingProposalMessage {
+    for (final m in messages.reversed) {
+      if (m.proposal?.state == AiProposalState.pending) return m;
+    }
+    return null;
+  }
+
+  @override
+  void notifyListeners() {
+    if (_disposed) return;
+    _lastNotify = DateTime.now();
+    super.notifyListeners();
+  }
+
+  void _notifyThrottled() {
+    if (DateTime.now().difference(_lastNotify).inMilliseconds >= 60) {
+      notifyListeners();
+    }
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _sub?.cancel();
+    super.dispose();
+  }
+
+  // -- sending -------------------------------------------------------------
+
+  /// Sends [text]. [task]/[intent] override the automatic detection (the
+  /// quick-action buttons use them).
+  Future<void> send(
+    String text, {
+    AiTask? task,
+    AiIntent? intent,
+    bool addUser = true,
+  }) async {
+    final instruction = text.trim();
+    if (instruction.isEmpty || busy) return;
+    final user = AiChatMessage(
+      id: _nextId++,
+      role: AiChatRole.user,
+      text: instruction,
+      forcedTask: task ?? taskOverride,
+      forcedIntent: intent ?? intentOverride,
+    );
+    if (addUser) messages.add(user);
+    final previous = [
+      for (final m in messages)
+        if (!identical(m, user)) m,
+    ];
+    final reply = AiChatMessage(
+      id: _nextId++,
+      role: AiChatRole.assistant,
+      streaming: true,
+    );
+    messages.add(reply);
+    busy = true;
+    final run = ++_run;
+    notifyListeners();
+
+    try {
+      final h = handle;
+      final client = clientFactory();
+      if (h == null) throw const AiException('No document is open.');
+      if (client == null) {
+        reply
+          ..notConfigured = true
+          ..error = true;
+        return;
+      }
+      final prefs = preferences();
+      final items = await h.read();
+      if (run != _run) return;
+      final engine = AiEditEngine(items);
+      final (start, end) = h.selection();
+      final selected = engine.selectedIds(start, end);
+      final detection = detector.detect(
+        instruction,
+        hasSelection: selected.isNotEmpty,
+        forcedTask: user.forcedTask,
+        forcedIntent: user.forcedIntent,
+      );
+      reply
+        ..task = detection.task
+        ..intent = detection.intent;
+
+      if (detection.documentRequest && user.forcedIntent == null) {
+        reply
+          ..hint = AiHint.generator
+          ..streaming = false;
+        return;
+      }
+
+      final service = AiChatService(client);
+      final canEdit = detection.intent == AiIntent.edit && h.canEdit;
+      reply.intent = canEdit ? AiIntent.edit : AiIntent.ask;
+      if (canEdit) {
+        await _edit(
+          service,
+          engine,
+          detection,
+          prefs,
+          h,
+          selected,
+          previous,
+          instruction,
+          reply,
+          run,
+        );
+      } else {
+        await _ask(
+          service,
+          detection,
+          prefs,
+          h,
+          items,
+          selected,
+          previous,
+          instruction,
+          reply,
+          run,
+        );
+      }
+    } on Object catch (e) {
+      if (run == _run) {
+        reply
+          ..error = true
+          ..text = describeError(e);
+      }
+    } finally {
+      if (run == _run) {
+        reply.streaming = false;
+        busy = false;
+        notifyListeners();
+      }
+    }
+  }
+
+  Future<void> _ask(
+    AiChatService service,
+    AiDetection detection,
+    AiPreferences prefs,
+    AiDocumentHandle h,
+    List<EditItem> items,
+    List<int> selected,
+    List<AiChatMessage> previous,
+    String instruction,
+    AiChatMessage reply,
+    int run,
+  ) async {
+    final buffer = StringBuffer();
+    final done = Completer<void>();
+    _streamDone = done;
+    _sub = service
+        .answer(
+          detection: detection,
+          prefs: prefs,
+          documentName: h.name,
+          items: items,
+          selectedIds: selected,
+          history: previous,
+          instruction: instruction,
+          modeOverride: modeOverride,
+        )
+        .listen(
+          (chunk) {
+            if (run != _run) return;
+            buffer.write(chunk);
+            reply.text = AiChatText.clean(buffer.toString());
+            _notifyThrottled();
+          },
+          onError: (Object e) {
+            if (run == _run) {
+              reply
+                ..error = true
+                ..text = describeError(e);
+            }
+            if (!done.isCompleted) done.complete();
+          },
+          onDone: () {
+            if (!done.isCompleted) done.complete();
+          },
+          cancelOnError: true,
+        );
+    await done.future;
+    _sub = null;
+    if (run == _run && !reply.error && reply.text.trim().isEmpty) {
+      reply
+        ..error = true
+        ..text = 'The model returned an empty answer.';
+    }
+  }
+
+  Future<void> _edit(
+    AiChatService service,
+    AiEditEngine engine,
+    AiDetection detection,
+    AiPreferences prefs,
+    AiDocumentHandle h,
+    List<int> selected,
+    List<AiChatMessage> previous,
+    String instruction,
+    AiChatMessage reply,
+    int run,
+  ) async {
+    final outline = engine.outline();
+    final snapshot = AiEditSnapshot.of(engine.items);
+    // A new proposal replaces any that is still waiting.
+    for (final m in previous) {
+      if (m.proposal?.state == AiProposalState.pending) {
+        m.proposal!.state = AiProposalState.superseded;
+      }
+    }
+    final result = await service.edit(
+      engine: engine,
+      detection: detection,
+      prefs: prefs,
+      documentName: h.name,
+      plain: h.plain,
+      selectedIds: selected,
+      history: previous,
+      instruction: instruction,
+      modeOverride: modeOverride,
+    );
+    if (run != _run) return;
+    reply.text = result.summary;
+    if (result.changedAnything) {
+      reply.proposal = AiProposal(
+        plan: result.plan,
+        outline: outline,
+        changes: diffEdit(snapshot, result.items),
+        skipped: result.skipped.length,
+      );
+    } else if (result.summary.isEmpty) {
+      reply.text = result.skipped.isEmpty
+          ? ''
+          : result.skipped.take(2).join('\n');
+    }
+  }
+
+  // -- stopping, clearing, regenerating -----------------------------------
+
+  Future<void> stop() async {
+    if (!busy) return;
+    _run++;
+    await _sub?.cancel();
+    _sub = null;
+    if (!(_streamDone?.isCompleted ?? true)) _streamDone!.complete();
+    for (final m in messages) {
+      m.streaming = false;
+    }
+    if (messages.isNotEmpty &&
+        !messages.last.isUser &&
+        messages.last.text.trim().isEmpty &&
+        messages.last.proposal == null) {
+      messages.removeLast();
+    }
+    busy = false;
+    notifyListeners();
+  }
+
+  Future<void> clear() async {
+    await stop();
+    messages.clear();
+    notifyListeners();
+  }
+
+  /// Asks the same thing again and replaces the last answer.
+  Future<void> regenerate() async {
+    if (busy) return;
+    final lastAssistant = messages.lastIndexWhere((m) => !m.isUser);
+    if (lastAssistant < 0) return;
+    final userIndex = messages.lastIndexWhere(
+      (m) => m.isUser,
+      lastAssistant,
+    );
+    if (userIndex < 0) return;
+    final user = messages[userIndex];
+    if (messages[lastAssistant].proposal?.state == AiProposalState.applied) {
+      return; // an applied change is undone first
+    }
+    messages.removeRange(lastAssistant, messages.length);
+    await send(
+      user.text,
+      task: user.forcedTask,
+      intent: user.forcedIntent,
+      addUser: false,
+    );
+  }
+
+  // -- proposals and answers ----------------------------------------------
+
+  /// Applies a proposal to the document as it is now. Returns false when the
+  /// document changed since the proposal was made (the user should ask again
+  /// or revise).
+  Future<bool> apply(AiChatMessage message) async {
+    final proposal = message.proposal;
+    final h = handle;
+    if (proposal == null ||
+        h == null ||
+        proposal.state != AiProposalState.pending) {
+      return false;
+    }
+    final engine = AiEditEngine(await h.read());
+    if (engine.outline() != proposal.outline) {
+      proposal.state = AiProposalState.stale;
+      notifyListeners();
+      return false;
+    }
+    final result = engine.apply(proposal.plan);
+    if (!result.changedAnything) return false;
+    h.write!(result.items);
+    proposal.state = AiProposalState.applied;
+    notifyListeners();
+    return true;
+  }
+
+  void reject(AiChatMessage message) {
+    final proposal = message.proposal;
+    if (proposal == null || proposal.state != AiProposalState.pending) return;
+    proposal.state = AiProposalState.rejected;
+    notifyListeners();
+  }
+
+  void undo(AiChatMessage message) {
+    final proposal = message.proposal;
+    if (proposal == null || proposal.state != AiProposalState.applied) return;
+    handle?.undo?.call();
+    proposal.state = AiProposalState.undone;
+    notifyListeners();
+  }
+
+  /// Puts the text of an answer into the document, after the selection or
+  /// at the end. Returns false when nothing could be inserted.
+  Future<bool> insertAnswer(AiChatMessage message) async {
+    final h = handle;
+    if (h == null || !h.canEdit || message.text.trim().isEmpty) return false;
+    final engine = AiEditEngine(await h.read());
+    final (start, end) = h.selection();
+    final selected = engine.selectedIds(start, end);
+    final lines = AiChatText.toLines(message.text, plain: h.plain);
+    if (lines.isEmpty) return false;
+    final result = engine.apply(
+      AiEditPlan('', [
+        {
+          'op': 'insert_lines',
+          if (selected.isNotEmpty) 'id': selected.last,
+          'lines': lines,
+        },
+      ]),
+    );
+    if (!result.changedAnything) return false;
+    h.write!(result.items);
+    return true;
+  }
+}
+
+/// An error as the user should read it.
+String describeError(Object e) {
+  if (e is AiException) return e.message;
+  if (e is AiNoTextException) {
+    return 'This file has no readable text (it may be a scan).';
+  }
+  return '$e';
+}
+
+/// Keeps one conversation per open document for as long as the app runs.
+class AiAssistantRegistry {
+  AiAssistantRegistry(this._ref);
+  final Ref _ref;
+  final Map<String, AiAssistantController> _controllers = {};
+
+  AiAssistantController of(String key) => _controllers.putIfAbsent(
+    key,
+    () => AiAssistantController(
+      key: key,
+      preferences: () => _ref.read(aiPreferencesProvider),
+      clientFactory: () {
+        final config = _ref.read(aiConfigProvider);
+        return config.ready ? AiClient(config) : null;
+      },
+    ),
+  );
+
+  void forget(String key) => _controllers.remove(key)?.dispose();
+}
+
+final aiAssistantRegistryProvider = Provider<AiAssistantRegistry>(
+  AiAssistantRegistry.new,
+);
