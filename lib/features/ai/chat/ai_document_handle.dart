@@ -1,5 +1,7 @@
 import 'dart:ui' show VoidCallback;
 
+import 'package:flutter/foundation.dart' show Listenable;
+
 import '../ai_edit.dart';
 
 /// How the assistant reaches the document that is open in an editor.
@@ -15,6 +17,8 @@ class AiDocumentHandle {
     required this.selection,
     this.write,
     this.undo,
+    this.selectedText,
+    this.selectionChanges,
   });
 
   /// Identifies the document (conversations are kept per key).
@@ -36,6 +40,13 @@ class AiDocumentHandle {
 
   /// Reverts the last [write].
   final VoidCallback? undo;
+
+  /// The text the user has selected, so the panel can show it. Null when the
+  /// editor cannot say.
+  final String Function()? selectedText;
+
+  /// Fires when the selection (or the text) changes.
+  final Listenable? selectionChanges;
 
   bool get canEdit => write != null;
 }

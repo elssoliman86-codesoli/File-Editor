@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:midad/features/ai/ai_blocks.dart';
 import 'package:midad/features/ai/ai_client.dart';
 import 'package:midad/features/ai/ai_config.dart';
@@ -11,7 +12,10 @@ import 'package:midad/features/ai/ai_edit_adapters.dart';
 import 'package:midad/features/ai/chat/ai_assistant_panel.dart';
 import 'package:midad/features/ai/chat/ai_chat_controller.dart';
 import 'package:midad/features/ai/chat/ai_chat_message.dart';
+import 'package:midad/features/ai/chat/ai_chat_prompts.dart';
 import 'package:midad/features/ai/chat/ai_chat_text.dart';
+import 'package:midad/features/ai/chat/ai_custom_commands.dart';
+import 'package:midad/features/ai/chat/ai_retriever.dart';
 import 'package:midad/features/ai/chat/ai_document_handle.dart';
 import 'package:midad/features/ai/preferences/ai_preferences.dart';
 import 'package:midad/features/ai/strategy/ai_task_detector.dart';
@@ -62,6 +66,12 @@ class _Doc {
   String text;
   (int, int) selection = (0, 0);
   int undos = 0;
+  final changes = ValueNotifier<int>(0);
+
+  void select(int start, int end) {
+    selection = (start, end);
+    changes.value++;
+  }
 
   AiDocumentHandle handle({bool canEdit = true}) => AiDocumentHandle(
     key: 'doc-1',
@@ -71,6 +81,11 @@ class _Doc {
     selection: () => selection,
     write: canEdit ? (items) => text = itemsToText(items) : null,
     undo: canEdit ? () => undos++ : null,
+    selectedText: () {
+      final (a, b) = selection;
+      return b > a && b <= text.length ? text.substring(a, b) : '';
+    },
+    selectionChanges: changes,
   );
 }
 
@@ -366,6 +381,161 @@ void main() {
     });
   });
 
+  group('sources and long documents', () {
+    test('an answer that cites paragraphs lists them as sources', () async {
+      final doc = _Doc('المقدمة\nالميزانية 500 جنيه\nالمصروفات 200 جنيه');
+      final model = _Model(chunks: ['الميزانية 500 [¶2] ', 'والمصروفات 200 [¶3] [¶9]']);
+      final c = controllerFor(doc, model);
+      await c.send('ما الميزانية؟');
+      final sources = c.messages.last.sources;
+      expect(sources.map((s) => s.paragraph.number), [2, 3]);
+      expect(sources.first.quote, 'الميزانية 500 جنيه');
+      // The prompt told the model how to cite.
+      final system = model.streamed.single.first.content;
+      expect(system, contains('[¶2] الميزانية 500 جنيه'));
+      expect(system, contains('SOURCES'));
+    });
+
+    test('translation answers are not asked to cite', () async {
+      final doc = _Doc('مرحبا بالعالم');
+      final model = _Model(chunks: ['Hello world']);
+      final c = controllerFor(doc, model);
+      await c.send('ترجم الملف إلى الإنجليزية', intent: AiIntent.ask);
+      expect(model.streamed.single.first.content, isNot(contains('SOURCES')));
+    });
+
+    test('a long document is cut down to what the question needs', () async {
+      final lines = [
+        for (var i = 1; i <= 700; i++)
+          'الفقرة رقم $i تتحدث عن موضوع عادي لا علاقة له بالسؤال تماما.',
+      ];
+      lines[417] = 'سعر الإيجار السنوي للمخزن هو 90000 جنيه.';
+      final doc = _Doc(lines.join('\n'));
+      final model = _Model(chunks: ['90000 [¶418]']);
+      final c = controllerFor(doc, model);
+      await c.send('كم سعر الإيجار؟');
+      final system = model.streamed.single.first.content;
+      expect(system, contains('90000 جنيه'));
+      expect(system, contains('[… paragraphs left out …]'));
+      expect(system.length, lessThan(AiChatPrompts.maxDocumentChars + 6000));
+      expect(c.messages.last.sources.single.paragraph.number, 418);
+    });
+
+    test('a long document is summarised in pieces, none dropped', () async {
+      final lines = [
+        for (var i = 1; i <= 1200; i++) 'سطر رقم $i من المستند الطويل جدا هنا.',
+      ];
+      final doc = _Doc(lines.join('\n'));
+      final model = _Model(chunks: ['الخلاصة'], reply: '- نقطة');
+      final c = controllerFor(doc, model);
+      await c.send('لخص الملف');
+      final pieces = AiRetriever.chunks(
+        AiRetriever.paragraphs(textToItems(doc.text)),
+      );
+      expect(pieces.length, greaterThan(1));
+      expect(model.chatted.length, pieces.length);
+      // Every piece was read in full: the last line is in the last request.
+      expect(model.chatted.last.last.content, contains('سطر رقم 1200'));
+      expect(model.chatted.first.last.content, contains('سطر رقم 1 '));
+      final system = model.streamed.single.first.content;
+      expect(system, contains('PART ${pieces.length}'));
+      expect(c.messages.last.text, 'الخلاصة');
+      expect(c.messages.last.status, '');
+    });
+  });
+
+  group('changes one by one', () {
+    const three =
+        '{"summary":"عدّلت","ops":['
+        '{"op":"replace","id":1,"text":"واحد"},'
+        '{"op":"replace","id":2,"text":"اثنان"},'
+        '{"op":"replace","id":3,"text":"ثلاثة"}]}';
+
+    test('each operation is its own change that can be dropped', () async {
+      final doc = _Doc('1\n2\n3');
+      final c = controllerFor(doc, _Model(reply: three));
+      await c.send('اكتب الأرقام بالحروف', intent: AiIntent.edit);
+      final proposal = c.messages.last.proposal!;
+      expect(proposal.groups.length, 3);
+      expect(proposal.groups[1].changes.single.before, '2');
+      expect(proposal.groups[1].changes.single.after, 'اثنان');
+
+      c.setChangeAccepted(c.messages.last, 1, false);
+      expect(proposal.acceptedCount, 2);
+      expect(await c.apply(c.messages.last), isTrue);
+      expect(doc.text, 'واحد\n2\nثلاثة');
+    });
+
+    test('with nothing accepted, nothing is applied', () async {
+      final doc = _Doc('1\n2\n3');
+      final c = controllerFor(doc, _Model(reply: three));
+      await c.send('اكتب الأرقام بالحروف', intent: AiIntent.edit);
+      for (var i = 0; i < 3; i++) {
+        c.setChangeAccepted(c.messages.last, i, false);
+      }
+      expect(await c.apply(c.messages.last), isFalse);
+      expect(doc.text, '1\n2\n3');
+      expect(c.messages.last.proposal!.state, AiProposalState.pending);
+    });
+
+    test('a single operation has no per-change list', () async {
+      final doc = _Doc('1\n2');
+      final c = controllerFor(
+        doc,
+        _Model(reply: '{"summary":"x","ops":[{"op":"replace","id":1,"text":"a"}]}'),
+      );
+      await c.send('غيّر الأول', intent: AiIntent.edit);
+      expect(c.messages.last.proposal!.groups, isEmpty);
+    });
+  });
+
+  group('custom commands', () {
+    setUp(() => SharedPreferences.setMockInitialValues({}));
+
+    test('are saved, reloaded, edited and deleted', () async {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final notifier = container.read(aiCustomCommandsProvider.notifier);
+      await notifier.loaded();
+      await notifier.upsert(
+        const AiCustomCommand(
+          id: 'a',
+          name: 'محضر',
+          prompt: 'حوّل الملاحظات إلى محضر اجتماع',
+          edit: true,
+        ),
+      );
+      await notifier.upsert(
+        const AiCustomCommand(id: 'b', name: 'Tweet', prompt: 'Make a tweet'),
+      );
+      expect(container.read(aiCustomCommandsProvider).length, 2);
+
+      // A new container reads what is on the device.
+      final again = ProviderContainer();
+      addTearDown(again.dispose);
+      final loaded = await again
+          .read(aiCustomCommandsProvider.notifier)
+          .loaded();
+      expect(loaded.map((c) => c.name), ['محضر', 'Tweet']);
+      expect(loaded.first.edit, isTrue);
+
+      await notifier.upsert(loaded.last.copyWith(name: 'Post'));
+      await notifier.remove('a');
+      final last = await ProviderContainer()
+          .read(aiCustomCommandsProvider.notifier)
+          .loaded();
+      expect(last.map((c) => c.name), ['Post']);
+    });
+
+    test('broken stored data is ignored', () {
+      expect(AiCustomCommandsController.decode('not json'), isEmpty);
+      expect(
+        AiCustomCommandsController.decode('[{"id":"x","name":"","prompt":"p"}, 3]'),
+        isEmpty,
+      );
+    });
+  });
+
   group('documents keep NDJSON', () {
     test('the block parser used by the generator is unchanged', () {
       final blocks = AiBlockParser.parseAll(
@@ -490,6 +660,109 @@ void main() {
       expect(doc.text, 'First\nAdded');
       expect(find.byKey(const ValueKey('ai-undo')), findsOneWidget);
       expect(controller.messages.last.proposal!.state, AiProposalState.applied);
+    });
+
+    testWidgets('selected text shows actions that act on it', (tester) async {
+      final model = _Model(
+        reply: '{"summary":"Fixed","ops":[{"op":"replace","id":1,"text":"Hello world"}]}',
+      );
+      final (controller, doc) = await pump(
+        tester,
+        locale: const Locale('en'),
+        model: model,
+        text: 'Helo wrld',
+      );
+      expect(find.byKey(const ValueKey('ai-selection-bar')), findsNothing);
+      doc.select(0, 9);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('ai-selection-bar')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('ai-sel-fix')));
+      await tester.pumpAndSettle();
+      expect(controller.messages.first.text, contains('Fix the spelling'));
+      expect(controller.messages.last.proposal, isNotNull);
+      expect(model.chatted.single.last.content, contains('Helo wrld'));
+    });
+
+    testWidgets('changes have checkboxes and only ticked ones apply', (
+      tester,
+    ) async {
+      final (_, doc) = await pump(
+        tester,
+        locale: const Locale('en'),
+        model: _Model(
+          reply: '{"summary":"s","ops":[{"op":"replace","id":1,"text":"A"},{"op":"replace","id":2,"text":"B"}]}',
+        ),
+        text: 'a\nb',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('ai-composer')),
+        'Capitalise the lines',
+      );
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('ai-send')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('ai-change-0')), findsOneWidget);
+      expect(find.byKey(const ValueKey('ai-change-1')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('ai-change-0')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('ai-apply')));
+      await tester.pumpAndSettle();
+      expect(doc.text, 'a\nB');
+    });
+
+    testWidgets('a custom command is created, shown, run and deleted', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({});
+      final model = _Model(chunks: ['Done']);
+      final (controller, _) = await pump(
+        tester,
+        locale: const Locale('en'),
+        model: model,
+        text: 'notes',
+      );
+      await tester.tap(find.byKey(const ValueKey('ai-cmd-add')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const ValueKey('ai-cmd-name')), 'Bullets');
+      await tester.enterText(
+        find.byKey(const ValueKey('ai-cmd-prompt')),
+        'Turn the notes into bullet points',
+      );
+      await tester.tap(find.byKey(const ValueKey('ai-cmd-save')));
+      await tester.pumpAndSettle();
+      expect(find.text('Bullets'), findsOneWidget);
+      await tester.tap(find.text('Bullets'));
+      await tester.pumpAndSettle();
+      expect(controller.messages.first.text, 'Turn the notes into bullet points');
+      expect(controller.messages.last.text, 'Done');
+
+      await tester.longPress(find.text('Bullets'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('ai-cmd-delete')));
+      await tester.pumpAndSettle();
+      expect(find.text('Bullets'), findsNothing);
+    });
+
+    testWidgets('sources appear under an answer and open the paragraph', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        locale: const Locale('en'),
+        model: _Model(chunks: ['The rent is 900 [¶2].']),
+        text: 'Intro\nRent: 900 per month',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('ai-composer')),
+        'What is the rent?',
+      );
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('ai-send')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('ai-source-2')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('ai-source-2')));
+      await tester.pumpAndSettle();
+      expect(find.text('Rent: 900 per month'), findsOneWidget);
     });
 
     testWidgets('the mode menu and preferences are reachable in the panel', (

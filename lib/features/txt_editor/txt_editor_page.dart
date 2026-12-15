@@ -413,6 +413,13 @@ class _TxtEditorPageState extends ConsumerState<TxtEditorPage> {
     },
     write: (items) => _setText(itemsToText(items)),
     undo: _undo,
+    selectedText: () {
+      final s = _textController.selection;
+      final text = _textController.text;
+      if (!s.isValid || s.isCollapsed || s.end > text.length) return '';
+      return text.substring(s.start, s.end);
+    },
+    selectionChanges: _textController,
   );
 
   void _setText(String value) {

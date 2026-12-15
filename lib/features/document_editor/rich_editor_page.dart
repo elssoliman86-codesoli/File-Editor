@@ -378,6 +378,17 @@ class _RichEditorPageState extends ConsumerState<RichEditorPage> {
     },
     write: _applyEditedItems,
     undo: () => _controller.undo(),
+    selectedText: () {
+      final s = _controller.selection;
+      if (!s.isValid || s.isCollapsed) return '';
+      final length = _controller.document.length;
+      if (s.start >= length) return '';
+      return _controller.document.getPlainText(
+        s.start,
+        (s.end > length ? length : s.end) - s.start,
+      );
+    },
+    selectionChanges: _controller,
   );
 
   void _applyEditedItems(List<EditItem> items) {

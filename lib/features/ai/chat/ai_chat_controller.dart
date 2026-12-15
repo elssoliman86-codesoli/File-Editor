@@ -14,6 +14,7 @@ import 'ai_chat_message.dart';
 import 'ai_chat_service.dart';
 import 'ai_chat_text.dart';
 import 'ai_document_handle.dart';
+import 'ai_retriever.dart';
 
 /// One conversation: the assistant panel of one open document.
 class AiAssistantController extends ChangeNotifier {
@@ -223,22 +224,39 @@ class AiAssistantController extends ChangeNotifier {
     final buffer = StringBuffer();
     final done = Completer<void>();
     _streamDone = done;
-    _sub = service
-        .answer(
-          detection: detection,
-          prefs: prefs,
-          documentName: h.name,
-          items: items,
-          selectedIds: selected,
-          history: previous,
-          instruction: instruction,
-          modeOverride: modeOverride,
-        )
-        .listen(
+    final paragraphs = AiRetriever.paragraphs(items);
+    final stream = AiChatService.needsChunks(items, selected, detection)
+        ? service.summarizeInChunks(
+            detection: detection,
+            prefs: prefs,
+            documentName: h.name,
+            items: items,
+            history: previous,
+            instruction: instruction,
+            modeOverride: modeOverride,
+            progress: (n, total) {
+              if (run != _run) return;
+              reply.status = n >= total ? '' : '${n + 1}/$total';
+              _notifyThrottled();
+            },
+          )
+        : service.answer(
+            detection: detection,
+            prefs: prefs,
+            documentName: h.name,
+            items: items,
+            selectedIds: selected,
+            history: previous,
+            instruction: instruction,
+            modeOverride: modeOverride,
+          );
+    _sub = stream.listen(
           (chunk) {
             if (run != _run) return;
             buffer.write(chunk);
-            reply.text = AiChatText.clean(buffer.toString());
+            reply
+              ..status = ''
+              ..text = AiChatText.clean(buffer.toString());
             _notifyThrottled();
           },
           onError: (Object e) {
@@ -260,6 +278,9 @@ class AiAssistantController extends ChangeNotifier {
       reply
         ..error = true
         ..text = 'The model returned an empty answer.';
+    }
+    if (run == _run && !reply.error) {
+      reply.sources = AiRetriever.sources(reply.text, paragraphs);
     }
   }
 
@@ -302,12 +323,48 @@ class AiAssistantController extends ChangeNotifier {
         outline: outline,
         changes: diffEdit(snapshot, result.items),
         skipped: result.skipped.length,
+        groups: await _groups(h, result.plan, snapshot),
       );
     } else if (result.summary.isEmpty) {
       reply.text = result.skipped.isEmpty
           ? ''
           : result.skipped.take(2).join('\n');
     }
+  }
+
+  /// Plans with more operations than this are shown as one change.
+  static const maxSplitOps = 60;
+
+  /// Applies every operation on its own to a fresh copy of the document to
+  /// find out what each one changes.
+  Future<List<AiOpChange>> _groups(
+    AiDocumentHandle h,
+    AiEditPlan plan,
+    AiEditSnapshot snapshot,
+  ) async {
+    if (plan.ops.length < 2 || plan.ops.length > maxSplitOps) return const [];
+    final out = <AiOpChange>[];
+    for (var i = 0; i < plan.ops.length; i++) {
+      final engine = AiEditEngine(await h.read());
+      final result = engine.apply(AiEditPlan('', [plan.ops[i]]));
+      if (!result.changedAnything) continue;
+      final changes = diffEdit(snapshot, result.items);
+      if (changes.isNotEmpty) out.add(AiOpChange(i, changes));
+    }
+    return out.length < 2 ? const [] : out;
+  }
+
+  /// Accepts or rejects one change of a pending proposal.
+  void setChangeAccepted(AiChatMessage message, int group, bool accepted) {
+    final proposal = message.proposal;
+    if (proposal == null ||
+        proposal.state != AiProposalState.pending ||
+        group < 0 ||
+        group >= proposal.groups.length) {
+      return;
+    }
+    proposal.groups[group].accepted = accepted;
+    notifyListeners();
   }
 
   // -- stopping, clearing, regenerating -----------------------------------
@@ -378,7 +435,8 @@ class AiAssistantController extends ChangeNotifier {
       notifyListeners();
       return false;
     }
-    final result = engine.apply(proposal.plan);
+    if (proposal.groups.isNotEmpty && proposal.acceptedCount == 0) return false;
+    final result = engine.apply(proposal.effectivePlan);
     if (!result.changedAnything) return false;
     h.write!(result.items);
     proposal.state = AiProposalState.applied;

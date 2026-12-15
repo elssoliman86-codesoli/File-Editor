@@ -15,7 +15,9 @@ import '../strategy/ai_task_detector.dart';
 import 'ai_chat_controller.dart';
 import 'ai_chat_message.dart';
 import 'ai_code_highlight.dart';
+import 'ai_custom_commands.dart';
 import 'ai_document_handle.dart';
+import 'ai_retriever.dart';
 
 /// Wraps an editor and, when [open], shows the assistant next to it (a side
 /// panel on wide screens, a bottom panel on phones). The document stays
@@ -235,6 +237,8 @@ class _AiAssistantPanelState extends ConsumerState<AiAssistantPanel> {
                         ),
                       ),
               ),
+              _selectionBar(l10n, scheme),
+              _commandRow(l10n),
               _quickActions(l10n),
               _composer(l10n, scheme, canEdit),
             ],
@@ -293,6 +297,12 @@ class _AiAssistantPanelState extends ConsumerState<AiAssistantPanel> {
                   child: Text(aiModeLabel(l10n, mode)),
                 ),
             ],
+          ),
+          IconButton(
+            key: const ValueKey('ai-cmd-add'),
+            tooltip: l10n.t('aiCmdNew'),
+            icon: const Icon(Icons.bolt_rounded),
+            onPressed: () => _commandDialog(),
           ),
           IconButton(
             key: const ValueKey('ai-prefs-button'),
@@ -424,6 +434,233 @@ class _AiAssistantPanelState extends ConsumerState<AiAssistantPanel> {
           ],
         ],
       ),
+    );
+  }
+
+  /// The user's own commands: tap to run, long-press to edit.
+  Widget _commandRow(AppLocalizations l10n) {
+    final commands = ref.watch(aiCustomCommandsProvider);
+    if (commands.isEmpty) return const SizedBox.shrink();
+    return SizedBox(
+      height: 40,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        children: [
+          for (final command in commands)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(end: 6),
+              child: GestureDetector(
+                onLongPress: () => _commandDialog(command),
+                child: ActionChip(
+                  key: ValueKey('ai-cmd-${command.id}'),
+                  avatar: const Icon(Icons.bolt_rounded, size: 16),
+                  label: Text(command.name),
+                  tooltip: command.prompt,
+                  visualDensity: VisualDensity.compact,
+                  onPressed: c.busy
+                      ? null
+                      : () => _send(
+                          text: command.prompt,
+                          intent: command.edit ? AiIntent.edit : AiIntent.ask,
+                        ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// Creates, edits or deletes one of the user's saved commands.
+  Future<void> _commandDialog([AiCustomCommand? existing]) async {
+    final l10n = context.l10n;
+    final name = TextEditingController(text: existing?.name ?? '');
+    final prompt = TextEditingController(text: existing?.prompt ?? '');
+    var edit = existing?.edit ?? false;
+    final notifier = ref.read(aiCustomCommandsProvider.notifier);
+    await showDialog<void>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setLocal) => AlertDialog(
+          title: Text(l10n.t(existing == null ? 'aiCmdNew' : 'aiCmdEditTitle')),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  key: const ValueKey('ai-cmd-name'),
+                  controller: name,
+                  maxLength: 30,
+                  decoration: InputDecoration(labelText: l10n.t('aiCmdName')),
+                ),
+                TextField(
+                  key: const ValueKey('ai-cmd-prompt'),
+                  controller: prompt,
+                  minLines: 3,
+                  maxLines: 6,
+                  decoration: InputDecoration(
+                    labelText: l10n.t('aiCmdPrompt'),
+                    hintText: l10n.t('aiCmdPromptHint'),
+                  ),
+                ),
+                SwitchListTile(
+                  key: const ValueKey('ai-cmd-edit'),
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(l10n.t('aiCmdEdits')),
+                  value: edit,
+                  onChanged: (v) => setLocal(() => edit = v),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            if (existing != null)
+              TextButton(
+                key: const ValueKey('ai-cmd-delete'),
+                onPressed: () {
+                  notifier.remove(existing.id);
+                  Navigator.pop(context);
+                },
+                child: Text(l10n.t('aiCmdDelete')),
+              ),
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(l10n.t('cancel')),
+            ),
+            FilledButton(
+              key: const ValueKey('ai-cmd-save'),
+              onPressed: () {
+                final n = name.text.trim();
+                final p = prompt.text.trim();
+                if (n.isEmpty || p.isEmpty) return;
+                notifier.upsert(
+                  AiCustomCommand(
+                    id: existing?.id ?? AiCustomCommandsController.newId(),
+                    name: n,
+                    prompt: p,
+                    edit: edit,
+                  ),
+                );
+                Navigator.pop(context);
+              },
+              child: Text(l10n.t('aiCmdSave')),
+            ),
+          ],
+        ),
+      ),
+    );
+    name.dispose();
+    prompt.dispose();
+  }
+
+  /// Shows what is selected in the editor with one-tap actions for it.
+  Widget _selectionBar(AppLocalizations l10n, ColorScheme scheme) {
+    final h = c.handle;
+    final read = h?.selectedText;
+    if (h == null || read == null) return const SizedBox.shrink();
+    return ListenableBuilder(
+      listenable: h.selectionChanges ?? c,
+      builder: (context, _) {
+        final text = read().trim();
+        if (text.isEmpty) return const SizedBox.shrink();
+        final preview = text.replaceAll(RegExp(r'\s+'), ' ');
+        final canEdit = h.canEdit;
+        final toEnglish = AiTaskDetector.languageOf(text) == AiLanguage.ar;
+        Widget action(
+          String key,
+          IconData icon,
+          String message,
+          AiTask task,
+          AiIntent intent,
+        ) => ActionChip(
+          key: ValueKey('ai-sel-$key'),
+          avatar: Icon(icon, size: 16),
+          label: Text(l10n.t('aiSel${key[0].toUpperCase()}${key.substring(1)}')),
+          visualDensity: VisualDensity.compact,
+          onPressed: c.busy
+              ? null
+              : () => _send(text: message, task: task, intent: intent),
+        );
+        return Container(
+          key: const ValueKey('ai-selection-bar'),
+          margin: const EdgeInsets.fromLTRB(12, 2, 12, 4),
+          padding: const EdgeInsets.fromLTRB(10, 6, 10, 4),
+          decoration: BoxDecoration(
+            color: scheme.primary.withValues(alpha: .08),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.text_fields_rounded, size: 16, color: scheme.primary),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      preview.length > 70
+                          ? '${preview.substring(0, 70)}…'
+                          : preview,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textDirection: looksRtl(preview)
+                          ? TextDirection.rtl
+                          : TextDirection.ltr,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
+                ],
+              ),
+              Wrap(
+                spacing: 6,
+                children: [
+                  action(
+                    'explain',
+                    Icons.lightbulb_outline_rounded,
+                    l10n.t('aiSelExplainText'),
+                    AiTask.explanation,
+                    AiIntent.ask,
+                  ),
+                  ActionChip(
+                    key: const ValueKey('ai-sel-translate'),
+                    avatar: const Icon(Icons.translate_rounded, size: 16),
+                    label: Text(l10n.t('aiSelTranslate')),
+                    visualDensity: VisualDensity.compact,
+                    onPressed: c.busy
+                        ? null
+                        : () => _send(
+                            text: l10n.t(
+                              toEnglish
+                                  ? 'aiSelTranslateToEn'
+                                  : 'aiSelTranslateToAr',
+                            ),
+                            task: AiTask.translation,
+                            intent: canEdit ? AiIntent.edit : AiIntent.ask,
+                          ),
+                  ),
+                  if (canEdit) ...[
+                    action(
+                      'rewrite',
+                      Icons.auto_fix_high_rounded,
+                      l10n.t('aiSelRewriteText'),
+                      AiTask.rewriting,
+                      AiIntent.edit,
+                    ),
+                    action(
+                      'fix',
+                      Icons.spellcheck_rounded,
+                      l10n.t('aiSelFixText'),
+                      AiTask.rewriting,
+                      AiIntent.edit,
+                    ),
+                  ],
+                ],
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 
@@ -614,7 +851,11 @@ class _AiAssistantPanelState extends ConsumerState<AiAssistantPanel> {
                 child: CircularProgressIndicator(strokeWidth: 2),
               ),
               const SizedBox(width: 10),
-              Text(l10n.t('aiWriting')),
+              Text(
+                m.status.isEmpty
+                    ? l10n.t('aiWriting')
+                    : '${l10n.t('aiReadingPart')} ${m.status}',
+              ),
             ],
           ),
         );
@@ -634,6 +875,11 @@ class _AiAssistantPanelState extends ConsumerState<AiAssistantPanel> {
             ),
           ),
         );
+      }
+      if (m.sources.isNotEmpty && !m.streaming) {
+        children
+          ..add(const SizedBox(height: 6))
+          ..add(_sources(m, l10n, scheme));
       }
       final proposal = m.proposal;
       if (proposal != null) {
@@ -670,6 +916,65 @@ class _AiAssistantPanelState extends ConsumerState<AiAssistantPanel> {
       ),
       tableBorder: TableBorder.all(color: scheme.outlineVariant),
       tableCellsPadding: const EdgeInsets.all(6),
+    );
+  }
+
+  /// The paragraphs (and PDF pages) an answer rests on. Tapping one shows
+  /// the text it came from.
+  Widget _sources(AiChatMessage m, AppLocalizations l10n, ColorScheme scheme) {
+    return Wrap(
+      spacing: 6,
+      runSpacing: 2,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Text(
+          '${l10n.t('aiSources')}:',
+          style: Theme.of(context).textTheme.labelSmall,
+        ),
+        for (final source in m.sources)
+          ActionChip(
+            key: ValueKey('ai-source-${source.paragraph.number}'),
+            label: Text(source.paragraph.label),
+            avatar: const Icon(Icons.format_quote_rounded, size: 14),
+            visualDensity: VisualDensity.compact,
+            onPressed: () => _showSource(source, l10n),
+          ),
+      ],
+    );
+  }
+
+  void _showSource(AiSource source, AppLocalizations l10n) {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (context) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '${l10n.t('aiParagraph')} ${source.paragraph.label}',
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+              const SizedBox(height: 8),
+              Flexible(
+                child: SingleChildScrollView(
+                  child: SelectableText(
+                    source.paragraph.text,
+                    textDirection: looksRtl(source.paragraph.text)
+                        ? TextDirection.rtl
+                        : TextDirection.ltr,
+                    style: const TextStyle(height: 1.6),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
@@ -710,6 +1015,7 @@ class _AiAssistantPanelState extends ConsumerState<AiAssistantPanel> {
     AppLocalizations l10n,
     ColorScheme scheme,
   ) {
+    final grouped = proposal.groups.isNotEmpty;
     final shown = proposal.changes.take(6).toList();
     final more = proposal.changes.length - shown.length;
     Widget state(String key, IconData icon, {Color? color}) => Row(
@@ -726,12 +1032,18 @@ class _AiAssistantPanelState extends ConsumerState<AiAssistantPanel> {
         children: [
           FilledButton.icon(
             key: const ValueKey('ai-apply'),
-            onPressed: () async {
-              final ok = await c.apply(m);
-              if (!ok && mounted) _toast(l10n.t('aiStale'));
-            },
+            onPressed: grouped && proposal.acceptedCount == 0
+                ? null
+                : () async {
+                    final ok = await c.apply(m);
+                    if (!ok && mounted) _toast(l10n.t('aiStale'));
+                  },
             icon: const Icon(Icons.check_rounded, size: 18),
-            label: Text(l10n.t('aiApply')),
+            label: Text(
+              grouped
+                  ? '${l10n.t('aiApply')} (${proposal.acceptedCount}/${proposal.groups.length})'
+                  : l10n.t('aiApply'),
+            ),
           ),
           OutlinedButton(
             key: const ValueKey('ai-reject'),
@@ -795,9 +1107,14 @@ class _AiAssistantPanelState extends ConsumerState<AiAssistantPanel> {
                 ?.copyWith(color: scheme.primary, fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 6),
-          for (final change in shown) _changeTile(change, scheme),
-          if (more > 0)
-            Text('+$more', style: Theme.of(context).textTheme.bodySmall),
+          if (grouped)
+            for (var i = 0; i < proposal.groups.length; i++)
+              _groupTile(m, proposal, i, l10n, scheme)
+          else ...[
+            for (final change in shown) _changeTile(change, scheme),
+            if (more > 0)
+              Text('+$more', style: Theme.of(context).textTheme.bodySmall),
+          ],
           if (proposal.skipped > 0)
             Text(
               '${l10n.t('aiSkippedOps')}: ${proposal.skipped}',
@@ -805,6 +1122,58 @@ class _AiAssistantPanelState extends ConsumerState<AiAssistantPanel> {
             ),
           const SizedBox(height: 8),
           footer,
+        ],
+      ),
+    );
+  }
+
+  /// One operation of a proposal with a checkbox: the user keeps or drops
+  /// each change on its own before applying.
+  Widget _groupTile(
+    AiChatMessage m,
+    AiProposal proposal,
+    int index,
+    AppLocalizations l10n,
+    ColorScheme scheme,
+  ) {
+    final group = proposal.groups[index];
+    final pending = proposal.state == AiProposalState.pending;
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 3),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(10),
+        color: scheme.surfaceContainerLow,
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Checkbox(
+            key: ValueKey('ai-change-$index'),
+            value: group.accepted,
+            visualDensity: VisualDensity.compact,
+            onChanged: pending
+                ? (v) => c.setChangeAccepted(m, index, v ?? false)
+                : null,
+          ),
+          Expanded(
+            child: Opacity(
+              opacity: group.accepted ? 1 : .45,
+              child: Padding(
+                padding: const EdgeInsetsDirectional.only(end: 8, top: 6),
+                child: Column(
+                  children: [
+                    for (final change in group.changes.take(3))
+                      _changeTile(change, scheme),
+                    if (group.changes.length > 3)
+                      Text(
+                        '+${group.changes.length - 3}',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -833,12 +1202,11 @@ class _AiAssistantPanelState extends ConsumerState<AiAssistantPanel> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (change.before.isNotEmpty)
-                  Text(
+                  _diffLine(
                     clip(change.before),
-                    style: TextStyle(
-                      decoration:
-                          change.kind == AiChangeKind.removed ||
-                              after.isNotEmpty
+                    scheme.error.withValues(alpha: .10),
+                    TextStyle(
+                      decoration: after.isNotEmpty || change.kind == AiChangeKind.removed
                           ? TextDecoration.lineThrough
                           : null,
                       color: scheme.onSurfaceVariant,
@@ -846,7 +1214,11 @@ class _AiAssistantPanelState extends ConsumerState<AiAssistantPanel> {
                     ),
                   ),
                 if (after.isNotEmpty)
-                  Text(clip(after), style: const TextStyle(fontSize: 13.5)),
+                  _diffLine(
+                    clip(after),
+                    Colors.green.withValues(alpha: .12),
+                    const TextStyle(fontSize: 13.5),
+                  ),
               ],
             ),
           ),
@@ -854,6 +1226,23 @@ class _AiAssistantPanelState extends ConsumerState<AiAssistantPanel> {
       ),
     );
   }
+}
+
+Widget _diffLine(String text, Color background, TextStyle style) {
+  return Container(
+    width: double.infinity,
+    margin: const EdgeInsets.only(bottom: 2),
+    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+    decoration: BoxDecoration(
+      color: background,
+      borderRadius: BorderRadius.circular(6),
+    ),
+    child: Text(
+      text,
+      style: style,
+      textDirection: looksRtl(text) ? TextDirection.rtl : TextDirection.ltr,
+    ),
+  );
 }
 
 /// Fenced code in answers: monospace, always left-to-right, highlighted,
