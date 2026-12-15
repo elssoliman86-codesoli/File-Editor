@@ -456,7 +456,6 @@ class _AiAssistantPanelState extends ConsumerState<AiAssistantPanel> {
                   key: ValueKey('ai-cmd-${command.id}'),
                   avatar: const Icon(Icons.bolt_rounded, size: 16),
                   label: Text(command.name),
-                  tooltip: command.prompt,
                   visualDensity: VisualDensity.compact,
                   onPressed: c.busy
                       ? null
