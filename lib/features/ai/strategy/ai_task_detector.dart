@@ -113,7 +113,10 @@ class AiTaskDetector {
     ],
     AiTask.research: [
       (RegExp(r'(^|\s)(ابحث|ابحثي|بحث عن|اعمل بحث|دور علي|دورلي)'), 3),
-      (RegExp(r'\b(research|search for|look up|find sources|investigate)\b'), 3),
+      (
+        RegExp(r'\b(research|search for|look up|find sources|investigate)\b'),
+        3,
+      ),
       (RegExp(r'(مصادر|مراجع|\bsources\b|\breferences\b)'), 1.2),
       (RegExp(r'(قارن|مقارنه|\bcompare\b|\bcomparison\b)'), 1.2),
     ],
@@ -130,15 +133,25 @@ class AiTaskDetector {
       ),
       (RegExp(r'\bfix (the )?(grammar|spelling|typos)\b'), 3),
       (
-        RegExp(r'\bmake (it|this|the text) (more )?(formal|professional|friendly|clear|concise)\b'),
+        RegExp(
+          r'\bmake (it|this|the text) (more )?(formal|professional|friendly|clear|concise)\b',
+        ),
         2.5,
       ),
     ],
     AiTask.explanation: [
       (RegExp(r'(^|\s)(اشرح|اشرحي|شرح|وضح|وضحي|فسر|فسري|علمني|فهمني)'), 3),
-      (RegExp(r'\b(explain|clarify|teach me|walk me through|help me understand)\b'), 3),
+      (
+        RegExp(
+          r'\b(explain|clarify|teach me|walk me through|help me understand)\b',
+        ),
+        3,
+      ),
       (RegExp(r'(ما معني|ماذا يعني|يعني ايه|ما هو|ما هي|ما المقصود)'), 0.9),
-      (RegExp(r'\b(what is|what are|what does|how does|why does|why is)\b'), 0.8),
+      (
+        RegExp(r'\b(what is|what are|what does|how does|why does|why is)\b'),
+        0.8,
+      ),
     ],
   };
 

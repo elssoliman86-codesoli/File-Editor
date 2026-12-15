@@ -46,10 +46,9 @@ class _AiAssistantHostState extends ConsumerState<AiAssistantHost> {
 
   @override
   Widget build(BuildContext context) {
-    final controller = ref
-        .watch(aiAssistantRegistryProvider)
-        .of(widget.handle.key)
-      ..attach(widget.handle);
+    final controller =
+        ref.watch(aiAssistantRegistryProvider).of(widget.handle.key)
+          ..attach(widget.handle);
     final panel = AiAssistantPanel(
       controller: controller,
       onClose: widget.onClose,
@@ -184,7 +183,11 @@ class _AiAssistantPanelState extends ConsumerState<AiAssistantPanel> {
       _revising = false;
       _stick = true;
     });
-    await c.send(value, task: task, intent: intent ?? (revising ? AiIntent.edit : null));
+    await c.send(
+      value,
+      task: task,
+      intent: intent ?? (revising ? AiIntent.edit : null),
+    );
   }
 
   Future<void> _translate() async {
@@ -202,9 +205,9 @@ class _AiAssistantPanelState extends ConsumerState<AiAssistantPanel> {
     );
   }
 
-  void _toast(String text) => ScaffoldMessenger.of(
-    context,
-  ).showSnackBar(SnackBar(content: Text(text), duration: const Duration(seconds: 3)));
+  void _toast(String text) => ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(content: Text(text), duration: const Duration(seconds: 3)),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -254,9 +257,8 @@ class _AiAssistantPanelState extends ConsumerState<AiAssistantPanel> {
               children: [
                 Text(
                   l10n.t('aiAssistant'),
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w800,
-                  ),
+                  style: Theme.of(context).textTheme.titleSmall
+                      ?.copyWith(fontWeight: FontWeight.w800),
                 ),
                 Text(
                   c.handle?.name ?? '',
@@ -271,7 +273,9 @@ class _AiAssistantPanelState extends ConsumerState<AiAssistantPanel> {
             key: const ValueKey('ai-mode-menu'),
             tooltip: l10n.t('aiMode'),
             icon: Icon(
-              aiModeIcon(c.modeOverride ?? ref.watch(aiPreferencesProvider).mode),
+              aiModeIcon(
+                c.modeOverride ?? ref.watch(aiPreferencesProvider).mode,
+              ),
             ),
             // -1 is "use my preferences"; the others index AiResponseMode.
             onSelected: (v) =>
@@ -467,7 +471,9 @@ class _AiAssistantPanelState extends ConsumerState<AiAssistantPanel> {
                   textInputAction: TextInputAction.newline,
                   onChanged: (_) => setState(() {}),
                   decoration: InputDecoration(
-                    hintText: l10n.t(_revising ? 'aiReviseHint' : 'aiPanelHint'),
+                    hintText: l10n.t(
+                      _revising ? 'aiReviseHint' : 'aiPanelHint',
+                    ),
                     isDense: true,
                     filled: true,
                     border: OutlineInputBorder(
@@ -752,10 +758,26 @@ class _AiAssistantPanelState extends ConsumerState<AiAssistantPanel> {
           ),
         ],
       ),
-      AiProposalState.rejected => state('aiRejected', Icons.cancel_outlined, color: scheme.outline),
-      AiProposalState.superseded => state('aiSuperseded', Icons.history_rounded, color: scheme.outline),
-      AiProposalState.stale => state('aiStale', Icons.warning_amber_rounded, color: scheme.error),
-      AiProposalState.undone => state('aiUndone', Icons.undo_rounded, color: scheme.outline),
+      AiProposalState.rejected => state(
+        'aiRejected',
+        Icons.cancel_outlined,
+        color: scheme.outline,
+      ),
+      AiProposalState.superseded => state(
+        'aiSuperseded',
+        Icons.history_rounded,
+        color: scheme.outline,
+      ),
+      AiProposalState.stale => state(
+        'aiStale',
+        Icons.warning_amber_rounded,
+        color: scheme.error,
+      ),
+      AiProposalState.undone => state(
+        'aiUndone',
+        Icons.undo_rounded,
+        color: scheme.outline,
+      ),
     };
     return Container(
       padding: const EdgeInsets.all(10),
@@ -769,10 +791,8 @@ class _AiAssistantPanelState extends ConsumerState<AiAssistantPanel> {
         children: [
           Text(
             l10n.t('aiProposal'),
-            style: Theme.of(context).textTheme.labelMedium?.copyWith(
-              color: scheme.primary,
-              fontWeight: FontWeight.w800,
-            ),
+            style: Theme.of(context).textTheme.labelMedium
+                ?.copyWith(color: scheme.primary, fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 6),
           for (final change in shown) _changeTile(change, scheme),
@@ -793,7 +813,10 @@ class _AiAssistantPanelState extends ConsumerState<AiAssistantPanel> {
   Widget _changeTile(AiChange change, ColorScheme scheme) {
     final (icon, color) = switch (change.kind) {
       AiChangeKind.added => (Icons.add_circle_outline_rounded, Colors.green),
-      AiChangeKind.removed => (Icons.remove_circle_outline_rounded, scheme.error),
+      AiChangeKind.removed => (
+        Icons.remove_circle_outline_rounded,
+        scheme.error,
+      ),
       AiChangeKind.modified => (Icons.edit_outlined, scheme.primary),
     };
     String clip(String s) => s.length > 160 ? '${s.substring(0, 160)}…' : s;
@@ -813,7 +836,9 @@ class _AiAssistantPanelState extends ConsumerState<AiAssistantPanel> {
                   Text(
                     clip(change.before),
                     style: TextStyle(
-                      decoration: change.kind == AiChangeKind.removed || after.isNotEmpty
+                      decoration:
+                          change.kind == AiChangeKind.removed ||
+                              after.isNotEmpty
                           ? TextDecoration.lineThrough
                           : null,
                       color: scheme.onSurfaceVariant,

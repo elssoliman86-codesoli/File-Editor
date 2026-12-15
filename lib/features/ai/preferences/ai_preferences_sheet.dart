@@ -99,10 +99,7 @@ class AiPreferencesView extends ConsumerWidget {
             style: Theme.of(context).textTheme.bodySmall,
           ),
           const SizedBox(height: 16),
-          Text(
-            l10n.t('aiMode'),
-            style: Theme.of(context).textTheme.titleSmall,
-          ),
+          Text(l10n.t('aiMode'), style: Theme.of(context).textTheme.titleSmall),
           const SizedBox(height: 8),
           Wrap(
             spacing: 8,
@@ -114,13 +111,22 @@ class AiPreferencesView extends ConsumerWidget {
                   avatar: Icon(aiModeIcon(mode), size: 18),
                   label: Text(aiModeLabel(l10n, mode)),
                   selected: prefs.mode == mode,
-                  onSelected: (_) => controller.save(prefs.copyWith(mode: mode)),
+                  onSelected: (_) =>
+                      controller.save(prefs.copyWith(mode: mode)),
                 ),
             ],
           ),
           const SizedBox(height: 18),
-          slider('aiPrefDetail', prefs.detail, (v) => prefs.copyWith(detail: v)),
-          slider('aiPrefLength', prefs.length, (v) => prefs.copyWith(length: v)),
+          slider(
+            'aiPrefDetail',
+            prefs.detail,
+            (v) => prefs.copyWith(detail: v),
+          ),
+          slider(
+            'aiPrefLength',
+            prefs.length,
+            (v) => prefs.copyWith(length: v),
+          ),
           slider(
             'aiPrefFormality',
             prefs.formality,

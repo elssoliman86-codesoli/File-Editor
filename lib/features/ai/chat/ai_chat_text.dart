@@ -8,7 +8,10 @@ class AiChatText {
 
   static String clean(String raw) {
     var text = raw.replaceAll(
-      RegExp(r'<(think|thinking|reasoning)>[\s\S]*?</\1>', caseSensitive: false),
+      RegExp(
+        r'<(think|thinking|reasoning)>[\s\S]*?</\1>',
+        caseSensitive: false,
+      ),
       '',
     );
     // An unfinished reasoning tag while streaming: hide it until it closes.
@@ -17,9 +20,8 @@ class AiChatText {
       '',
     );
     text = text.trim();
-    final fenced = RegExp(
-      r'^```(?:markdown|md|text|txt)?\s*\n([\s\S]*?)\n```$',
-    ).firstMatch(text);
+    final fenced = RegExp(r'^```(?:markdown|md|text|txt)?\s*\n([\s\S]*?)\n```$')
+        .firstMatch(text);
     if (fenced != null && !fenced.group(1)!.contains('```')) {
       text = fenced.group(1)!.trim();
     }
@@ -39,7 +41,9 @@ class AiChatText {
         .where((l) => l.isNotEmpty)
         .toList();
     if (lines.isEmpty) return false;
-    return lines.every((l) => l.startsWith('{') && RegExp(r'"t"\s*:').hasMatch(l));
+    return lines.every(
+      (l) => l.startsWith('{') && RegExp(r'"t"\s*:').hasMatch(l),
+    );
   }
 
   /// Document blocks as Markdown.
@@ -51,10 +55,14 @@ class AiChatText {
       } else if (block is ParagraphBlock) {
         out.add(block.text);
       } else if (block is ListBlock) {
-        out.add([
-          for (var i = 0; i < block.items.length; i++)
-            block.ordered ? '${i + 1}. ${block.items[i]}' : '- ${block.items[i]}',
-        ].join('\n'));
+        out.add(
+          [
+            for (var i = 0; i < block.items.length; i++)
+              block.ordered
+                  ? '${i + 1}. ${block.items[i]}'
+                  : '- ${block.items[i]}',
+          ].join('\n'),
+        );
       } else if (block is TableBlock) {
         final cols = block.header.length;
         if (cols == 0) continue;
@@ -72,7 +80,10 @@ class AiChatText {
 
   /// Markdown as document lines: (text, style) pairs for `insert_lines`.
   /// Styles are used by rich documents; plain files get the Markdown as is.
-  static List<Map<String, String>> toLines(String markdown, {required bool plain}) {
+  static List<Map<String, String>> toLines(
+    String markdown, {
+    required bool plain,
+  }) {
     final lines = <Map<String, String>>[];
     for (final raw in markdown.split('\n')) {
       if (plain) {

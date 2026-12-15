@@ -230,79 +230,79 @@ class _TxtEditorPageState extends ConsumerState<TxtEditorPage> {
                         handle: _aiHandle,
                         onClose: () => setState(() => _aiOpen = false),
                         child: Container(
-                        color: Theme.of(context).brightness == Brightness.dark
-                            ? const Color(0xFF0D1424)
-                            : Colors.white,
-                        child: _preview
-                            ? MarkdownPreview(
-                                data: _textController.text,
-                                rtl: _rtl,
-                              )
-                            : _wrap
-                            ? TextField(
-                                controller: _textController,
-                                focusNode: _focus,
-                                scrollController: _scrollController,
-                                maxLines: null,
-                                expands: true,
-                                textAlignVertical: TextAlignVertical.top,
-                                textDirection: _rtl
-                                    ? TextDirection.rtl
-                                    : TextDirection.ltr,
-                                textAlign: _rtl
-                                    ? TextAlign.right
-                                    : TextAlign.left,
-                                keyboardType: TextInputType.multiline,
-                                style: TextStyle(
-                                  fontFamily: 'NotoNaskhArabic',
-                                  fontSize: 18,
-                                  height: 1.7,
-                                  color: Theme.of(context)
-                                      .colorScheme
-                                      .onSurface,
-                                ),
-                                decoration: InputDecoration(
-                                  contentPadding: const EdgeInsets.all(20),
-                                  border: InputBorder.none,
-                                  filled: false,
-                                  hintText: l10n.t('notes'),
-                                  hintTextDirection: _rtl
+                          color: Theme.of(context).brightness == Brightness.dark
+                              ? const Color(0xFF0D1424)
+                              : Colors.white,
+                          child: _preview
+                              ? MarkdownPreview(
+                                  data: _textController.text,
+                                  rtl: _rtl,
+                                )
+                              : _wrap
+                              ? TextField(
+                                  controller: _textController,
+                                  focusNode: _focus,
+                                  scrollController: _scrollController,
+                                  maxLines: null,
+                                  expands: true,
+                                  textAlignVertical: TextAlignVertical.top,
+                                  textDirection: _rtl
                                       ? TextDirection.rtl
                                       : TextDirection.ltr,
-                                ),
-                              )
-                            : SingleChildScrollView(
-                                scrollDirection: Axis.horizontal,
-                                child: ConstrainedBox(
-                                  constraints: const BoxConstraints(
-                                    minWidth: 1600,
+                                  textAlign: _rtl
+                                      ? TextAlign.right
+                                      : TextAlign.left,
+                                  keyboardType: TextInputType.multiline,
+                                  style: TextStyle(
+                                    fontFamily: 'NotoNaskhArabic',
+                                    fontSize: 18,
+                                    height: 1.7,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurface,
                                   ),
-                                  child: TextField(
-                                    controller: _textController,
-                                    focusNode: _focus,
-                                    scrollController: _scrollController,
-                                    maxLines: null,
-                                    textAlignVertical: TextAlignVertical.top,
-                                    textDirection: _rtl
+                                  decoration: InputDecoration(
+                                    contentPadding: const EdgeInsets.all(20),
+                                    border: InputBorder.none,
+                                    filled: false,
+                                    hintText: l10n.t('notes'),
+                                    hintTextDirection: _rtl
                                         ? TextDirection.rtl
                                         : TextDirection.ltr,
-                                    textAlign: _rtl
-                                        ? TextAlign.right
-                                        : TextAlign.left,
-                                    keyboardType: TextInputType.multiline,
-                                    style: const TextStyle(
-                                      fontFamily: 'NotoNaskhArabic',
-                                      fontSize: 18,
-                                      height: 1.7,
+                                  ),
+                                )
+                              : SingleChildScrollView(
+                                  scrollDirection: Axis.horizontal,
+                                  child: ConstrainedBox(
+                                    constraints: const BoxConstraints(
+                                      minWidth: 1600,
                                     ),
-                                    decoration: const InputDecoration(
-                                      contentPadding: EdgeInsets.all(20),
-                                      border: InputBorder.none,
-                                      filled: false,
+                                    child: TextField(
+                                      controller: _textController,
+                                      focusNode: _focus,
+                                      scrollController: _scrollController,
+                                      maxLines: null,
+                                      textAlignVertical: TextAlignVertical.top,
+                                      textDirection: _rtl
+                                          ? TextDirection.rtl
+                                          : TextDirection.ltr,
+                                      textAlign: _rtl
+                                          ? TextAlign.right
+                                          : TextAlign.left,
+                                      keyboardType: TextInputType.multiline,
+                                      style: const TextStyle(
+                                        fontFamily: 'NotoNaskhArabic',
+                                        fontSize: 18,
+                                        height: 1.7,
+                                      ),
+                                      decoration: const InputDecoration(
+                                        contentPadding: EdgeInsets.all(20),
+                                        border: InputBorder.none,
+                                        filled: false,
+                                      ),
                                     ),
                                   ),
                                 ),
-                              ),
                         ),
                       ),
                     ),

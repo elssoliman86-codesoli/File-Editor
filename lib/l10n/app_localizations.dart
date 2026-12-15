@@ -319,11 +319,13 @@ class AppLocalizations {
     'aiQuickRewrite': 'أعد الصياغة',
     'aiQuickContinue': 'أكمل الكتابة',
     'aiQuickSummarizeText': 'لخّص المحدد إن وُجد، وإلا الملف كله.',
-    'aiQuickTranslateToEn': 'ترجم المحدد إن وُجد، وإلا الملف كله، إلى الإنجليزية.',
+    'aiQuickTranslateToEn':
+        'ترجم المحدد إن وُجد، وإلا الملف كله، إلى الإنجليزية.',
     'aiQuickTranslateToAr': 'ترجم المحدد إن وُجد، وإلا الملف كله، إلى العربية.',
     'aiQuickExplainText': 'اشرح المحدد إن وُجد، وإلا فكرة الملف، خطوة بخطوة.',
     'aiQuickProofreadText': 'دقّق المحدد إن وُجد، وإلا الملف كله، إملائيًا ولغويًا وصحّح الأخطاء فقط.',
-    'aiQuickRewriteText': 'أعد صياغة المحدد بأسلوب أوضح وأفضل مع الحفاظ على المعنى.',
+    'aiQuickRewriteText':
+        'أعد صياغة المحدد بأسلوب أوضح وأفضل مع الحفاظ على المعنى.',
     'aiQuickContinueText': 'أكمل الكتابة من حيث انتهى الملف بنفس الأسلوب.',
     'aiIntentAuto': 'تلقائي',
     'aiIntentAsk': 'سؤال',
@@ -369,7 +371,8 @@ class AppLocalizations {
     'aiCollapse': 'تصغير',
     'aiDocRequest': 'هذا طلب لإنشاء ملف جديد. المولّد يعمل بشكل منفصل عن المساعد، يمكنك فتحه من هنا.',
     'aiOpenGenerator': 'افتح المولّد',
-    'aiReadOnly': 'هذا الملف للقراءة هنا: أجيب وألخّص وأترجم، لكن لا أستطيع تعديله.',
+    'aiReadOnly':
+        'هذا الملف للقراءة هنا: أجيب وألخّص وأترجم، لكن لا أستطيع تعديله.',
     'aiSkippedOps': 'عمليات لم تُنفَّذ',
     'aiEdit': 'تعديل بالذكاء الاصطناعي',
     'aiEditSelection': 'سيعدّل الجزء المحدد في الملف',
@@ -734,13 +737,15 @@ class AppLocalizations {
     'aiQuickProofread': 'Proofread',
     'aiQuickRewrite': 'Rewrite',
     'aiQuickContinue': 'Continue writing',
-    'aiQuickSummarizeText': 'Summarise the selection if there is one, otherwise the whole file.',
+    'aiQuickSummarizeText':
+        'Summarise the selection if there is one, otherwise the whole file.',
     'aiQuickTranslateToEn': 'Translate the selection if there is one, otherwise the whole file, into English.',
     'aiQuickTranslateToAr': 'Translate the selection if there is one, otherwise the whole file, into Arabic.',
     'aiQuickExplainText': 'Explain the selection if there is one, otherwise the main idea of the file, step by step.',
     'aiQuickProofreadText': 'Proofread the selection if there is one, otherwise the whole file, and fix mistakes only.',
     'aiQuickRewriteText': 'Rewrite the selection so it is clearer and better, keeping the meaning.',
-    'aiQuickContinueText': 'Continue writing from where the file ends, in the same style.',
+    'aiQuickContinueText':
+        'Continue writing from where the file ends, in the same style.',
     'aiIntentAuto': 'Auto',
     'aiIntentAsk': 'Ask',
     'aiIntentEdit': 'Edit',

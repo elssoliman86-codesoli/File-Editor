@@ -344,10 +344,7 @@ class AiAssistantController extends ChangeNotifier {
     if (busy) return;
     final lastAssistant = messages.lastIndexWhere((m) => !m.isUser);
     if (lastAssistant < 0) return;
-    final userIndex = messages.lastIndexWhere(
-      (m) => m.isUser,
-      lastAssistant,
-    );
+    final userIndex = messages.lastIndexWhere((m) => m.isUser, lastAssistant);
     if (userIndex < 0) return;
     final user = messages[userIndex];
     if (messages[lastAssistant].proposal?.state == AiProposalState.applied) {

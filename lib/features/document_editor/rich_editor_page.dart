@@ -204,63 +204,63 @@ class _RichEditorPageState extends ConsumerState<RichEditorPage> {
                     handle: _aiHandle,
                     onClose: () => setState(() => _aiOpen = false),
                     child: Container(
-                    color: Theme.of(context).brightness == Brightness.dark
-                        ? const Color(0xFF111827)
-                        : const Color(0xFFE9EDF5),
-                    alignment: Alignment.topCenter,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 12,
-                      ),
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 820),
-                        child: Material(
-                          color: Colors.white,
-                          elevation: 4,
-                          shadowColor: Colors.black26,
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 28,
-                            ),
-                            child: QuillEditor(
-                              controller: _controller,
-                              focusNode: _focusNode,
-                              scrollController: _scrollController,
-                              config: QuillEditorConfig(
-                                scrollable: true,
-                                expands: true,
-                                maxContentWidth: 760,
-                                padding: const EdgeInsets.all(28),
-                                placeholder: l10n.t('selectTemplate'),
-                                customStyles: DefaultStyles(
-                                  paragraph: DefaultTextBlockStyle(
-                                    TextStyle(
-                                      fontFamily: 'NotoNaskhArabic',
-                                      fontSize: ref
-                                          .watch(settingsProvider)
-                                          .editorFontSize,
-                                      color: Colors.black87,
-                                      height: 1.7,
+                      color: Theme.of(context).brightness == Brightness.dark
+                          ? const Color(0xFF111827)
+                          : const Color(0xFFE9EDF5),
+                      alignment: Alignment.topCenter,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 12,
+                        ),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 820),
+                          child: Material(
+                            color: Colors.white,
+                            elevation: 4,
+                            shadowColor: Colors.black26,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 28,
+                              ),
+                              child: QuillEditor(
+                                controller: _controller,
+                                focusNode: _focusNode,
+                                scrollController: _scrollController,
+                                config: QuillEditorConfig(
+                                  scrollable: true,
+                                  expands: true,
+                                  maxContentWidth: 760,
+                                  padding: const EdgeInsets.all(28),
+                                  placeholder: l10n.t('selectTemplate'),
+                                  customStyles: DefaultStyles(
+                                    paragraph: DefaultTextBlockStyle(
+                                      TextStyle(
+                                        fontFamily: 'NotoNaskhArabic',
+                                        fontSize: ref
+                                            .watch(settingsProvider)
+                                            .editorFontSize,
+                                        color: Colors.black87,
+                                        height: 1.7,
+                                      ),
+                                      const HorizontalSpacing(0, 0),
+                                      const VerticalSpacing(0, 8),
+                                      const VerticalSpacing(0, 0),
+                                      null,
                                     ),
-                                    const HorizontalSpacing(0, 0),
-                                    const VerticalSpacing(0, 8),
-                                    const VerticalSpacing(0, 0),
-                                    null,
                                   ),
+                                  embedBuilders: const [
+                                    _Base64ImageEmbedBuilder(),
+                                    TableEmbedBuilder(),
+                                    PageBreakEmbedBuilder(),
+                                  ],
                                 ),
-                                embedBuilders: const [
-                                  _Base64ImageEmbedBuilder(),
-                                  TableEmbedBuilder(),
-                                  PageBreakEmbedBuilder(),
-                                ],
                               ),
                             ),
                           ),
                         ),
                       ),
-                    ),
                     ),
                   ),
                 ),

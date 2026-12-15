@@ -60,20 +60,25 @@ void main() {
 
     test('editing verbs make an edit, questions stay questions', () {
       expect(detector.detect('أضف فقرة عن الميزانية').intent, AiIntent.edit);
-      expect(detector.detect('Add a paragraph about budget').intent,
-          AiIntent.edit);
+      expect(
+        detector.detect('Add a paragraph about budget').intent,
+        AiIntent.edit,
+      );
       expect(detector.detect('حسن صياغة الكلام ده').intent, AiIntent.edit);
       expect(detector.detect('لخص الملف').intent, AiIntent.ask);
       expect(detector.detect('اشرح لي الفكرة').intent, AiIntent.ask);
     });
 
-    test('translating a selection edits it, without a selection it answers', () {
-      expect(detector.detect('ترجم النص ده').intent, AiIntent.ask);
-      expect(
-        detector.detect('ترجم النص ده', hasSelection: true).intent,
-        AiIntent.edit,
-      );
-    });
+    test(
+      'translating a selection edits it, without a selection it answers',
+      () {
+        expect(detector.detect('ترجم النص ده').intent, AiIntent.ask);
+        expect(
+          detector.detect('ترجم النص ده', hasSelection: true).intent,
+          AiIntent.edit,
+        );
+      },
+    );
 
     test('the user can force task and intent', () {
       final forced = detector.detect(
@@ -87,7 +92,10 @@ void main() {
     });
 
     test('a request for a whole new file is pointed to the generator', () {
-      expect(detector.detect('اعمل لي ملف pdf عن الطب').documentRequest, isTrue);
+      expect(
+        detector.detect('اعمل لي ملف pdf عن الطب').documentRequest,
+        isTrue,
+      );
       expect(
         detector.detect('Create a new report about sales').documentRequest,
         isTrue,
@@ -101,9 +109,7 @@ void main() {
     const prefs = AiPreferences();
 
     test('every task has its own instructions', () {
-      final blocks = {
-        for (final t in AiTask.values) t: strategy.taskBlock(t),
-      };
+      final blocks = {for (final t in AiTask.values) t: strategy.taskBlock(t)};
       expect(blocks.values.toSet().length, AiTask.values.length);
       expect(blocks[AiTask.translation], contains('no explanations'));
       expect(blocks[AiTask.problemSolving], contains('check the final answer'));
@@ -139,11 +145,19 @@ void main() {
 
     test('language rule follows the user', () {
       expect(
-        strategy.system(task: AiTask.general, prefs: prefs, language: AiLanguage.ar),
+        strategy.system(
+          task: AiTask.general,
+          prefs: prefs,
+          language: AiLanguage.ar,
+        ),
         contains('writes Arabic'),
       );
       expect(
-        strategy.system(task: AiTask.general, prefs: prefs, language: AiLanguage.en),
+        strategy.system(
+          task: AiTask.general,
+          prefs: prefs,
+          language: AiLanguage.en,
+        ),
         contains('writes English'),
       );
     });
@@ -232,12 +246,18 @@ void main() {
         lessThanOrEqualTo(0.35),
       );
       expect(
-        temps.temperature(AiTask.problemSolving, prefs.copyWith(creativity: 5))!,
+        temps.temperature(
+          AiTask.problemSolving,
+          prefs.copyWith(creativity: 5),
+        )!,
         lessThanOrEqualTo(0.35),
       );
       for (final task in AiTask.values) {
         for (var level = 1; level <= 5; level++) {
-          final value = temps.temperature(task, prefs.copyWith(creativity: level))!;
+          final value = temps.temperature(
+            task,
+            prefs.copyWith(creativity: level),
+          )!;
           expect(value, inInclusiveRange(0.0, 1.0));
         }
       }
@@ -245,7 +265,10 @@ void main() {
 
     test('nothing is sent when the provider does not accept it', () {
       expect(
-        temps.temperature(AiTask.general, prefs.copyWith(sendTemperature: false)),
+        temps.temperature(
+          AiTask.general,
+          prefs.copyWith(sendTemperature: false),
+        ),
         isNull,
       );
     });

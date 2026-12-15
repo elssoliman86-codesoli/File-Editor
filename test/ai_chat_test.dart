@@ -99,7 +99,10 @@ void main() {
     });
 
     test('a whole answer wrapped in a markdown fence is unwrapped', () {
-      expect(AiChatText.clean('```markdown\n# Title\ntext\n```'), '# Title\ntext');
+      expect(
+        AiChatText.clean('```markdown\n# Title\ntext\n```'),
+        '# Title\ntext',
+      );
       // Real code blocks inside an answer are kept.
       const code = 'Use:\n```dart\nprint(1);\n```';
       expect(AiChatText.clean(code), code);
@@ -142,45 +145,51 @@ void main() {
   });
 
   group('conversation (questions)', () {
-    test('streams the answer and sends the document, prefs and history', () async {
-      final doc = _Doc('الميزانية 500 جنيه\nالمصروفات 200 جنيه');
-      final model = _Model(chunks: ['المجموع', ' هو 700']);
-      final c = controllerFor(
-        doc,
-        model,
-        prefs: const AiPreferences(
-          mode: AiResponseMode.concise,
-          formality: 5,
-        ),
-      );
-      await c.send('لخص الملف');
-      expect(c.messages.map((m) => m.role), [
-        AiChatRole.user,
-        AiChatRole.assistant,
-      ]);
-      expect(c.messages.last.text, 'المجموع هو 700');
-      expect(c.messages.last.task, AiTask.summarization);
-      expect(c.messages.last.streaming, isFalse);
-      expect(c.busy, isFalse);
+    test(
+      'streams the answer and sends the document, prefs and history',
+      () async {
+        final doc = _Doc('الميزانية 500 جنيه\nالمصروفات 200 جنيه');
+        final model = _Model(chunks: ['المجموع', ' هو 700']);
+        final c = controllerFor(
+          doc,
+          model,
+          prefs: const AiPreferences(
+            mode: AiResponseMode.concise,
+            formality: 5,
+          ),
+        );
+        await c.send('لخص الملف');
+        expect(c.messages.map((m) => m.role), [
+          AiChatRole.user,
+          AiChatRole.assistant,
+        ]);
+        expect(c.messages.last.text, 'المجموع هو 700');
+        expect(c.messages.last.task, AiTask.summarization);
+        expect(c.messages.last.streaming, isFalse);
+        expect(c.busy, isFalse);
 
-      final sent = model.streamed.single;
-      final system = sent.first.content;
-      expect(sent.first.role, 'system');
-      expect(system, contains('Summarization'));
-      expect(system, contains('RESPONSE MODE: concise'));
-      expect(system, contains('very formal'));
-      expect(system, contains('الميزانية 500 جنيه'));
-      expect(system, contains('writes Arabic'));
-      expect(sent.last.content, 'لخص الملف');
-      // Summarising uses the summarisation temperature (0.25 by default).
-      expect(model.temperatures.single, 0.25);
+        final sent = model.streamed.single;
+        final system = sent.first.content;
+        expect(sent.first.role, 'system');
+        expect(system, contains('Summarization'));
+        expect(system, contains('RESPONSE MODE: concise'));
+        expect(system, contains('very formal'));
+        expect(system, contains('الميزانية 500 جنيه'));
+        expect(system, contains('writes Arabic'));
+        expect(sent.last.content, 'لخص الملف');
+        // Summarising uses the summarisation temperature (0.25 by default).
+        expect(model.temperatures.single, 0.25);
 
-      // A follow-up keeps the conversation in context.
-      await c.send('وبالإنجليزية؟');
-      final second = model.streamed.last;
-      expect(second.map((m) => m.content), containsAll(['لخص الملف', 'المجموع هو 700']));
-      expect(second.last.content, 'وبالإنجليزية؟');
-    });
+        // A follow-up keeps the conversation in context.
+        await c.send('وبالإنجليزية؟');
+        final second = model.streamed.last;
+        expect(
+          second.map((m) => m.content),
+          containsAll(['لخص الملف', 'المجموع هو 700']),
+        );
+        expect(second.last.content, 'وبالإنجليزية؟');
+      },
+    );
 
     test('the selection is passed along', () async {
       final doc = _Doc('first line\nsecond line\nthird line')
@@ -245,13 +254,16 @@ void main() {
       expect(c.messages, isEmpty);
     });
 
-    test('a request for a new file points to the generator, no model call', () async {
-      final model = _Model(chunks: ['unused']);
-      final c = controllerFor(_Doc('x'), model);
-      await c.send('اعمل لي ملف pdf عن الطب');
-      expect(c.messages.last.hint, AiHint.generator);
-      expect(model.streamed, isEmpty);
-    });
+    test(
+      'a request for a new file points to the generator, no model call',
+      () async {
+        final model = _Model(chunks: ['unused']);
+        final c = controllerFor(_Doc('x'), model);
+        await c.send('اعمل لي ملف pdf عن الطب');
+        expect(c.messages.last.hint, AiHint.generator);
+        expect(model.streamed, isEmpty);
+      },
+    );
 
     test('a read-only document answers instead of editing', () async {
       final model = _Model(chunks: ['done']);
@@ -321,24 +333,26 @@ void main() {
       expect(doc.text, 'أول\nثاني\nثالث');
     });
 
-    test('revising replaces the earlier proposal and keeps the context', () async {
-      final doc = _Doc('أول\nثاني');
-      final model = _Model(reply: names);
-      final c = controllerFor(doc, model);
-      await c.send('أضف سطرا بعد السطر الثاني');
-      final first = c.messages.last;
-      model.reply =
-          '{"summary":"عدّلت","ops":[{"op":"insert_after","id":1,"text":"آخر"}]}';
-      await c.send('لا، ضعه بعد الأول', intent: AiIntent.edit);
-      expect(first.proposal!.state, AiProposalState.superseded);
-      final second = c.messages.last;
-      expect(second.proposal!.state, AiProposalState.pending);
-      final prompt = model.chatted.last.last.content;
-      expect(prompt, contains('EARLIER IN THIS CONVERSATION'));
-      expect(prompt, contains('أضف سطرا بعد السطر الثاني'));
-      await c.apply(second);
-      expect(doc.text, 'أول\nآخر\nثاني');
-    });
+    test(
+      'revising replaces the earlier proposal and keeps the context',
+      () async {
+        final doc = _Doc('أول\nثاني');
+        final model = _Model(reply: names);
+        final c = controllerFor(doc, model);
+        await c.send('أضف سطرا بعد السطر الثاني');
+        final first = c.messages.last;
+        model.reply = '{"summary":"عدّلت","ops":[{"op":"insert_after","id":1,"text":"آخر"}]}';
+        await c.send('لا، ضعه بعد الأول', intent: AiIntent.edit);
+        expect(first.proposal!.state, AiProposalState.superseded);
+        final second = c.messages.last;
+        expect(second.proposal!.state, AiProposalState.pending);
+        final prompt = model.chatted.last.last.content;
+        expect(prompt, contains('EARLIER IN THIS CONVERSATION'));
+        expect(prompt, contains('أضف سطرا بعد السطر الثاني'));
+        await c.apply(second);
+        expect(doc.text, 'أول\nآخر\nثاني');
+      },
+    );
 
     test('a request the model cannot do is explained, not applied', () async {
       final doc = _Doc('x');
@@ -405,14 +419,22 @@ void main() {
         model: _Model(chunks: ['الإجابة ', 'جاهزة']),
       );
       expect(find.text('لخّص'), findsOneWidget);
-      await tester.enterText(find.byKey(const ValueKey('ai-composer')), 'لخص الملف');
+      await tester.enterText(
+        find.byKey(const ValueKey('ai-composer')),
+        'لخص الملف',
+      );
       await tester.pump();
       await tester.tap(find.byKey(const ValueKey('ai-send')));
       await tester.pumpAndSettle();
       expect(find.text('لخص الملف'), findsOneWidget);
-      expect(find.textContaining('الإجابة جاهزة', findRichText: true), findsOneWidget);
+      expect(
+        find.textContaining('الإجابة جاهزة', findRichText: true),
+        findsOneWidget,
+      );
       final direction = Directionality.of(
-        tester.element(find.textContaining('الإجابة جاهزة', findRichText: true)),
+        tester.element(
+          find.textContaining('الإجابة جاهزة', findRichText: true),
+        ),
       );
       expect(direction, TextDirection.rtl);
     });
@@ -428,7 +450,10 @@ void main() {
       );
       expect(find.text('Summarise'), findsOneWidget);
       expect(find.text('Proofread'), findsOneWidget);
-      await tester.enterText(find.byKey(const ValueKey('ai-composer')), 'Summarize it');
+      await tester.enterText(
+        find.byKey(const ValueKey('ai-composer')),
+        'Summarize it',
+      );
       await tester.pump();
       await tester.tap(find.byKey(const ValueKey('ai-send')));
       await tester.pumpAndSettle();
@@ -445,8 +470,7 @@ void main() {
         tester,
         locale: const Locale('en'),
         model: _Model(
-          reply:
-              '{"summary":"Added a line","ops":[{"op":"insert_after","id":1,"text":"Added"}]}',
+          reply: '{"summary":"Added a line","ops":[{"op":"insert_after","id":1,"text":"Added"}]}',
         ),
         text: 'First',
       );

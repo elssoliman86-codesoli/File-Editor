@@ -9,9 +9,7 @@ void main() {
   test('defaults', () async {
     final container = ProviderContainer();
     addTearDown(container.dispose);
-    final prefs = await container
-        .read(aiPreferencesProvider.notifier)
-        .loaded();
+    final prefs = await container.read(aiPreferencesProvider.notifier).loaded();
     expect(prefs, const AiPreferences());
     expect(prefs.mode, AiResponseMode.adaptive);
     expect(prefs.sendTemperature, isTrue);
@@ -38,9 +36,7 @@ void main() {
 
     final second = ProviderContainer();
     addTearDown(second.dispose);
-    final loaded = await second
-        .read(aiPreferencesProvider.notifier)
-        .loaded();
+    final loaded = await second.read(aiPreferencesProvider.notifier).loaded();
     expect(loaded.mode, AiResponseMode.educational);
     expect(loaded.detail, 5);
     expect(loaded.length, 2);

@@ -31,7 +31,8 @@ class AiChatPrompts {
         return '[${item.label}]';
       case EditKind.table:
         return [
-          for (final row in item.table!.rows) row.map((c) => c.text).join(' | '),
+          for (final row in item.table!.rows)
+            row.map((c) => c.text).join(' | '),
         ].join('\n');
     }
   }
@@ -61,16 +62,15 @@ class AiChatPrompts {
 
   /// The "DOCUMENT" block appended to the system prompt on every turn, so
   /// the model always sees the current state of the file.
-  static String documentSection(String name, AiDocContext context) =>
-      [
-        'DOCUMENT: $name',
-        if (context.selection.isNotEmpty)
-          'SELECTED TEXT (what "this", "here" and "the selection" mean):\n'
-              '${context.selection}',
-        'CONTENT:\n${context.text.isEmpty ? '(empty document)' : context.text}',
-        if (context.truncated)
-          '(The document is longer than this; the rest was left out.)',
-      ].join('\n\n');
+  static String documentSection(String name, AiDocContext context) => [
+    'DOCUMENT: $name',
+    if (context.selection.isNotEmpty)
+      'SELECTED TEXT (what "this", "here" and "the selection" mean):\n'
+          '${context.selection}',
+    'CONTENT:\n${context.text.isEmpty ? '(empty document)' : context.text}',
+    if (context.truncated)
+      '(The document is longer than this; the rest was left out.)',
+  ].join('\n\n');
 
   /// The conversation so far as plain turns, newest kept when it is long.
   static List<AiMessage> history(List<AiChatMessage> previous) {

@@ -10,8 +10,10 @@ class AiPromptStrategy {
   const AiPromptStrategy();
 
   /// The mode that applies: the user's choice, otherwise [AiResponseMode.adaptive].
-  AiResponseMode effectiveMode(AiPreferences prefs, [AiResponseMode? override]) =>
-      override ?? prefs.mode;
+  AiResponseMode effectiveMode(
+    AiPreferences prefs, [
+    AiResponseMode? override,
+  ]) => override ?? prefs.mode;
 
   // -- reading -----------------------------------------------------------
 
@@ -84,9 +86,9 @@ class AiPromptStrategy {
       case AiTask.research:
         return 'Research. Analyse the subject, and separate confirmed facts '
             'from assumptions and opinions. ${searchEnabled ? 'Use the '
-                'search results provided and cite them by title and address. ' : 'You have no live web access here: answer from the document and your own '
-                'knowledge, say when something may be outdated, and suggest what '
-                'to verify. '}Never invent citations, authors or URLs.';
+                      'search results provided and cite them by title and address. ' : 'You have no live web access here: answer from the document and your own '
+                      'knowledge, say when something may be outdated, and suggest what '
+                      'to verify. '}Never invent citations, authors or URLs.';
       case AiTask.rewriting:
         return 'Rewriting. Keep the original meaning and every fact. Improve '
             'clarity, grammar, flow and word choice, and adapt tone and style '

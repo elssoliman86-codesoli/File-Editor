@@ -29,7 +29,12 @@ enum AiChangeKind { added, removed, modified }
 
 /// One entry in the preview.
 class AiChange {
-  const AiChange(this.kind, {this.before = '', this.after = '', this.note = ''});
+  const AiChange(
+    this.kind, {
+    this.before = '',
+    this.after = '',
+    this.note = '',
+  });
   final AiChangeKind kind;
   final String before;
   final String after;
@@ -99,7 +104,11 @@ List<AiChange> diffEdit(AiEditSnapshot before, List<EditItem> after) {
   for (final id in before.order) {
     if (kept.contains(id)) continue;
     changes.add(
-      AiChange(AiChangeKind.removed, before: before.lines[id] ?? '', note: before.tables.containsKey(id) ? 'table' : ''),
+      AiChange(
+        AiChangeKind.removed,
+        before: before.lines[id] ?? '',
+        note: before.tables.containsKey(id) ? 'table' : '',
+      ),
     );
   }
   return changes;

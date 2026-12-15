@@ -357,9 +357,9 @@ class AiEditEngine {
           for (final line in raw)
             if (line is Map)
               EditItem.line(
-                '${line['text'] ?? ''}',
-                style: _style(line['style']),
-              )
+                  '${line['text'] ?? ''}',
+                  style: _style(line['style']),
+                )
                 ..changed = true
                 ..added = true,
         ]);

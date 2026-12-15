@@ -37,8 +37,7 @@ class AiTemperatureStrategy {
   /// provider that rejects it.
   double? temperature(AiTask task, AiPreferences prefs) {
     if (!prefs.sendTemperature) return null;
-    final shifted =
-        (base[task] ?? 0.45) + (prefs.creativity - 3) * step;
+    final shifted = (base[task] ?? 0.45) + (prefs.creativity - 3) * step;
     final top = ceiling[task] ?? 1.0;
     final value = shifted.clamp(0.0, top);
     return double.parse(value.toStringAsFixed(2));
