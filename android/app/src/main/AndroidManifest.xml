@@ -80,6 +80,8 @@
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths" />
         </provider>
         <meta-data android:name="flutterEmbedding" android:value="2" />
+        <!-- "Open with" intents carry files (content://), not in-app routes. -->
+        <meta-data android:name="flutter_deeplinking_enabled" android:value="false" />
     </application>
     <queries>
         <intent>

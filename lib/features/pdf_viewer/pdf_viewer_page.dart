@@ -103,8 +103,14 @@ class _PdfViewerPageState extends ConsumerState<PdfViewerPage> {
     _settle = Timer(const Duration(milliseconds: 350), _keepPageInView);
   }
 
-  void _keepPageInView() {
-    if (!mounted || !_controller.isReady) return;
+  /// [again] is the last chance: if the first repair did not bring the page
+  /// back, the viewer is reloaded at the same page.
+  void _keepPageInView([bool again = false]) {
+    if (!mounted) return;
+    if (!_controller.isReady) {
+      if (again) _reloadViewer();
+      return;
+    }
     try {
       final view = _controller.visibleRect;
       final doc = Offset.zero & _controller.documentSize;
@@ -115,16 +121,27 @@ class _PdfViewerPageState extends ConsumerState<PdfViewerPage> {
           !view.isFinite ||
           view.isEmpty ||
           !view.overlaps(doc);
-      if (lost) {
-        _controller.invalidate();
-        _controller.goToPage(
-          pageNumber: _pageNumber.value,
-          duration: Duration.zero,
-        );
+      if (!lost) return;
+      if (again) {
+        _reloadViewer();
+        return;
       }
+      _controller.invalidate();
+      _controller.goToPage(
+        pageNumber: _pageNumber.value,
+        duration: Duration.zero,
+      );
+      _settle = Timer(const Duration(milliseconds: 600), () {
+        _keepPageInView(true);
+      });
     } on Object {
       // The viewer is being rebuilt; nothing to fix.
     }
+  }
+
+  void _reloadViewer() {
+    _pendingPage = _pageNumber.value;
+    setState(() => _revision++);
   }
 
   void _onSearch() {
