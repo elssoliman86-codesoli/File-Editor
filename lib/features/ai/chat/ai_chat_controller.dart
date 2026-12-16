@@ -443,9 +443,8 @@ class AiAssistantController extends ChangeNotifier {
     final a = StringBuffer();
     String textOf(EditItem i) => switch (i.kind) {
       EditKind.line => i.text,
-      EditKind.table => i.table!.rows
-          .map((r) => r.map((c) => c.text).join(' | '))
-          .join('\n'),
+      EditKind.table =>
+        i.table!.rows.map((r) => r.map((c) => c.text).join(' | ')).join('\n'),
       EditKind.opaque => '',
     };
     for (final item in items) {
@@ -529,8 +528,8 @@ class AiAssistantController extends ChangeNotifier {
           AiMessage(
             'user',
             'TEXT BEFORE THE CURSOR:\n$before\n'
-            '${after.trim().isEmpty ? '' : '\nTEXT AFTER THE CURSOR (do not repeat it):\n$after\n'}'
-            '\nWrite the continuation now.',
+                '${after.trim().isEmpty ? '' : '\nTEXT AFTER THE CURSOR (do not repeat it):\n$after\n'}'
+                '\nWrite the continuation now.',
           ),
         ],
         temperature: service.temperatures.temperature(AiTask.general, prefs),
@@ -613,11 +612,7 @@ class AiAssistantController extends ChangeNotifier {
       if (run != _run) return;
       final (start, end) = h.selection();
       final selected = AiEditEngine(items).selectedIds(start, end);
-      final context = AiChatPrompts.context(
-        items,
-        selected,
-        budget: 6000,
-      );
+      final context = AiChatPrompts.context(items, selected, budget: 6000);
       final body = context.selection.isNotEmpty
           ? context.selection
           : context.text;
@@ -631,12 +626,12 @@ class AiAssistantController extends ChangeNotifier {
           AiMessage(
             'system',
             'You review a document and suggest at most 5 concrete '
-            'improvements: clarity, structure, missing information, tone, '
-            'mistakes. Answer with ONLY a JSON array of strings. Each string '
-            'is one short instruction (under 120 characters) that could be '
-            'given to an editor, written in ${language == AiLanguage.ar ? 'Arabic' : 'the language of the document'}, '
-            'for example "Add a one-sentence summary at the top". Do not '
-            'suggest what the text already does and do not repeat yourself.',
+                'improvements: clarity, structure, missing information, tone, '
+                'mistakes. Answer with ONLY a JSON array of strings. Each string '
+                'is one short instruction (under 120 characters) that could be '
+                'given to an editor, written in ${language == AiLanguage.ar ? 'Arabic' : 'the language of the document'}, '
+                'for example "Add a one-sentence summary at the top". Do not '
+                'suggest what the text already does and do not repeat yourself.',
           ),
           AiMessage('user', body),
         ],

@@ -917,7 +917,10 @@ class _AiAssistantPanelState extends ConsumerState<AiAssistantPanel> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(l10n.t('aiCompletion'), style: Theme.of(context).textTheme.labelSmall),
+          Text(
+            l10n.t('aiCompletion'),
+            style: Theme.of(context).textTheme.labelSmall,
+          ),
           const SizedBox(height: 4),
           SelectableText(
             m.completion.trim(),
@@ -977,7 +980,10 @@ class _AiAssistantPanelState extends ConsumerState<AiAssistantPanel> {
       key: const ValueKey('ai-tips'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(l10n.t('aiSuggestions'), style: Theme.of(context).textTheme.labelSmall),
+        Text(
+          l10n.t('aiSuggestions'),
+          style: Theme.of(context).textTheme.labelSmall,
+        ),
         for (var i = 0; i < m.tips.length; i++)
           if (!m.tips[i].dismissed)
             Container(

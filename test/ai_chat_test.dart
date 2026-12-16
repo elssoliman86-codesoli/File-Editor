@@ -743,26 +743,32 @@ void main() {
       expect(after, 'f\nghi\n');
     });
 
-    test('a continuation waits for acceptance, then lands at the cursor', () async {
-      final doc = _Doc('The meeting is on Monday')..selection = (24, 24);
-      final model = _Model()..onChat = (_) async => 'and will start at nine.';
-      final c = controllerFor(doc, model);
-      await c.complete();
-      final m = c.messages.last;
-      expect(m.completion, ' and will start at nine.');
-      expect(doc.text, 'The meeting is on Monday'); // nothing written yet
-      final user = model.chatted.single.last.content;
-      expect(user, contains('TEXT BEFORE THE CURSOR'));
-      expect(user, contains('Monday'));
-      expect(c.acceptCompletion(m), isTrue);
-      expect(doc.text, 'The meeting is on Monday and will start at nine.');
-      expect(m.completionState, AiProposalState.applied);
-      expect(c.acceptCompletion(m), isFalse); // only once
-    });
+    test(
+      'a continuation waits for acceptance, then lands at the cursor',
+      () async {
+        final doc = _Doc('The meeting is on Monday')..selection = (24, 24);
+        final model = _Model()..onChat = (_) async => 'and will start at nine.';
+        final c = controllerFor(doc, model);
+        await c.complete();
+        final m = c.messages.last;
+        expect(m.completion, ' and will start at nine.');
+        expect(doc.text, 'The meeting is on Monday'); // nothing written yet
+        final user = model.chatted.single.last.content;
+        expect(user, contains('TEXT BEFORE THE CURSOR'));
+        expect(user, contains('Monday'));
+        expect(c.acceptCompletion(m), isTrue);
+        expect(doc.text, 'The meeting is on Monday and will start at nine.');
+        expect(m.completionState, AiProposalState.applied);
+        expect(c.acceptCompletion(m), isFalse); // only once
+      },
+    );
 
     test('a rejected continuation changes nothing', () async {
       final doc = _Doc('مرحبا بكم')..selection = (9, 9);
-      final c = controllerFor(doc, _Model()..onChat = (_) async => 'في اجتماعنا.');
+      final c = controllerFor(
+        doc,
+        _Model()..onChat = (_) async => 'في اجتماعنا.',
+      );
       await c.complete();
       c.dismissCompletion(c.messages.last);
       expect(c.messages.last.completionState, AiProposalState.rejected);
@@ -789,13 +795,19 @@ void main() {
       final c = controllerFor(doc, model);
       await c.suggest();
       final m = c.messages.last;
-      expect(m.tips.map((t) => t.text), ['أضف عنوانا واضحا', 'اذكر موعد الاجتماع']);
+      expect(m.tips.map((t) => t.text), [
+        'أضف عنوانا واضحا',
+        'اذكر موعد الاجتماع',
+      ]);
       expect(doc.text, startsWith('اجتماع الأحد'));
       await c.applyTip(m, 0);
       expect(m.tips[0].applied, isTrue);
       final proposal = c.messages.last.proposal;
       expect(proposal, isNotNull);
-      expect(doc.text, startsWith('اجتماع الأحد')); // still waiting for approval
+      expect(
+        doc.text,
+        startsWith('اجتماع الأحد'),
+      ); // still waiting for approval
       expect(await c.apply(c.messages.last), isTrue);
       expect(doc.text, startsWith('محضر اجتماع الأحد'));
       c.dismissTip(m, 1);
@@ -814,7 +826,11 @@ void main() {
 
     test('a read-only document offers no insertion', () async {
       final doc = _Doc('نص')..selection = (2, 2);
-      final c = controllerFor(doc, _Model()..onChat = (_) async => 'x', canEdit: false);
+      final c = controllerFor(
+        doc,
+        _Model()..onChat = (_) async => 'x',
+        canEdit: false,
+      );
       await c.complete();
       expect(c.acceptCompletion(c.messages.last), isFalse);
     });
