@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+### AI assistant and document tools upgrade
+- **In-editor assistant** (Word/DOCX, text/Markdown and PDF viewer): natural chat that answers in Markdown; edits are shown as a proposal (Apply / Reject / Revise) with a before/after view and a checkbox per change; per-document conversation; RTL/LTR.
+- **Selection tools**: explain, translate, rewrite or fix the selected text.
+- **Document Q&A with sources**: only the relevant paragraphs are sent (keyword + neighbours); long files are summarised in chunks; answers cite `¶N` / page, and source chips show the quoted paragraph.
+- **Whole-document translation** keeping tables, headings, lists and text direction, in batches with retry; shown as a reviewable proposal.
+- **Writing help**: on-demand "complete at cursor" (accept / reject / again) and smart suggestions that are never applied automatically.
+- **Custom commands**: create, edit, delete and reuse your own AI commands.
+- **OCR** for images and scanned PDFs (Arabic/English) through your vision model, after an explicit consent dialog naming the provider.
+- **Speech**: read aloud (Arabic/English, Stop button) and dictation into the document (language switch, editable transcript, auto-restart on pauses).
+- **Version history** with restore (kept on the device, 30 versions, snapshot before AI edits) and **HTML export** next to DOCX/PDF/TXT.
+- Privacy policy updated (internet for AI only, microphone for dictation only, consent before sending images).
+
 - **Fixed: the AI table was invisible** (only the title showed). The live preview made every table cell "fill" its row, which gives rows zero height; rows now size to their tallest cell. A widget test checks the table has a real height, including a 599-row roster.
 - **Model answers are read more forgivingly**: trailing commas, raw line breaks and unescaped quotes inside a block are repaired; a block that is still unreadable is sent back to the model to be rewritten in place (instead of silently disappearing); table rows written as objects or `a | b` strings are accepted; a sheet that comes back without a table is requested once more.
 
