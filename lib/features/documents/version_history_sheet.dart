@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:document_core/document_core.dart';
 import 'package:flutter/material.dart';
 
 import '../../data/models/document_record.dart';
@@ -16,7 +17,7 @@ String versionPreview(DocumentRecord record, List<int> bytes) {
     if (ops is List) {
       return _oneLine(
         ops
-            .whereType<Map>()
+            .whereType<Map<dynamic, dynamic>>()
             .map((op) => op['insert'])
             .whereType<String>()
             .join(),

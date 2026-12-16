@@ -37,8 +37,9 @@ class VersionHistory {
   static const defaultGap = Duration(minutes: 5);
   static const defaultKeep = 30;
 
-  Directory _dir(String documentId) =>
-      Directory(p.join(root.path, documentId.replaceAll(RegExp(r'[^\w-]'), '_')));
+  Directory _dir(String documentId) => Directory(
+    p.join(root.path, documentId.replaceAll(RegExp(r'[^\w-]'), '_')),
+  );
 
   static final _name = RegExp(r'^(\d+)-([0-9a-f]{8})(?:-([a-z]*))?\.snap$');
 
@@ -66,7 +67,10 @@ class VersionHistory {
     final dir = await _dir(documentId).create(recursive: true);
     final safeLabel = label.toLowerCase().replaceAll(RegExp(r'[^a-z]'), '');
     final file = File(
-      p.join(dir.path, '$at-$hash${safeLabel.isEmpty ? '' : '-$safeLabel'}.snap'),
+      p.join(
+        dir.path,
+        '$at-$hash${safeLabel.isEmpty ? '' : '-$safeLabel'}.snap',
+      ),
     );
     await file.writeAsBytes(payload, flush: true);
     final entry = VersionEntry(

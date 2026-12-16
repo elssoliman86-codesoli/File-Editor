@@ -424,11 +424,7 @@ class _TxtEditorPageState extends ConsumerState<TxtEditorPage> {
       unawaited(
         ref
             .read(workspaceProvider)
-            .snapshot(
-              widget.record,
-              text: _textController.text,
-              label: 'ai',
-            ),
+            .snapshot(widget.record, text: _textController.text, label: 'ai'),
       );
       _setText(itemsToText(items));
     },

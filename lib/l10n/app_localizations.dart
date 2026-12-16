@@ -409,7 +409,8 @@ class AppLocalizations {
     'versionAi': 'قبل تعديل المساعد',
     'versionRestore': 'قبل الاستعادة',
     'versionRestoreTitle': 'استعادة هذا الإصدار؟',
-    'versionRestoreBody': 'سيحل محل النص الحالي، وتبقى النسخة الحالية في السجل لتعود إليها.',
+    'versionRestoreBody':
+        'سيحل محل النص الحالي، وتبقى النسخة الحالية في السجل لتعود إليها.',
     'versionRestoreAction': 'استعادة',
     'versionRestored': 'تمت استعادة الإصدار.',
     'exportHtml': 'تصدير HTML',

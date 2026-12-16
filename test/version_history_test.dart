@@ -31,18 +31,17 @@ void main() {
 
     test('identical content is not kept twice', () async {
       await history.record('d1', b('same'), now: 1000, force: true);
-      expect(await history.record('d1', b('same'), now: 9000, force: true),
-          isNull);
+      expect(
+        await history.record('d1', b('same'), now: 9000, force: true),
+        isNull,
+      );
       expect((await history.list('d1')).length, 1);
     });
 
     test('periodic saves are spaced, forced ones are not', () async {
       await history.record('d1', b('a'), now: 0);
       expect(await history.record('d1', b('b'), now: 60 * 1000), isNull);
-      expect(
-        await history.record('d1', b('c'), now: 6 * 60 * 1000),
-        isNotNull,
-      );
+      expect(await history.record('d1', b('c'), now: 6 * 60 * 1000), isNotNull);
       expect(
         await history.record('d1', b('d'), now: 6 * 60 * 1000 + 1, force: true),
         isNotNull,
@@ -52,7 +51,13 @@ void main() {
 
     test('only the newest versions are kept', () async {
       for (var i = 0; i < 8; i++) {
-        await history.record('d1', b('v$i'), now: 1000 + i, force: true, keep: 5);
+        await history.record(
+          'd1',
+          b('v$i'),
+          now: 1000 + i,
+          force: true,
+          keep: 5,
+        );
       }
       final all = await history.list('d1');
       expect(all.length, 5);
@@ -99,15 +104,30 @@ void main() {
     test('inline and block formatting', () {
       final html = HtmlExport.fromOperations('T', [
         {'insert': 'عنوان'},
-        {'insert': '\n', 'attributes': {'header': 1}},
-        {'insert': 'غامق', 'attributes': {'bold': true}},
+        {
+          'insert': '\n',
+          'attributes': {'header': 1},
+        },
+        {
+          'insert': 'غامق',
+          'attributes': {'bold': true},
+        },
         {'insert': ' و '},
-        {'insert': 'رابط', 'attributes': {'link': 'https://a.example/x?y=1&z=2'}},
+        {
+          'insert': 'رابط',
+          'attributes': {'link': 'https://a.example/x?y=1&z=2'},
+        },
         {'insert': '\n'},
         {'insert': 'one'},
-        {'insert': '\n', 'attributes': {'list': 'bullet'}},
+        {
+          'insert': '\n',
+          'attributes': {'list': 'bullet'},
+        },
         {'insert': 'two'},
-        {'insert': '\n', 'attributes': {'list': 'bullet'}},
+        {
+          'insert': '\n',
+          'attributes': {'list': 'bullet'},
+        },
       ]);
       expect(html, contains('<html lang="ar" dir="rtl">'));
       expect(html, contains('<h1 dir="auto">عنوان</h1>'));
@@ -119,11 +139,16 @@ void main() {
 
     test('text is escaped and bad links, colors and images are dropped', () {
       final html = HtmlExport.fromOperations('<b>T</b>', [
-        {'insert': '<script>alert(1)</script>', 'attributes': {
-          'link': 'javascript:alert(1)',
-          'color': 'red;background:url(x)',
-        }},
-        {'insert': {'image': 'javascript:alert(1)'}},
+        {
+          'insert': '<script>alert(1)</script>',
+          'attributes': {
+            'link': 'javascript:alert(1)',
+            'color': 'red;background:url(x)',
+          },
+        },
+        {
+          'insert': {'image': 'javascript:alert(1)'},
+        },
         {'insert': '\n'},
       ]);
       expect(html, isNot(contains('<script>')));
@@ -149,7 +174,9 @@ void main() {
         ],
       });
       final html = HtmlExport.fromOperations('T', [
-        {'insert': {'midad-table': table}},
+        {
+          'insert': {'midad-table': table},
+        },
         {'insert': '\n'},
       ]);
       expect(html, contains('<table dir="ltr">'));

@@ -15,7 +15,10 @@ class HtmlExport {
 
   static final _safeColor = RegExp(r'^(#[0-9a-fA-F]{3,8}|[a-zA-Z]{3,20})$');
   static final _rtlChar = RegExp(r'[֐-ࣿיִ-﷿ﹰ-﻿]');
-  static final _safeUrl = RegExp(r'^(https?:|mailto:|tel:|#)', caseSensitive: false);
+  static final _safeUrl = RegExp(
+    r'^(https?:|mailto:|tel:|#)',
+    caseSensitive: false,
+  );
   static final _safeImage = RegExp(
     r'^(data:image/(png|jpeg|jpg|gif|webp);base64,[A-Za-z0-9+/=]+|https?://\S+)$',
   );
@@ -245,7 +248,8 @@ class _Line {
       style.write('background:$background;');
     }
     final size = a['size'];
-    if (size is num || (size is String && RegExp(r'^\d+(\.\d+)?$').hasMatch(size))) {
+    if (size is num ||
+        (size is String && RegExp(r'^\d+(\.\d+)?$').hasMatch(size))) {
       style.write('font-size:${size}pt;');
     }
     if (style.isNotEmpty) out = '<span style="$style">$out</span>';
