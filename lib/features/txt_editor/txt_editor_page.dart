@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:arabic_text/arabic_text.dart';
@@ -10,8 +11,10 @@ import 'package:txt_engine/txt_engine.dart';
 
 import '../../core/providers/app_providers.dart';
 import '../../core/services/document_export_service.dart';
+import '../../core/services/html_export.dart';
 import '../../data/models/document_record.dart';
 import '../../data/models/editor_session.dart';
+import '../../data/repositories/workspace_repository.dart';
 import '../../l10n/app_localizations.dart';
 import '../../shared/widgets/auto_hide_chrome.dart';
 import '../../shared/widgets/markdown_preview.dart';
@@ -19,6 +22,7 @@ import '../../shared/widgets/search_replace_bar.dart';
 import '../ai/ai_edit_adapters.dart';
 import '../ai/chat/ai_assistant_panel.dart';
 import '../ai/chat/ai_document_handle.dart';
+import '../documents/version_history_sheet.dart';
 
 class TxtEditorPage extends ConsumerStatefulWidget {
   const TxtEditorPage({required this.record, super.key});
@@ -385,8 +389,13 @@ class _TxtEditorPageState extends ConsumerState<TxtEditorPage> {
           onSelected: _menu,
           itemBuilder: (_) => [
             PopupMenuItem(value: 'pdf', child: Text(l10n.t('exportPdf'))),
+            PopupMenuItem(value: 'html', child: Text(l10n.t('exportHtml'))),
             PopupMenuItem(value: 'share', child: Text(l10n.t('share'))),
             PopupMenuItem(value: 'print', child: Text(l10n.t('print'))),
+            PopupMenuItem(
+              value: 'history',
+              child: Text(l10n.t('versionHistory')),
+            ),
             PopupMenuItem(
               value: 'rtl',
               child: Text(_rtl ? l10n.t('ltr') : l10n.t('rtl')),
@@ -411,7 +420,18 @@ class _TxtEditorPageState extends ConsumerState<TxtEditorPage> {
       final s = _textController.selection;
       return s.isValid ? (s.start, s.end) : (0, 0);
     },
-    write: (items) => _setText(itemsToText(items)),
+    write: (items) {
+      unawaited(
+        ref
+            .read(workspaceProvider)
+            .snapshot(
+              widget.record,
+              text: _textController.text,
+              label: 'ai',
+            ),
+      );
+      _setText(itemsToText(items));
+    },
     undo: _undo,
     selectedText: () {
       final s = _textController.selection;
@@ -519,6 +539,33 @@ class _TxtEditorPageState extends ConsumerState<TxtEditorPage> {
               '${_nameController.text.replaceAll(RegExp(r'\.(txt|md)$'), '')}.pdf',
           kind: DocumentKind.pdf,
           bytes: bytes,
+        );
+      } else if (action == 'html') {
+        final html = _isMarkdown
+            ? HtmlExport.fromMarkdown(
+                _nameController.text,
+                _textController.text,
+              )
+            : HtmlExport.fromText(_nameController.text, _textController.text);
+        await exporter.saveAs(
+          name:
+              '${_nameController.text.replaceAll(RegExp(r'\.(txt|md)$'), '')}.html',
+          mimeType: 'text/html',
+          bytes: Uint8List.fromList(utf8.encode(html)),
+        );
+      } else if (action == 'history') {
+        await showVersionHistorySheet(
+          context,
+          repository: ref.read(workspaceProvider),
+          record: widget.record,
+          currentBytes: () async => WorkspaceRepository.payloadBytes(
+            widget.record,
+            text: _textController.text,
+          ),
+          onRestore: (bytes) async {
+            _setText(utf8.decode(bytes, allowMalformed: true));
+            await _saveRecovery();
+          },
         );
       } else if (action == 'share') {
         await exporter.share(

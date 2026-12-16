@@ -20,10 +20,18 @@ class DocumentExportService {
     required String name,
     required DocumentKind kind,
     required Uint8List bytes,
+  }) => saveAs(name: name, mimeType: kind.mimeType, bytes: bytes);
+
+  /// Saves [bytes] under [name] with an explicit [mimeType] (for formats that
+  /// are not a [DocumentKind], such as HTML) and checks it by reading back.
+  Future<SaveReceipt> saveAs({
+    required String name,
+    required String mimeType,
+    required Uint8List bytes,
   }) async {
     final receipt = await _storage.saveCopy(
       name: name,
-      mimeType: kind.mimeType,
+      mimeType: mimeType,
       bytes: bytes,
     );
     if (!receipt.verified || receipt.sha256.isEmpty) {

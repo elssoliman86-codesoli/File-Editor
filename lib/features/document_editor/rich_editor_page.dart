@@ -14,9 +14,11 @@ import 'package:txt_engine/txt_engine.dart';
 
 import '../../core/providers/app_providers.dart';
 import '../../core/services/document_export_service.dart';
+import '../../core/services/html_export.dart';
 import '../../core/settings/settings_controller.dart';
 import '../../data/models/document_record.dart';
 import '../../data/models/editor_session.dart';
+import '../../data/repositories/workspace_repository.dart';
 import '../../l10n/app_localizations.dart';
 import '../../shared/widgets/auto_hide_chrome.dart';
 import '../../shared/widgets/compatibility_banner.dart';
@@ -25,6 +27,7 @@ import '../ai/ai_edit.dart';
 import '../ai/ai_edit_adapters.dart';
 import '../ai/chat/ai_assistant_panel.dart';
 import '../ai/chat/ai_document_handle.dart';
+import '../documents/version_history_sheet.dart';
 import 'table/table_embed.dart';
 import 'word_ribbon.dart';
 
@@ -358,6 +361,11 @@ class _RichEditorPageState extends ConsumerState<RichEditorPage> {
           itemBuilder: (_) => [
             PopupMenuItem(value: 'pdf', child: Text(l10n.t('exportPdf'))),
             PopupMenuItem(value: 'txt', child: Text(l10n.t('exportTxt'))),
+            PopupMenuItem(value: 'html', child: Text(l10n.t('exportHtml'))),
+            PopupMenuItem(
+              value: 'history',
+              child: Text(l10n.t('versionHistory')),
+            ),
             PopupMenuItem(value: 'share', child: Text(l10n.t('share'))),
             PopupMenuItem(value: 'print', child: Text(l10n.t('print'))),
           ],
@@ -391,8 +399,38 @@ class _RichEditorPageState extends ConsumerState<RichEditorPage> {
     selectionChanges: _controller,
   );
 
+  Future<void> _showHistory() {
+    final repository = ref.read(workspaceProvider);
+    return showVersionHistorySheet(
+      context,
+      repository: repository,
+      record: widget.record,
+      currentBytes: () async => WorkspaceRepository.payloadBytes(
+        widget.record,
+        operations: _operations,
+      ),
+      onRestore: (bytes) async {
+        final decoded = jsonDecode(utf8.decode(bytes));
+        if (decoded is! List) return;
+        _replaceOperations([
+          for (final op in decoded) Map<String, dynamic>.from(op as Map),
+        ]);
+        await _saveRecovery();
+      },
+    );
+  }
+
   void _applyEditedItems(List<EditItem> items) {
-    final operations = itemsToQuill(items);
+    // The state before the assistant's change stays in the history.
+    unawaited(
+      ref
+          .read(workspaceProvider)
+          .snapshot(widget.record, operations: _operations, label: 'ai'),
+    );
+    _replaceOperations(itemsToQuill(items));
+  }
+
+  void _replaceOperations(List<Map<String, dynamic>> operations) {
     try {
       // A diff keeps the editor's undo history and leaves the rest alone.
       final diff = _controller.document.toDelta().diff(
@@ -505,6 +543,27 @@ class _RichEditorPageState extends ConsumerState<RichEditorPage> {
           DocumentKind.txt,
           Uint8List.fromList(utf8.encode(text)),
         );
+      } else if (action == 'html') {
+        final html = HtmlExport.fromOperations(
+          _nameController.text,
+          _operations,
+        );
+        final receipt = await exporter.saveAs(
+          name: '${_baseName()}.html',
+          mimeType: 'text/html',
+          bytes: Uint8List.fromList(utf8.encode(html)),
+        );
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                '${context.l10n.t('savedVerified')} · ${receipt.byteCount} bytes',
+              ),
+            ),
+          );
+        }
+      } else if (action == 'history') {
+        await _showHistory();
       } else if (action == 'share') {
         final bytes = await _buildDocx();
         await exporter.share(
