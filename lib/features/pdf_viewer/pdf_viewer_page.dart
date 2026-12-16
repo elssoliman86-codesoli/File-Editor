@@ -11,8 +11,7 @@ import 'package:pdfrx/pdfrx.dart';
 
 import '../ai/ai_edit_adapters.dart';
 import '../ai/ai_ocr_flow.dart';
-import '../ai/ai_source_text.dart'
-    show AiNoTextException, readDocumentText;
+import '../ai/ai_source_text.dart' show AiNoTextException, readDocumentText;
 import '../ai/chat/ai_assistant_panel.dart';
 import '../ai/chat/ai_document_handle.dart';
 import '../../core/providers/app_providers.dart';

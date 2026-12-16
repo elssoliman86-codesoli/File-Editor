@@ -29,9 +29,8 @@ void main() {
   test('pages go in groups of three, in order, with progress', () async {
     final model = _Vision();
     final progress = <(int, int)>[];
-    final text = await AiOcr(
-      model,
-    ).read(pages(7), onProgress: (d, t) => progress.add((d, t)));
+    final text = await AiOcr(model)
+        .read(pages(7), onProgress: (d, t) => progress.add((d, t)));
     expect(model.calls.map((c) => c.last.images.length), [3, 3, 1]);
     expect(model.calls[1].last.content, contains('page 4'));
     expect(progress, [(3, 7), (6, 7), (7, 7)]);
@@ -59,7 +58,11 @@ void main() {
     expect(
       AiOcr(model).read(pages(1)),
       throwsA(
-        isA<AiException>().having((e) => e.message, 'message', contains('vision')),
+        isA<AiException>().having(
+          (e) => e.message,
+          'message',
+          contains('vision'),
+        ),
       ),
     );
   });
