@@ -7,6 +7,14 @@ enum AiChatRole { user, assistant }
 
 enum AiProposalState { pending, applied, rejected, superseded, stale, undone }
 
+/// One improvement the assistant suggests for the document.
+class AiTip {
+  AiTip(this.text);
+  final String text;
+  bool dismissed = false;
+  bool applied = false;
+}
+
 /// The changes one operation of a proposal makes; the user can accept or
 /// reject each of them on its own.
 class AiOpChange {
@@ -53,7 +61,7 @@ class AiProposal {
 }
 
 /// What the assistant points to besides its text.
-enum AiHint { none, generator }
+enum AiHint { none, generator, needsText }
 
 class AiChatMessage {
   AiChatMessage({
@@ -91,6 +99,13 @@ class AiChatMessage {
 
   /// True while [status] counts pieces being translated (not read).
   bool translating = false;
+
+  /// A few words to continue the text at the cursor, waiting for a decision.
+  String completion = '';
+  AiProposalState completionState = AiProposalState.pending;
+
+  /// Improvements the assistant suggests; each can be applied or dismissed.
+  List<AiTip> tips = const [];
 
   /// The AI service has no address/key/model yet.
   bool notConfigured;

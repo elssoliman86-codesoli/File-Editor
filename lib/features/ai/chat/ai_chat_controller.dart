@@ -11,6 +11,7 @@ import '../ai_source_text.dart' show AiNoTextException;
 import '../preferences/ai_preferences.dart';
 import '../strategy/ai_task_detector.dart';
 import 'ai_chat_message.dart';
+import 'ai_chat_prompts.dart';
 import 'ai_chat_service.dart';
 import 'ai_chat_text.dart';
 import 'ai_doc_translator.dart';
@@ -428,6 +429,264 @@ class AiAssistantController extends ChangeNotifier {
         : ('Arabic', AiLanguage.ar);
   }
 
+  // -- completion and suggestions -------------------------------------------
+
+  /// The text before and after [cursor] (editor offsets), cut to what a
+  /// continuation needs.
+  static (String, String) aroundCursor(
+    List<EditItem> items,
+    int cursor, {
+    int before = 1500,
+    int after = 300,
+  }) {
+    final b = StringBuffer();
+    final a = StringBuffer();
+    String textOf(EditItem i) => switch (i.kind) {
+      EditKind.line => i.text,
+      EditKind.table => i.table!.rows
+          .map((r) => r.map((c) => c.text).join(' | '))
+          .join('\n'),
+      EditKind.opaque => '',
+    };
+    for (final item in items) {
+      final text = textOf(item);
+      if (item.end <= cursor) {
+        b
+          ..write(text)
+          ..write('\n');
+      } else if (item.start >= cursor) {
+        a
+          ..write(text)
+          ..write('\n');
+      } else {
+        final cut = (cursor - item.start).clamp(0, text.length);
+        b.write(text.substring(0, cut));
+        a
+          ..write(text.substring(cut))
+          ..write('\n');
+      }
+    }
+    var bs = b.toString();
+    var as = a.toString();
+    if (bs.length > before) bs = bs.substring(bs.length - before);
+    if (as.length > after) as = as.substring(0, after);
+    return (bs, as);
+  }
+
+  /// Suggests a few words to continue the text at the cursor. Nothing is
+  /// written to the document until the user accepts.
+  Future<void> complete() async {
+    if (busy) return;
+    final reply = AiChatMessage(
+      id: _nextId++,
+      role: AiChatRole.assistant,
+      streaming: true,
+    );
+    messages.add(reply);
+    busy = true;
+    final run = ++_run;
+    notifyListeners();
+    try {
+      final h = handle;
+      final client = clientFactory();
+      if (h == null) throw const AiException('No document is open.');
+      if (client == null) {
+        reply
+          ..notConfigured = true
+          ..error = true;
+        return;
+      }
+      final items = await h.read();
+      if (run != _run) return;
+      final (cursor, _) = h.selection();
+      final (before, after) = aroundCursor(items, cursor);
+      if (before.trim().isEmpty) {
+        reply.hint = AiHint.needsText;
+        return;
+      }
+      final prefs = preferences();
+      final language = AiTaskDetector.languageOf(before);
+      final service = AiChatService(client);
+      final text = await client.chat(
+        [
+          AiMessage(
+            'system',
+            [
+              'You continue a text the user is writing, exactly where the '
+                  'cursor is. Write only the continuation: one or two '
+                  'sentences in the same language, voice and tense, that '
+                  'follow naturally. Do not repeat what is already written, '
+                  'do not answer questions, do not use quotes, headings or '
+                  'lists, and do not explain.',
+              service.strategy.editStyle(
+                task: AiTask.general,
+                prefs: prefs,
+                language: language,
+                modeOverride: modeOverride,
+              ),
+            ].join('\n\n'),
+          ),
+          AiMessage(
+            'user',
+            'TEXT BEFORE THE CURSOR:\n$before\n'
+            '${after.trim().isEmpty ? '' : '\nTEXT AFTER THE CURSOR (do not repeat it):\n$after\n'}'
+            '\nWrite the continuation now.',
+          ),
+        ],
+        temperature: service.temperatures.temperature(AiTask.general, prefs),
+        maxTokens: 160,
+      );
+      if (run != _run) return;
+      var out = AiChatText.clean(text).trim();
+      if (out.length > 600) out = out.substring(0, 600);
+      if (out.isEmpty) {
+        reply
+          ..error = true
+          ..text = 'The model returned an empty answer.';
+        return;
+      }
+      // A space between the existing word and the new one.
+      final needsSpace =
+          RegExp(r'[\p{L}\p{N}.,;:!?؟،]$', unicode: true).hasMatch(before) &&
+          RegExp(r'^[\p{L}\p{N}]', unicode: true).hasMatch(out);
+      reply.completion = needsSpace ? ' $out' : out;
+    } on Object catch (e) {
+      if (run == _run) {
+        reply
+          ..error = true
+          ..text = describeError(e);
+      }
+    } finally {
+      if (run == _run) {
+        reply.streaming = false;
+        busy = false;
+        notifyListeners();
+      }
+    }
+  }
+
+  /// Puts an offered continuation into the document at the cursor.
+  bool acceptCompletion(AiChatMessage message) {
+    final insert = handle?.insertAtCursor;
+    if (insert == null ||
+        message.completion.isEmpty ||
+        message.completionState != AiProposalState.pending) {
+      return false;
+    }
+    insert(message.completion);
+    message.completionState = AiProposalState.applied;
+    notifyListeners();
+    return true;
+  }
+
+  void dismissCompletion(AiChatMessage message) {
+    if (message.completionState != AiProposalState.pending) return;
+    message.completionState = AiProposalState.rejected;
+    notifyListeners();
+  }
+
+  /// Asks for a few concrete improvements to the selection (or the whole
+  /// document). They are only listed; each one is applied through the normal
+  /// review when the user taps it.
+  Future<void> suggest() async {
+    if (busy) return;
+    final reply = AiChatMessage(
+      id: _nextId++,
+      role: AiChatRole.assistant,
+      streaming: true,
+    );
+    messages.add(reply);
+    busy = true;
+    final run = ++_run;
+    notifyListeners();
+    try {
+      final h = handle;
+      final client = clientFactory();
+      if (h == null) throw const AiException('No document is open.');
+      if (client == null) {
+        reply
+          ..notConfigured = true
+          ..error = true;
+        return;
+      }
+      final items = await h.read();
+      if (run != _run) return;
+      final (start, end) = h.selection();
+      final selected = AiEditEngine(items).selectedIds(start, end);
+      final context = AiChatPrompts.context(
+        items,
+        selected,
+        budget: 6000,
+      );
+      final body = context.selection.isNotEmpty
+          ? context.selection
+          : context.text;
+      if (body.trim().isEmpty) {
+        reply.hint = AiHint.needsText;
+        return;
+      }
+      final language = AiTaskDetector.languageOf(body);
+      final text = await client.chat(
+        [
+          AiMessage(
+            'system',
+            'You review a document and suggest at most 5 concrete '
+            'improvements: clarity, structure, missing information, tone, '
+            'mistakes. Answer with ONLY a JSON array of strings. Each string '
+            'is one short instruction (under 120 characters) that could be '
+            'given to an editor, written in ${language == AiLanguage.ar ? 'Arabic' : 'the language of the document'}, '
+            'for example "Add a one-sentence summary at the top". Do not '
+            'suggest what the text already does and do not repeat yourself.',
+          ),
+          AiMessage('user', body),
+        ],
+        temperature: 0.4,
+        maxTokens: 500,
+      );
+      if (run != _run) return;
+      final parsed = AiDocTranslator.parse(text) ?? const <String>[];
+      final tips = [
+        for (final t in parsed)
+          if (t.trim().isNotEmpty) AiTip(t.trim()),
+      ].take(5).toList();
+      if (tips.isEmpty) {
+        reply
+          ..error = true
+          ..text = 'The model did not return usable suggestions.';
+        return;
+      }
+      reply.tips = tips;
+    } on Object catch (e) {
+      if (run == _run) {
+        reply
+          ..error = true
+          ..text = describeError(e);
+      }
+    } finally {
+      if (run == _run) {
+        reply.streaming = false;
+        busy = false;
+        notifyListeners();
+      }
+    }
+  }
+
+  /// Runs a suggestion as an edit request (which then waits for approval).
+  Future<void> applyTip(AiChatMessage message, int index) async {
+    if (busy || index < 0 || index >= message.tips.length) return;
+    final tip = message.tips[index];
+    if (tip.applied || tip.dismissed) return;
+    tip.applied = true;
+    notifyListeners();
+    await send(tip.text, intent: AiIntent.edit);
+  }
+
+  void dismissTip(AiChatMessage message, int index) {
+    if (index < 0 || index >= message.tips.length) return;
+    message.tips[index].dismissed = true;
+    notifyListeners();
+  }
+
   /// Plans with more operations than this are shown as one change.
   static const maxSplitOps = 60;
 
@@ -479,6 +738,8 @@ class AiAssistantController extends ChangeNotifier {
     if (messages.isNotEmpty &&
         !messages.last.isUser &&
         messages.last.text.trim().isEmpty &&
+        messages.last.completion.isEmpty &&
+        messages.last.tips.isEmpty &&
         messages.last.proposal == null) {
       messages.removeLast();
     }

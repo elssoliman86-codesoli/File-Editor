@@ -397,6 +397,28 @@ class _RichEditorPageState extends ConsumerState<RichEditorPage> {
       );
     },
     selectionChanges: _controller,
+    insertAtCursor: (text) {
+      final selection = _controller.selection;
+      final length = _controller.document.length;
+      final start = selection.isValid
+          ? selection.start.clamp(0, length - 1)
+          : length - 1;
+      final end = selection.isValid
+          ? selection.end.clamp(start, length - 1)
+          : start;
+      unawaited(
+        ref
+            .read(workspaceProvider)
+            .snapshot(widget.record, operations: _operations, label: 'ai'),
+      );
+      _controller.replaceText(
+        start,
+        end - start,
+        text,
+        TextSelection.collapsed(offset: start + text.length),
+      );
+      if (mounted) setState(() => _dirty = true);
+    },
   );
 
   Future<void> _showHistory() {

@@ -449,6 +449,27 @@ class _AiAssistantPanelState extends ConsumerState<AiAssistantPanel> {
                       ),
               ),
             ),
+          Padding(
+            padding: const EdgeInsetsDirectional.only(end: 6),
+            child: ActionChip(
+              key: const ValueKey('ai-suggest'),
+              avatar: const Icon(Icons.tips_and_updates_outlined, size: 16),
+              label: Text(l10n.t('aiSuggest')),
+              visualDensity: VisualDensity.compact,
+              onPressed: c.busy ? null : c.suggest,
+            ),
+          ),
+          if (c.handle?.insertAtCursor != null)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(end: 6),
+              child: ActionChip(
+                key: const ValueKey('ai-complete'),
+                avatar: const Icon(Icons.edit_note_rounded, size: 16),
+                label: Text(l10n.t('aiComplete')),
+                visualDensity: VisualDensity.compact,
+                onPressed: c.busy ? null : c.complete,
+              ),
+            ),
         ],
       ),
     );
@@ -762,6 +783,8 @@ class _AiAssistantPanelState extends ConsumerState<AiAssistantPanel> {
           child: Text(l10n.t('aiOpenSettings')),
         ),
       ]);
+    } else if (m.hint == AiHint.needsText) {
+      children.add(Text(l10n.t('aiNeedsText')));
     } else if (m.hint == AiHint.generator) {
       children.addAll([
         Text(l10n.t('aiDocRequest')),
@@ -825,6 +848,12 @@ class _AiAssistantPanelState extends ConsumerState<AiAssistantPanel> {
           ),
         );
       }
+      if (m.completion.isNotEmpty) {
+        children.add(_completionCard(m, rtl, scheme, l10n));
+      }
+      if (m.tips.isNotEmpty) {
+        children.add(_tipsCard(m, scheme, l10n));
+      }
       if (m.sources.isNotEmpty && !m.streaming) {
         children
           ..add(const SizedBox(height: 6))
@@ -865,6 +894,131 @@ class _AiAssistantPanelState extends ConsumerState<AiAssistantPanel> {
       ),
       tableBorder: TableBorder.all(color: scheme.outlineVariant),
       tableCellsPadding: const EdgeInsets.all(6),
+    );
+  }
+
+  /// A continuation of the text at the cursor, to take or leave.
+  Widget _completionCard(
+    AiChatMessage m,
+    bool rtl,
+    ColorScheme scheme,
+    AppLocalizations l10n,
+  ) {
+    final pending = m.completionState == AiProposalState.pending;
+    final canInsert = c.handle?.insertAtCursor != null;
+    return Container(
+      key: const ValueKey('ai-completion'),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: Colors.green.withValues(alpha: .10),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: Colors.green.withValues(alpha: .35)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(l10n.t('aiCompletion'), style: Theme.of(context).textTheme.labelSmall),
+          const SizedBox(height: 4),
+          SelectableText(
+            m.completion.trim(),
+            textDirection: looksRtl(m.completion)
+                ? TextDirection.rtl
+                : TextDirection.ltr,
+            style: const TextStyle(height: 1.6),
+          ),
+          const SizedBox(height: 6),
+          if (pending)
+            Wrap(
+              spacing: 8,
+              children: [
+                if (canInsert)
+                  FilledButton.icon(
+                    key: const ValueKey('ai-completion-accept'),
+                    onPressed: () => c.acceptCompletion(m),
+                    icon: const Icon(Icons.check_rounded, size: 18),
+                    label: Text(l10n.t('aiAccept')),
+                  ),
+                OutlinedButton(
+                  key: const ValueKey('ai-completion-reject'),
+                  onPressed: () => c.dismissCompletion(m),
+                  child: Text(l10n.t('aiReject')),
+                ),
+                TextButton.icon(
+                  key: const ValueKey('ai-completion-again'),
+                  onPressed: c.busy
+                      ? null
+                      : () {
+                          c.dismissCompletion(m);
+                          c.complete();
+                        },
+                  icon: const Icon(Icons.refresh_rounded, size: 18),
+                  label: Text(l10n.t('aiAnother')),
+                ),
+              ],
+            )
+          else
+            Text(
+              l10n.t(
+                m.completionState == AiProposalState.applied
+                    ? 'aiApplied'
+                    : 'aiRejected',
+              ),
+              style: Theme.of(context).textTheme.labelSmall,
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// Suggested improvements: tap one to run it as an edit for approval.
+  Widget _tipsCard(AiChatMessage m, ColorScheme scheme, AppLocalizations l10n) {
+    final canEdit = c.handle?.canEdit ?? false;
+    return Column(
+      key: const ValueKey('ai-tips'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(l10n.t('aiSuggestions'), style: Theme.of(context).textTheme.labelSmall),
+        for (var i = 0; i < m.tips.length; i++)
+          if (!m.tips[i].dismissed)
+            Container(
+              margin: const EdgeInsets.only(top: 4),
+              padding: const EdgeInsetsDirectional.fromSTEB(10, 6, 4, 6),
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainerLow,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      m.tips[i].text,
+                      textDirection: looksRtl(m.tips[i].text)
+                          ? TextDirection.rtl
+                          : TextDirection.ltr,
+                    ),
+                  ),
+                  if (canEdit && !m.tips[i].applied)
+                    TextButton(
+                      key: ValueKey('ai-tip-apply-$i'),
+                      onPressed: c.busy ? null : () => c.applyTip(m, i),
+                      child: Text(l10n.t('aiApply')),
+                    ),
+                  if (m.tips[i].applied)
+                    const Padding(
+                      padding: EdgeInsets.all(8),
+                      child: Icon(Icons.check_rounded, size: 18),
+                    )
+                  else
+                    IconButton(
+                      key: ValueKey('ai-tip-dismiss-$i'),
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => c.dismissTip(m, i),
+                      icon: const Icon(Icons.close_rounded, size: 18),
+                    ),
+                ],
+              ),
+            ),
+      ],
     );
   }
 

@@ -436,6 +436,27 @@ class _TxtEditorPageState extends ConsumerState<TxtEditorPage> {
       return text.substring(s.start, s.end);
     },
     selectionChanges: _textController,
+    insertAtCursor: (text) {
+      final value = _textController.text;
+      final selection = _textController.selection;
+      final start = selection.isValid
+          ? selection.start.clamp(0, value.length)
+          : value.length;
+      final end = selection.isValid
+          ? selection.end.clamp(start, value.length)
+          : start;
+      unawaited(
+        ref
+            .read(workspaceProvider)
+            .snapshot(widget.record, text: value, label: 'ai'),
+      );
+      _history.push(value);
+      _textController.value = TextEditingValue(
+        text: value.replaceRange(start, end, text),
+        selection: TextSelection.collapsed(offset: start + text.length),
+      );
+      setState(() => _dirty = true);
+    },
   );
 
   void _setText(String value) {

@@ -87,6 +87,13 @@ class _Doc {
     selection: () => selection,
     write: canEdit ? (items) => text = itemsToText(items) : null,
     undo: canEdit ? () => undos++ : null,
+    insertAtCursor: canEdit
+        ? (t) {
+            final (a, b) = selection;
+            text = text.replaceRange(a, b, t);
+            selection = (a + t.length, a + t.length);
+          }
+        : null,
     selectedText: () {
       final (a, b) = selection;
       return b > a && b <= text.length ? text.substring(a, b) : '';
@@ -725,6 +732,91 @@ void main() {
         ]),
       );
       expect(itemsToQuill(back.items).last.containsKey('attributes'), isFalse);
+    });
+  });
+
+  group('completion and suggestions', () {
+    test('the text around the cursor is cut at the cursor', () {
+      final items = textToItems('abc\ndef\nghi');
+      final (before, after) = AiAssistantController.aroundCursor(items, 6);
+      expect(before, 'abc\nde');
+      expect(after, 'f\nghi\n');
+    });
+
+    test('a continuation waits for acceptance, then lands at the cursor', () async {
+      final doc = _Doc('The meeting is on Monday')..selection = (24, 24);
+      final model = _Model()..onChat = (_) async => 'and will start at nine.';
+      final c = controllerFor(doc, model);
+      await c.complete();
+      final m = c.messages.last;
+      expect(m.completion, ' and will start at nine.');
+      expect(doc.text, 'The meeting is on Monday'); // nothing written yet
+      final user = model.chatted.single.last.content;
+      expect(user, contains('TEXT BEFORE THE CURSOR'));
+      expect(user, contains('Monday'));
+      expect(c.acceptCompletion(m), isTrue);
+      expect(doc.text, 'The meeting is on Monday and will start at nine.');
+      expect(m.completionState, AiProposalState.applied);
+      expect(c.acceptCompletion(m), isFalse); // only once
+    });
+
+    test('a rejected continuation changes nothing', () async {
+      final doc = _Doc('مرحبا بكم')..selection = (9, 9);
+      final c = controllerFor(doc, _Model()..onChat = (_) async => 'في اجتماعنا.');
+      await c.complete();
+      c.dismissCompletion(c.messages.last);
+      expect(c.messages.last.completionState, AiProposalState.rejected);
+      expect(doc.text, 'مرحبا بكم');
+    });
+
+    test('an empty document gets a hint, not a request', () async {
+      final model = _Model()..onChat = (_) async => 'x';
+      final c = controllerFor(_Doc(''), model);
+      await c.complete();
+      expect(c.messages.last.hint, AiHint.needsText);
+      expect(model.chatted, isEmpty);
+    });
+
+    test('suggestions are listed, and one runs as a reviewed edit', () async {
+      final doc = _Doc('اجتماع الأحد\nسنناقش الميزانية');
+      final model = _Model()
+        ..onChat = (messages) async {
+          if (messages.first.content.contains('review a document')) {
+            return '["أضف عنوانا واضحا", "", "اذكر موعد الاجتماع"]';
+          }
+          return '{"summary":"s","ops":[{"op":"replace","id":1,"text":"محضر اجتماع الأحد"}]}';
+        };
+      final c = controllerFor(doc, model);
+      await c.suggest();
+      final m = c.messages.last;
+      expect(m.tips.map((t) => t.text), ['أضف عنوانا واضحا', 'اذكر موعد الاجتماع']);
+      expect(doc.text, startsWith('اجتماع الأحد'));
+      await c.applyTip(m, 0);
+      expect(m.tips[0].applied, isTrue);
+      final proposal = c.messages.last.proposal;
+      expect(proposal, isNotNull);
+      expect(doc.text, startsWith('اجتماع الأحد')); // still waiting for approval
+      expect(await c.apply(c.messages.last), isTrue);
+      expect(doc.text, startsWith('محضر اجتماع الأحد'));
+      c.dismissTip(m, 1);
+      expect(m.tips[1].dismissed, isTrue);
+    });
+
+    test('suggestions that are not a list are an error, not a crash', () async {
+      final c = controllerFor(
+        _Doc('نص'),
+        _Model()..onChat = (_) async => 'Sorry, I cannot.',
+      );
+      await c.suggest();
+      expect(c.messages.last.error, isTrue);
+      expect(c.messages.last.tips, isEmpty);
+    });
+
+    test('a read-only document offers no insertion', () async {
+      final doc = _Doc('نص')..selection = (2, 2);
+      final c = controllerFor(doc, _Model()..onChat = (_) async => 'x', canEdit: false);
+      await c.complete();
+      expect(c.acceptCompletion(c.messages.last), isFalse);
     });
   });
 

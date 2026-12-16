@@ -48,12 +48,13 @@ class AiChatPrompts {
     List<EditItem> items,
     List<int> selectedIds, {
     String query = '',
+    int? budget,
   }) {
     final all = AiRetriever.paragraphs(items);
     final shown = AiRetriever.select(
       all,
       query,
-      budget: maxDocumentChars,
+      budget: budget ?? maxDocumentChars,
       forced: selectedIds.toSet(),
     );
     final selection = [

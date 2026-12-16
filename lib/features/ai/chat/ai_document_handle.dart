@@ -19,6 +19,7 @@ class AiDocumentHandle {
     this.undo,
     this.selectedText,
     this.selectionChanges,
+    this.insertAtCursor,
   });
 
   /// Identifies the document (conversations are kept per key).
@@ -44,6 +45,10 @@ class AiDocumentHandle {
   /// The text the user has selected, so the panel can show it. Null when the
   /// editor cannot say.
   final String Function()? selectedText;
+
+  /// Puts text at the cursor (replacing a selection). Null when the editor
+  /// cannot do it.
+  final void Function(String text)? insertAtCursor;
 
   /// Fires when the selection (or the text) changes.
   final Listenable? selectionChanges;
