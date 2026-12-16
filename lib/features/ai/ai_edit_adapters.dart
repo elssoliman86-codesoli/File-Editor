@@ -238,6 +238,16 @@ List<Map<String, dynamic>> itemsToQuill(List<EditItem> items) {
         final block = item.added || item.style != _styleOf(meta?.block ?? {})
             ? _blockFor(style, keep)
             : Map<String, dynamic>.from(meta?.block ?? const {});
+        if (item.direction != null) {
+          block
+            ..remove('direction')
+            ..remove('align');
+          if (item.direction == 'rtl') {
+            block
+              ..['direction'] = 'rtl'
+              ..['align'] = 'right';
+          }
+        }
         newline(block);
     }
   }

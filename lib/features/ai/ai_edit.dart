@@ -43,6 +43,10 @@ class EditItem {
   final EditKind kind;
   String text;
   String style;
+
+  /// `rtl` or `ltr` when an operation set the direction of the paragraph
+  /// (translation into another script); null leaves it as it is.
+  String? direction;
   TableData? table;
   final String label;
 
@@ -324,6 +328,10 @@ class AiEditEngine {
         item.text = lines.first;
         item.changed = true;
         if (op['style'] != null) item.style = _style(op['style'], item.style);
+        final direction = op['direction'];
+        if (direction == 'rtl' || direction == 'ltr') {
+          item.direction = direction as String;
+        }
         _insertLines(item, lines.skip(1).toList(), item.style);
         return null;
       case 'insert_after':

@@ -13,6 +13,7 @@ import '../strategy/ai_task_detector.dart';
 import 'ai_chat_message.dart';
 import 'ai_chat_service.dart';
 import 'ai_chat_text.dart';
+import 'ai_doc_translator.dart';
 import 'ai_document_handle.dart';
 import 'ai_retriever.dart';
 
@@ -167,7 +168,22 @@ class AiAssistantController extends ChangeNotifier {
       final service = AiChatService(client);
       final canEdit = detection.intent == AiIntent.edit && h.canEdit;
       reply.intent = canEdit ? AiIntent.edit : AiIntent.ask;
-      if (canEdit) {
+      if (canEdit &&
+          detection.task == AiTask.translation &&
+          selected.isEmpty) {
+        await _translateDocument(
+          service,
+          client,
+          engine,
+          detection,
+          prefs,
+          h,
+          previous,
+          instruction,
+          reply,
+          run,
+        );
+      } else if (canEdit) {
         await _edit(
           service,
           engine,
@@ -330,6 +346,87 @@ class AiAssistantController extends ChangeNotifier {
           ? ''
           : result.skipped.take(2).join('\n');
     }
+  }
+
+  /// Translates the whole open document in pieces and offers the result as
+  /// a proposal to apply or reject.
+  Future<void> _translateDocument(
+    AiChatService service,
+    AiClient client,
+    AiEditEngine engine,
+    AiDetection detection,
+    AiPreferences prefs,
+    AiDocumentHandle h,
+    List<AiChatMessage> previous,
+    String instruction,
+    AiChatMessage reply,
+    int run,
+  ) async {
+    final outline = engine.outline();
+    final snapshot = AiEditSnapshot.of(engine.items);
+    for (final m in previous) {
+      if (m.proposal?.state == AiProposalState.pending) {
+        m.proposal!.state = AiProposalState.superseded;
+      }
+    }
+    final (name, language) = targetOf(instruction, engine.items);
+    reply.translating = true;
+    final plan = await AiDocTranslator(
+      client,
+      temperature: service.temperatures.temperature(
+        AiTask.translation,
+        prefs,
+      ),
+    ).plan(
+      engine.items,
+      target: name,
+      targetLanguage: language,
+      arabicSummary: detection.language == AiLanguage.ar,
+      cancelled: () => run != _run,
+      progress: (done, total) {
+        if (run != _run) return;
+        reply.status = done >= total ? '' : '${done + 1}/$total';
+        _notifyThrottled();
+      },
+    );
+    if (run != _run) return;
+    reply
+      ..translating = false
+      ..status = '';
+    final result = engine.apply(plan);
+    reply.text = plan.summary;
+    if (result.changedAnything) {
+      reply.proposal = AiProposal(
+        plan: result.plan,
+        outline: outline,
+        changes: diffEdit(snapshot, result.items),
+        skipped: result.skipped.length,
+        groups: await _groups(h, result.plan, snapshot),
+      );
+    } else {
+      reply.text = detection.language == AiLanguage.ar
+          ? 'لا يوجد نص يحتاج إلى ترجمة.'
+          : 'There is no text to translate.';
+    }
+  }
+
+  /// The language to translate into: the one the message names, otherwise
+  /// the opposite of the document's own language.
+  static (String, AiLanguage) targetOf(String message, List<EditItem> items) {
+    final text = AiTaskDetector.normalize(message);
+    if (RegExp(r'انجليز|english').hasMatch(text)) {
+      return ('English', AiLanguage.en);
+    }
+    if (RegExp(r'عربي|عربيه|arabic').hasMatch(text)) {
+      return ('Arabic', AiLanguage.ar);
+    }
+    final sample = items
+        .where((i) => i.kind == EditKind.line)
+        .map((i) => i.text)
+        .join(' ');
+    return AiTaskDetector.languageOf(sample) == AiLanguage.ar
+        ? ('English', AiLanguage.en)
+        : ('Arabic', AiLanguage.ar);
   }
 
   /// Plans with more operations than this are shown as one change.

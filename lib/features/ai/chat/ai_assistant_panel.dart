@@ -394,6 +394,23 @@ class _AiAssistantPanelState extends ConsumerState<AiAssistantPanel> {
             ),
           ),
           chip('aiQuickTranslate', Icons.translate_rounded, _translate),
+          if (canEdit)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(end: 6),
+              child: ActionChip(
+                key: const ValueKey('ai-translate-doc'),
+                avatar: const Icon(Icons.g_translate_rounded, size: 16),
+                label: Text(l10n.t('aiTranslateDoc')),
+                visualDensity: VisualDensity.compact,
+                onPressed: c.busy
+                    ? null
+                    : () => _send(
+                        text: l10n.t('aiTranslateDocText'),
+                        task: AiTask.translation,
+                        intent: AiIntent.edit,
+                      ),
+              ),
+            ),
           chip(
             'aiQuickExplain',
             Icons.lightbulb_outline_rounded,
@@ -786,7 +803,7 @@ class _AiAssistantPanelState extends ConsumerState<AiAssistantPanel> {
               Text(
                 m.status.isEmpty
                     ? l10n.t('aiWriting')
-                    : '${l10n.t('aiReadingPart')} ${m.status}',
+                    : '${l10n.t(m.translating ? 'aiTranslatingPart' : 'aiReadingPart')} ${m.status}',
               ),
             ],
           ),

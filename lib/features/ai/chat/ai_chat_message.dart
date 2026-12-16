@@ -89,6 +89,9 @@ class AiChatMessage {
   /// A line of progress while a long document is read in pieces.
   String status = '';
 
+  /// True while [status] counts pieces being translated (not read).
+  bool translating = false;
+
   /// The AI service has no address/key/model yet.
   bool notConfigured;
 
