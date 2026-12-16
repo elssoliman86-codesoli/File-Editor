@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -88,6 +90,41 @@ class _PdfViewerPageState extends ConsumerState<PdfViewerPage> {
     } else {
       _chrome.show();
     }
+    _chrome.addListener(_onChromeChanged);
+  }
+
+  Timer? _settle;
+
+  /// Hiding or showing the bars also switches Android's immersive mode, which
+  /// resizes the window. After it settles, make sure the page is still inside
+  /// the view: a lost position shows only the empty background.
+  void _onChromeChanged() {
+    _settle?.cancel();
+    _settle = Timer(const Duration(milliseconds: 350), _keepPageInView);
+  }
+
+  void _keepPageInView() {
+    if (!mounted || !_controller.isReady) return;
+    try {
+      final view = _controller.visibleRect;
+      final doc = Offset.zero & _controller.documentSize;
+      final zoom = _controller.currentZoom;
+      final lost =
+          !zoom.isFinite ||
+          zoom <= 0 ||
+          !view.isFinite ||
+          view.isEmpty ||
+          !view.overlaps(doc);
+      if (lost) {
+        _controller.invalidate();
+        _controller.goToPage(
+          pageNumber: _pageNumber.value,
+          duration: Duration.zero,
+        );
+      }
+    } on Object {
+      // The viewer is being rebuilt; nothing to fix.
+    }
   }
 
   void _onSearch() {
@@ -106,6 +143,8 @@ class _PdfViewerPageState extends ConsumerState<PdfViewerPage> {
 
   @override
   void dispose() {
+    _settle?.cancel();
+    _chrome.removeListener(_onChromeChanged);
     _searcher
       ..removeListener(_onSearch)
       ..dispose();
