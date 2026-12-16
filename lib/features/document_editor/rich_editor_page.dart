@@ -405,15 +405,6 @@ class _RichEditorPageState extends ConsumerState<RichEditorPage> {
     selectionChanges: _controller,
     insertAtCursor: _insertAtCursor,
   );
-      _controller.replaceText(
-        start,
-        end - start,
-        text,
-        TextSelection.collapsed(offset: start + text.length),
-      );
-      if (mounted) setState(() => _dirty = true);
-    },
-  );
 
   /// Puts [text] at the cursor (replacing a selection), keeping the state
   /// before it in the version history.

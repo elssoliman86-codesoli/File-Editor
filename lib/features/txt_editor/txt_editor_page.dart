@@ -468,14 +468,6 @@ class _TxtEditorPageState extends ConsumerState<TxtEditorPage> {
     selectionChanges: _textController,
     insertAtCursor: _insertAtCursor,
   );
-      _history.push(value);
-      _textController.value = TextEditingValue(
-        text: value.replaceRange(start, end, text),
-        selection: TextSelection.collapsed(offset: start + text.length),
-      );
-      setState(() => _dirty = true);
-    },
-  );
 
   void _setText(String value) {
     _history.push(_textController.text);
