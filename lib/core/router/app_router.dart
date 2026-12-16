@@ -20,8 +20,18 @@ import '../../features/txt_editor/txt_editor_page.dart';
 import '../../l10n/app_localizations.dart';
 import '../providers/app_providers.dart';
 
+/// Android hands the data of a "Open with" intent (`content://...`,
+/// `file://...`) to Flutter as if it were an in-app route. Those links are not
+/// pages: the document itself is delivered through the storage channel, so
+/// the router just stays on the home page instead of showing "Page Not Found".
+String? externalLocationRedirect(Uri location) {
+  if (location.hasScheme || !location.path.startsWith('/')) return '/home';
+  return null;
+}
+
 final appRouter = GoRouter(
   initialLocation: '/home',
+  redirect: (context, state) => externalLocationRedirect(state.uri),
   routes: [
     GoRoute(
       path: '/home',

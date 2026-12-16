@@ -17,7 +17,7 @@ class _FakeClient extends AiClient {
   @override
   Future<String> chat(
     List<AiMessage> messages, {
-    double temperature = 0.2,
+    double? temperature = 0.2,
     int? maxTokens,
   }) async {
     seen.add(messages);

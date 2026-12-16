@@ -46,6 +46,8 @@ dependencies:
   go_router: ^18.1.4
   image: ^4.7.2
   image_picker: ^1.2.4
+  flutter_tts: ^4.2.5
+  speech_to_text: ^7.5.0
   # The Flutter SDK pins the exact intl version through flutter_localizations.
   # `any` is the officially documented way to follow the SDK pin.
   intl: any

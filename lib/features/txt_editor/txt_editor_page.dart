@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:arabic_text/arabic_text.dart';
@@ -10,14 +11,19 @@ import 'package:txt_engine/txt_engine.dart';
 
 import '../../core/providers/app_providers.dart';
 import '../../core/services/document_export_service.dart';
+import '../../core/services/html_export.dart';
 import '../../data/models/document_record.dart';
 import '../../data/models/editor_session.dart';
+import '../../data/repositories/workspace_repository.dart';
 import '../../l10n/app_localizations.dart';
 import '../../shared/widgets/auto_hide_chrome.dart';
 import '../../shared/widgets/markdown_preview.dart';
 import '../../shared/widgets/search_replace_bar.dart';
 import '../ai/ai_edit_adapters.dart';
-import '../ai/ai_edit_flow.dart';
+import '../ai/chat/ai_assistant_panel.dart';
+import '../ai/chat/ai_document_handle.dart';
+import '../documents/version_history_sheet.dart';
+import '../voice/voice_ui.dart';
 
 class TxtEditorPage extends ConsumerStatefulWidget {
   const TxtEditorPage({required this.record, super.key});
@@ -40,6 +46,7 @@ class _TxtEditorPageState extends ConsumerState<TxtEditorPage> {
   Timer? _renameTimer;
   final _stats = ValueNotifier<TextStatistics>(TextStatistics.from(''));
   bool _preview = false;
+  bool _aiOpen = false;
   Object? _loadError;
   String _encoding = 'utf-8';
   String _eol = '\n';
@@ -223,80 +230,85 @@ class _TxtEditorPageState extends ConsumerState<TxtEditorPage> {
                         },
                       ),
                     Expanded(
-                      child: Container(
-                        color: Theme.of(context).brightness == Brightness.dark
-                            ? const Color(0xFF0D1424)
-                            : Colors.white,
-                        child: _preview
-                            ? MarkdownPreview(
-                                data: _textController.text,
-                                rtl: _rtl,
-                              )
-                            : _wrap
-                            ? TextField(
-                                controller: _textController,
-                                focusNode: _focus,
-                                scrollController: _scrollController,
-                                maxLines: null,
-                                expands: true,
-                                textAlignVertical: TextAlignVertical.top,
-                                textDirection: _rtl
-                                    ? TextDirection.rtl
-                                    : TextDirection.ltr,
-                                textAlign: _rtl
-                                    ? TextAlign.right
-                                    : TextAlign.left,
-                                keyboardType: TextInputType.multiline,
-                                style: TextStyle(
-                                  fontFamily: 'NotoNaskhArabic',
-                                  fontSize: 18,
-                                  height: 1.7,
-                                  color: Theme.of(context)
-                                      .colorScheme
-                                      .onSurface,
-                                ),
-                                decoration: InputDecoration(
-                                  contentPadding: const EdgeInsets.all(20),
-                                  border: InputBorder.none,
-                                  filled: false,
-                                  hintText: l10n.t('notes'),
-                                  hintTextDirection: _rtl
+                      child: AiAssistantHost(
+                        open: _aiOpen,
+                        handle: _aiHandle,
+                        onClose: () => setState(() => _aiOpen = false),
+                        child: Container(
+                          color: Theme.of(context).brightness == Brightness.dark
+                              ? const Color(0xFF0D1424)
+                              : Colors.white,
+                          child: _preview
+                              ? MarkdownPreview(
+                                  data: _textController.text,
+                                  rtl: _rtl,
+                                )
+                              : _wrap
+                              ? TextField(
+                                  controller: _textController,
+                                  focusNode: _focus,
+                                  scrollController: _scrollController,
+                                  maxLines: null,
+                                  expands: true,
+                                  textAlignVertical: TextAlignVertical.top,
+                                  textDirection: _rtl
                                       ? TextDirection.rtl
                                       : TextDirection.ltr,
-                                ),
-                              )
-                            : SingleChildScrollView(
-                                scrollDirection: Axis.horizontal,
-                                child: ConstrainedBox(
-                                  constraints: const BoxConstraints(
-                                    minWidth: 1600,
+                                  textAlign: _rtl
+                                      ? TextAlign.right
+                                      : TextAlign.left,
+                                  keyboardType: TextInputType.multiline,
+                                  style: TextStyle(
+                                    fontFamily: 'NotoNaskhArabic',
+                                    fontSize: 18,
+                                    height: 1.7,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurface,
                                   ),
-                                  child: TextField(
-                                    controller: _textController,
-                                    focusNode: _focus,
-                                    scrollController: _scrollController,
-                                    maxLines: null,
-                                    textAlignVertical: TextAlignVertical.top,
-                                    textDirection: _rtl
+                                  decoration: InputDecoration(
+                                    contentPadding: const EdgeInsets.all(20),
+                                    border: InputBorder.none,
+                                    filled: false,
+                                    hintText: l10n.t('notes'),
+                                    hintTextDirection: _rtl
                                         ? TextDirection.rtl
                                         : TextDirection.ltr,
-                                    textAlign: _rtl
-                                        ? TextAlign.right
-                                        : TextAlign.left,
-                                    keyboardType: TextInputType.multiline,
-                                    style: const TextStyle(
-                                      fontFamily: 'NotoNaskhArabic',
-                                      fontSize: 18,
-                                      height: 1.7,
+                                  ),
+                                )
+                              : SingleChildScrollView(
+                                  scrollDirection: Axis.horizontal,
+                                  child: ConstrainedBox(
+                                    constraints: const BoxConstraints(
+                                      minWidth: 1600,
                                     ),
-                                    decoration: const InputDecoration(
-                                      contentPadding: EdgeInsets.all(20),
-                                      border: InputBorder.none,
-                                      filled: false,
+                                    child: TextField(
+                                      controller: _textController,
+                                      focusNode: _focus,
+                                      scrollController: _scrollController,
+                                      maxLines: null,
+                                      textAlignVertical: TextAlignVertical.top,
+                                      textDirection: _rtl
+                                          ? TextDirection.rtl
+                                          : TextDirection.ltr,
+                                      textAlign: _rtl
+                                          ? TextAlign.right
+                                          : TextAlign.left,
+                                      keyboardType: TextInputType.multiline,
+                                      style: const TextStyle(
+                                        fontFamily: 'NotoNaskhArabic',
+                                        fontSize: 18,
+                                        height: 1.7,
+                                      ),
+                                      decoration: const InputDecoration(
+                                        contentPadding: EdgeInsets.all(20),
+                                        border: InputBorder.none,
+                                        filled: false,
+                                      ),
                                     ),
                                   ),
                                 ),
-                              ),
+                        ),
                       ),
                     ),
                     ValueListenableBuilder<TextStatistics>(
@@ -342,9 +354,12 @@ class _TxtEditorPageState extends ConsumerState<TxtEditorPage> {
       ),
       actions: [
         IconButton(
-          tooltip: l10n.t('aiEdit'),
-          onPressed: _aiEdit,
-          icon: const Icon(Icons.auto_fix_high_rounded),
+          key: const ValueKey('ai-assistant-toggle'),
+          tooltip: l10n.t('aiAssistant'),
+          isSelected: _aiOpen,
+          onPressed: () => setState(() => _aiOpen = !_aiOpen),
+          icon: const Icon(Icons.auto_awesome_outlined),
+          selectedIcon: const Icon(Icons.auto_awesome_rounded),
         ),
         if (!_preview) ...[
           IconButton(
@@ -375,8 +390,21 @@ class _TxtEditorPageState extends ConsumerState<TxtEditorPage> {
           onSelected: _menu,
           itemBuilder: (_) => [
             PopupMenuItem(value: 'pdf', child: Text(l10n.t('exportPdf'))),
+            PopupMenuItem(value: 'html', child: Text(l10n.t('exportHtml'))),
+            PopupMenuItem(
+              value: 'speak',
+              child: Text(l10n.t('voiceReadAloud')),
+            ),
+            PopupMenuItem(
+              value: 'dictate',
+              child: Text(l10n.t('voiceDictate')),
+            ),
             PopupMenuItem(value: 'share', child: Text(l10n.t('share'))),
             PopupMenuItem(value: 'print', child: Text(l10n.t('print'))),
+            PopupMenuItem(
+              value: 'history',
+              child: Text(l10n.t('versionHistory')),
+            ),
             PopupMenuItem(
               value: 'rtl',
               child: Text(_rtl ? l10n.t('ltr') : l10n.t('rtl')),
@@ -391,19 +419,57 @@ class _TxtEditorPageState extends ConsumerState<TxtEditorPage> {
     );
   }
 
-  /// "Edit with AI": the model reads the whole file and changes it here.
-  Future<void> _aiEdit() => runAiEdit(
-    context,
-    ref,
-    documentName: _nameController.text,
+  /// How the assistant reaches this file.
+  /// Puts [text] at the cursor (replacing a selection), keeping the state
+  /// before it in the version history.
+  void _insertAtCursor(String text, {String label = 'ai'}) {
+    final value = _textController.text;
+    final selection = _textController.selection;
+    final start = selection.isValid
+        ? selection.start.clamp(0, value.length)
+        : value.length;
+    final end = selection.isValid
+        ? selection.end.clamp(start, value.length)
+        : start;
+    unawaited(
+      ref
+          .read(workspaceProvider)
+          .snapshot(widget.record, text: value, label: label),
+    );
+    _history.push(value);
+    _textController.value = TextEditingValue(
+      text: value.replaceRange(start, end, text),
+      selection: TextSelection.collapsed(offset: start + text.length),
+    );
+    setState(() => _dirty = true);
+  }
+
+  AiDocumentHandle get _aiHandle => AiDocumentHandle(
+    key: widget.record.id,
+    name: _nameController.text,
     plain: true,
-    read: () => textToItems(_textController.text),
+    read: () async => textToItems(_textController.text),
     selection: () {
       final s = _textController.selection;
       return s.isValid ? (s.start, s.end) : (0, 0);
     },
-    write: (items) => _setText(itemsToText(items)),
+    write: (items) {
+      unawaited(
+        ref
+            .read(workspaceProvider)
+            .snapshot(widget.record, text: _textController.text, label: 'ai'),
+      );
+      _setText(itemsToText(items));
+    },
     undo: _undo,
+    selectedText: () {
+      final s = _textController.selection;
+      final text = _textController.text;
+      if (!s.isValid || s.isCollapsed || s.end > text.length) return '';
+      return text.substring(s.start, s.end);
+    },
+    selectionChanges: _textController,
+    insertAtCursor: _insertAtCursor,
   );
 
   void _setText(String value) {
@@ -503,6 +569,45 @@ class _TxtEditorPageState extends ConsumerState<TxtEditorPage> {
               '${_nameController.text.replaceAll(RegExp(r'\.(txt|md)$'), '')}.pdf',
           kind: DocumentKind.pdf,
           bytes: bytes,
+        );
+      } else if (action == 'html') {
+        final html = _isMarkdown
+            ? HtmlExport.fromMarkdown(
+                _nameController.text,
+                _textController.text,
+              )
+            : HtmlExport.fromText(_nameController.text, _textController.text);
+        await exporter.saveAs(
+          name:
+              '${_nameController.text.replaceAll(RegExp(r'\.(txt|md)$'), '')}.html',
+          mimeType: 'text/html',
+          bytes: Uint8List.fromList(utf8.encode(html)),
+        );
+      } else if (action == 'speak') {
+        final sel = _textController.selection;
+        final all = _textController.text;
+        final text = sel.isValid && !sel.isCollapsed && sel.end <= all.length
+            ? all.substring(sel.start, sel.end)
+            : all;
+        await readAloud(context, ref, text);
+      } else if (action == 'dictate') {
+        await showDictationSheet(
+          context,
+          onInsert: (text) => _insertAtCursor(text, label: 'voice'),
+        );
+      } else if (action == 'history') {
+        await showVersionHistorySheet(
+          context,
+          repository: ref.read(workspaceProvider),
+          record: widget.record,
+          currentBytes: () async => WorkspaceRepository.payloadBytes(
+            widget.record,
+            text: _textController.text,
+          ),
+          onRestore: (bytes) async {
+            _setText(utf8.decode(bytes, allowMalformed: true));
+            await _saveRecovery();
+          },
         );
       } else if (action == 'share') {
         await exporter.share(

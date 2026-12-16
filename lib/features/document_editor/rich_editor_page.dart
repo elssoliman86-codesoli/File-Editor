@@ -14,16 +14,21 @@ import 'package:txt_engine/txt_engine.dart';
 
 import '../../core/providers/app_providers.dart';
 import '../../core/services/document_export_service.dart';
+import '../../core/services/html_export.dart';
 import '../../core/settings/settings_controller.dart';
 import '../../data/models/document_record.dart';
 import '../../data/models/editor_session.dart';
+import '../../data/repositories/workspace_repository.dart';
 import '../../l10n/app_localizations.dart';
 import '../../shared/widgets/auto_hide_chrome.dart';
 import '../../shared/widgets/compatibility_banner.dart';
 import '../../shared/widgets/search_replace_bar.dart';
 import '../ai/ai_edit.dart';
 import '../ai/ai_edit_adapters.dart';
-import '../ai/ai_edit_flow.dart';
+import '../ai/chat/ai_assistant_panel.dart';
+import '../ai/chat/ai_document_handle.dart';
+import '../documents/version_history_sheet.dart';
+import '../voice/voice_ui.dart';
 import 'table/table_embed.dart';
 import 'word_ribbon.dart';
 
@@ -48,6 +53,7 @@ class _RichEditorPageState extends ConsumerState<RichEditorPage> {
   final _stats = ValueNotifier<TextStatistics>(TextStatistics.from(''));
   Object? _loadError;
   bool _searchVisible = false;
+  bool _aiOpen = false;
   bool _dirty = false;
   bool _saving = false;
 
@@ -197,58 +203,63 @@ class _RichEditorPageState extends ConsumerState<RichEditorPage> {
                     },
                   ),
                 Expanded(
-                  child: Container(
-                    color: Theme.of(context).brightness == Brightness.dark
-                        ? const Color(0xFF111827)
-                        : const Color(0xFFE9EDF5),
-                    alignment: Alignment.topCenter,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 12,
-                      ),
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 820),
-                        child: Material(
-                          color: Colors.white,
-                          elevation: 4,
-                          shadowColor: Colors.black26,
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 28,
-                            ),
-                            child: QuillEditor(
-                              controller: _controller,
-                              focusNode: _focusNode,
-                              scrollController: _scrollController,
-                              config: QuillEditorConfig(
-                                scrollable: true,
-                                expands: true,
-                                maxContentWidth: 760,
-                                padding: const EdgeInsets.all(28),
-                                placeholder: l10n.t('selectTemplate'),
-                                customStyles: DefaultStyles(
-                                  paragraph: DefaultTextBlockStyle(
-                                    TextStyle(
-                                      fontFamily: 'NotoNaskhArabic',
-                                      fontSize: ref
-                                          .watch(settingsProvider)
-                                          .editorFontSize,
-                                      color: Colors.black87,
-                                      height: 1.7,
+                  child: AiAssistantHost(
+                    open: _aiOpen,
+                    handle: _aiHandle,
+                    onClose: () => setState(() => _aiOpen = false),
+                    child: Container(
+                      color: Theme.of(context).brightness == Brightness.dark
+                          ? const Color(0xFF111827)
+                          : const Color(0xFFE9EDF5),
+                      alignment: Alignment.topCenter,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 12,
+                        ),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 820),
+                          child: Material(
+                            color: Colors.white,
+                            elevation: 4,
+                            shadowColor: Colors.black26,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 28,
+                              ),
+                              child: QuillEditor(
+                                controller: _controller,
+                                focusNode: _focusNode,
+                                scrollController: _scrollController,
+                                config: QuillEditorConfig(
+                                  scrollable: true,
+                                  expands: true,
+                                  maxContentWidth: 760,
+                                  padding: const EdgeInsets.all(28),
+                                  placeholder: l10n.t('selectTemplate'),
+                                  customStyles: DefaultStyles(
+                                    paragraph: DefaultTextBlockStyle(
+                                      TextStyle(
+                                        fontFamily: 'NotoNaskhArabic',
+                                        fontSize: ref
+                                            .watch(settingsProvider)
+                                            .editorFontSize,
+                                        color: Colors.black87,
+                                        height: 1.7,
+                                      ),
+                                      const HorizontalSpacing(0, 0),
+                                      const VerticalSpacing(0, 8),
+                                      const VerticalSpacing(0, 0),
+                                      null,
                                     ),
-                                    const HorizontalSpacing(0, 0),
-                                    const VerticalSpacing(0, 8),
-                                    const VerticalSpacing(0, 0),
-                                    null,
                                   ),
+                                  embedBuilders: const [
+                                    _Base64ImageEmbedBuilder(),
+                                    TableEmbedBuilder(),
+                                    PageBreakEmbedBuilder(),
+                                  ],
                                 ),
-                                embedBuilders: const [
-                                  _Base64ImageEmbedBuilder(),
-                                  TableEmbedBuilder(),
-                                  PageBreakEmbedBuilder(),
-                                ],
                               ),
                             ),
                           ),
@@ -320,9 +331,12 @@ class _RichEditorPageState extends ConsumerState<RichEditorPage> {
       ),
       actions: [
         IconButton(
-          tooltip: l10n.t('aiEdit'),
-          onPressed: _aiEdit,
-          icon: const Icon(Icons.auto_fix_high_rounded),
+          key: const ValueKey('ai-assistant-toggle'),
+          tooltip: l10n.t('aiAssistant'),
+          isSelected: _aiOpen,
+          onPressed: () => setState(() => _aiOpen = !_aiOpen),
+          icon: const Icon(Icons.auto_awesome_outlined),
+          selectedIcon: const Icon(Icons.auto_awesome_rounded),
         ),
         IconButton(
           tooltip: l10n.t('search'),
@@ -348,6 +362,19 @@ class _RichEditorPageState extends ConsumerState<RichEditorPage> {
           itemBuilder: (_) => [
             PopupMenuItem(value: 'pdf', child: Text(l10n.t('exportPdf'))),
             PopupMenuItem(value: 'txt', child: Text(l10n.t('exportTxt'))),
+            PopupMenuItem(value: 'html', child: Text(l10n.t('exportHtml'))),
+            PopupMenuItem(
+              value: 'speak',
+              child: Text(l10n.t('voiceReadAloud')),
+            ),
+            PopupMenuItem(
+              value: 'dictate',
+              child: Text(l10n.t('voiceDictate')),
+            ),
+            PopupMenuItem(
+              value: 'history',
+              child: Text(l10n.t('versionHistory')),
+            ),
             PopupMenuItem(value: 'share', child: Text(l10n.t('share'))),
             PopupMenuItem(value: 'print', child: Text(l10n.t('print'))),
           ],
@@ -356,23 +383,89 @@ class _RichEditorPageState extends ConsumerState<RichEditorPage> {
     );
   }
 
-  /// "Edit with AI": the model reads the whole document and changes it here.
-  Future<void> _aiEdit() => runAiEdit(
-    context,
-    ref,
-    documentName: _nameController.text,
+  /// How the assistant reaches this document.
+  AiDocumentHandle get _aiHandle => AiDocumentHandle(
+    key: widget.record.id,
+    name: _nameController.text,
     plain: false,
-    read: () => quillToItems(_operations),
+    read: () async => quillToItems(_operations),
     selection: () {
       final s = _controller.selection;
       return s.isValid ? (s.start, s.end) : (0, 0);
     },
     write: _applyEditedItems,
     undo: () => _controller.undo(),
+    selectedText: () {
+      final s = _controller.selection;
+      if (!s.isValid || s.isCollapsed) return '';
+      final length = _controller.document.length;
+      if (s.start >= length) return '';
+      return _controller.document.getPlainText(
+        s.start,
+        (s.end > length ? length : s.end) - s.start,
+      );
+    },
+    selectionChanges: _controller,
+    insertAtCursor: _insertAtCursor,
   );
 
+  /// Puts [text] at the cursor (replacing a selection), keeping the state
+  /// before it in the version history.
+  void _insertAtCursor(String text, {String label = 'ai'}) {
+    final selection = _controller.selection;
+    final length = _controller.document.length;
+    final start = selection.isValid
+        ? selection.start.clamp(0, length - 1)
+        : length - 1;
+    final end = selection.isValid
+        ? selection.end.clamp(start, length - 1)
+        : start;
+    unawaited(
+      ref
+          .read(workspaceProvider)
+          .snapshot(widget.record, operations: _operations, label: label),
+    );
+    _controller.replaceText(
+      start,
+      end - start,
+      text,
+      TextSelection.collapsed(offset: start + text.length),
+    );
+    if (mounted) setState(() => _dirty = true);
+  }
+
+  Future<void> _showHistory() {
+    final repository = ref.read(workspaceProvider);
+    return showVersionHistorySheet(
+      context,
+      repository: repository,
+      record: widget.record,
+      currentBytes: () async => WorkspaceRepository.payloadBytes(
+        widget.record,
+        operations: _operations,
+      ),
+      onRestore: (bytes) async {
+        final decoded = jsonDecode(utf8.decode(bytes));
+        if (decoded is! List) return;
+        _replaceOperations([
+          for (final op in decoded) Map<String, dynamic>.from(op as Map),
+        ]);
+        await _saveRecovery();
+      },
+    );
+  }
+
   void _applyEditedItems(List<EditItem> items) {
-    final operations = itemsToQuill(items);
+    // The state before the assistant's change stays in the history.
+    unawaited(
+      ref
+          .read(workspaceProvider)
+          .snapshot(widget.record, operations: _operations, label: 'ai'),
+    );
+    _replaceOperations(itemsToQuill(items));
+  }
+
+  void _replaceOperations(List<Map<String, dynamic>> operations) {
     try {
       // A diff keeps the editor's undo history and leaves the rest alone.
       final diff = _controller.document.toDelta().diff(
@@ -485,6 +578,39 @@ class _RichEditorPageState extends ConsumerState<RichEditorPage> {
           DocumentKind.txt,
           Uint8List.fromList(utf8.encode(text)),
         );
+      } else if (action == 'html') {
+        final html = HtmlExport.fromOperations(
+          _nameController.text,
+          _operations,
+        );
+        final receipt = await exporter.saveAs(
+          name: '${_baseName()}.html',
+          mimeType: 'text/html',
+          bytes: Uint8List.fromList(utf8.encode(html)),
+        );
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                '${context.l10n.t('savedVerified')} · ${receipt.byteCount} bytes',
+              ),
+            ),
+          );
+        }
+      } else if (action == 'speak') {
+        final sel = _controller.selection;
+        final doc = _controller.document;
+        final text = sel.isValid && !sel.isCollapsed
+            ? doc.getPlainText(sel.start, sel.end - sel.start)
+            : doc.toPlainText();
+        await readAloud(context, ref, text);
+      } else if (action == 'dictate') {
+        await showDictationSheet(
+          context,
+          onInsert: (text) => _insertAtCursor(text, label: 'voice'),
+        );
+      } else if (action == 'history') {
+        await _showHistory();
       } else if (action == 'share') {
         final bytes = await _buildDocx();
         await exporter.share(
