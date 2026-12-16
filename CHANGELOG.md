@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixes
+- **Opening a file from another app** (WhatsApp, file managers) no longer shows "Page Not Found / no routes for location content://...": the file link is not treated as an in-app page any more.
+- **PDF viewer**: after hiding/showing the bars (double tap) the page is checked and restored if it was lost from view (a blank background), reloading the viewer at the same page as a last resort.
+
 ### AI assistant and document tools upgrade
 - **In-editor assistant** (Word/DOCX, text/Markdown and PDF viewer): natural chat that answers in Markdown; edits are shown as a proposal (Apply / Reject / Revise) with a before/after view and a checkbox per change; per-document conversation; RTL/LTR.
 - **Selection tools**: explain, translate, rewrite or fix the selected text.
