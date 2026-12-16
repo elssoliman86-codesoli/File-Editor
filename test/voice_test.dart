@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midad/features/ai/strategy/ai_task_detector.dart';
 import 'package:midad/features/voice/voice_services.dart';
@@ -112,7 +113,10 @@ void main() {
     });
 
     test('long text is cut at sentence ends, nothing lost', () {
-      final text = List.generate(40, (i) => 'Sentence number $i is here.').join(' ');
+      final text = List.generate(
+        40,
+        (i) => 'Sentence number $i is here.',
+      ).join(' ');
       final parts = VoiceText.split(text, max: 200);
       expect(parts.length, greaterThan(4));
       for (final p in parts) {
@@ -221,7 +225,8 @@ void main() {
     });
 
     testWidgets('a missing voice is explained', (tester) async {
-      final tts = _Speech()..failWith = const VoiceException('No Arabic voice.');
+      final tts = _Speech()
+        ..failWith = const VoiceException('No Arabic voice.');
       await tester.pumpWidget(
         app(
           Consumer(
@@ -248,11 +253,9 @@ void main() {
       Locale locale = const Locale('en'),
     }) async {
       await tester.pumpWidget(
-        app(
-          DictationSheet(onInsert: inserted.add),
-          [dictationProvider.overrideWithValue(mic)],
-          locale: locale,
-        ),
+        app(DictationSheet(onInsert: inserted.add), [
+          dictationProvider.overrideWithValue(mic),
+        ], locale: locale),
       );
       await tester.pumpAndSettle();
     }

@@ -395,7 +395,10 @@ class _TxtEditorPageState extends ConsumerState<TxtEditorPage> {
               value: 'speak',
               child: Text(l10n.t('voiceReadAloud')),
             ),
-            PopupMenuItem(value: 'dictate', child: Text(l10n.t('voiceDictate'))),
+            PopupMenuItem(
+              value: 'dictate',
+              child: Text(l10n.t('voiceDictate')),
+            ),
             PopupMenuItem(value: 'share', child: Text(l10n.t('share'))),
             PopupMenuItem(value: 'print', child: Text(l10n.t('print'))),
             PopupMenuItem(

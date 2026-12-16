@@ -367,7 +367,10 @@ class _RichEditorPageState extends ConsumerState<RichEditorPage> {
               value: 'speak',
               child: Text(l10n.t('voiceReadAloud')),
             ),
-            PopupMenuItem(value: 'dictate', child: Text(l10n.t('voiceDictate'))),
+            PopupMenuItem(
+              value: 'dictate',
+              child: Text(l10n.t('voiceDictate')),
+            ),
             PopupMenuItem(
               value: 'history',
               child: Text(l10n.t('versionHistory')),

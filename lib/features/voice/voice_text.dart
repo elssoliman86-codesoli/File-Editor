@@ -56,10 +56,12 @@ class VoiceText {
   }
 
   /// The language of [piece]: Arabic if it is mostly Arabic, else English.
-  static AiLanguage languageOf(String piece) => AiTaskDetector.languageOf(piece);
+  static AiLanguage languageOf(String piece) =>
+      AiTaskDetector.languageOf(piece);
 
   /// Locale tags to ask the engine for, most specific first.
-  static List<String> localesFor(AiLanguage language) => language == AiLanguage.ar
+  static List<String> localesFor(AiLanguage language) =>
+      language == AiLanguage.ar
       ? const ['ar-SA', 'ar-EG', 'ar']
       : const ['en-US', 'en-GB', 'en'];
 
@@ -69,7 +71,8 @@ class VoiceText {
     final prefix = language == AiLanguage.ar ? 'ar' : 'en';
     final matches = [
       for (final id in available)
-        if (id.toLowerCase().replaceAll('_', '-').split('-').first == prefix) id,
+        if (id.toLowerCase().replaceAll('_', '-').split('-').first == prefix)
+          id,
     ];
     if (matches.isEmpty) return null;
     final preferred = language == AiLanguage.ar

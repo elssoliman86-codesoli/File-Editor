@@ -11,11 +11,7 @@ import 'voice_text.dart';
 
 /// Reads [text] aloud. A bar with a Stop button stays on screen while it
 /// plays; tapping the menu entry again also stops it.
-Future<void> readAloud(
-  BuildContext context,
-  WidgetRef ref,
-  String text,
-) async {
+Future<void> readAloud(BuildContext context, WidgetRef ref, String text) async {
   final l10n = context.l10n;
   final messenger = ScaffoldMessenger.of(context);
   final tts = ref.read(textToSpeechProvider);
@@ -202,7 +198,9 @@ class _DictationSheetState extends ConsumerState<DictationSheet> {
               controller: _text,
               minLines: 3,
               maxLines: 8,
-              textDirection: looksRtl(_text.text) || (_text.text.isEmpty && _lang == AiLanguage.ar)
+              textDirection:
+                  looksRtl(_text.text) ||
+                      (_text.text.isEmpty && _lang == AiLanguage.ar)
                   ? TextDirection.rtl
                   : TextDirection.ltr,
               onChanged: (_) => setState(() {}),
