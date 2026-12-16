@@ -78,7 +78,7 @@ class DictationSheet extends ConsumerStatefulWidget {
 
 class _DictationSheetState extends ConsumerState<DictationSheet> {
   final _text = TextEditingController();
-  late final Dictation _dictation = ref.read(dictationProvider);
+  late final Dictation _dictation;
   AiLanguage? _language;
   bool _listening = false;
   bool _wanted = false;
@@ -87,6 +87,13 @@ class _DictationSheetState extends ConsumerState<DictationSheet> {
   String? _error;
 
   static const _maxRestarts = 40;
+
+  @override
+  void initState() {
+    super.initState();
+    // Kept in a field: `ref` must not be used while the widget is closing.
+    _dictation = ref.read(dictationProvider);
+  }
 
   @override
   void dispose() {

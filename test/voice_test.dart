@@ -210,7 +210,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('go'));
       await tester.pump();
-      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
       expect(find.text('Reading aloud…'), findsOneWidget);
       expect(tts.speaking.value, isTrue);
       await tester.tap(find.text('Stop'));
