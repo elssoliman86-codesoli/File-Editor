@@ -11,6 +11,7 @@ import 'package:pdfrx/pdfrx.dart';
 
 import '../ai/ai_edit_adapters.dart';
 import '../ai/ai_ocr_flow.dart';
+import '../voice/voice_ui.dart';
 import '../ai/ai_source_text.dart' show AiNoTextException, readDocumentText;
 import '../ai/chat/ai_assistant_panel.dart';
 import '../ai/chat/ai_document_handle.dart';
@@ -672,6 +673,7 @@ class _PdfViewerPageState extends ConsumerState<PdfViewerPage> {
           ),
           PopupMenuItem(value: 'text', child: Text(l10n.t('extractText'))),
           PopupMenuItem(value: 'ocr', child: Text(l10n.t('ocrRead'))),
+          PopupMenuItem(value: 'speak', child: Text(l10n.t('voiceReadAloud'))),
           PopupMenuItem(value: 'night', child: Text(l10n.t('darkMode'))),
           PopupMenuItem(value: 'share', child: Text(l10n.t('share'))),
           PopupMenuItem(value: 'print', child: Text(l10n.t('print'))),
@@ -942,6 +944,13 @@ class _PdfViewerPageState extends ConsumerState<PdfViewerPage> {
     }
     if (action == 'ocr') {
       await _extractText(ocr: true);
+      return;
+    }
+    if (action == 'speak') {
+      var text = await _textLayer();
+      if (text.isEmpty) text = _ocrResult ?? '';
+      if (!mounted) return;
+      await readAloud(context, ref, text);
       return;
     }
     final bytes = await File(widget.record.originalPath).readAsBytes();

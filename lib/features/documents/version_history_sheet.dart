@@ -97,6 +97,7 @@ class _VersionSheetState extends State<_VersionSheet> {
     'opened' => context.l10n.t('versionOpened'),
     'ai' => context.l10n.t('versionAi'),
     'restore' => context.l10n.t('versionRestore'),
+    'voice' => context.l10n.t('versionVoice'),
     _ => '',
   };
 

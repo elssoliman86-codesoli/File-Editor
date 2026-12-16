@@ -23,6 +23,7 @@ import '../ai/ai_edit_adapters.dart';
 import '../ai/chat/ai_assistant_panel.dart';
 import '../ai/chat/ai_document_handle.dart';
 import '../documents/version_history_sheet.dart';
+import '../voice/voice_ui.dart';
 
 class TxtEditorPage extends ConsumerStatefulWidget {
   const TxtEditorPage({required this.record, super.key});
@@ -390,6 +391,11 @@ class _TxtEditorPageState extends ConsumerState<TxtEditorPage> {
           itemBuilder: (_) => [
             PopupMenuItem(value: 'pdf', child: Text(l10n.t('exportPdf'))),
             PopupMenuItem(value: 'html', child: Text(l10n.t('exportHtml'))),
+            PopupMenuItem(
+              value: 'speak',
+              child: Text(l10n.t('voiceReadAloud')),
+            ),
+            PopupMenuItem(value: 'dictate', child: Text(l10n.t('voiceDictate'))),
             PopupMenuItem(value: 'share', child: Text(l10n.t('share'))),
             PopupMenuItem(value: 'print', child: Text(l10n.t('print'))),
             PopupMenuItem(
@@ -411,6 +417,30 @@ class _TxtEditorPageState extends ConsumerState<TxtEditorPage> {
   }
 
   /// How the assistant reaches this file.
+  /// Puts [text] at the cursor (replacing a selection), keeping the state
+  /// before it in the version history.
+  void _insertAtCursor(String text, {String label = 'ai'}) {
+    final value = _textController.text;
+    final selection = _textController.selection;
+    final start = selection.isValid
+        ? selection.start.clamp(0, value.length)
+        : value.length;
+    final end = selection.isValid
+        ? selection.end.clamp(start, value.length)
+        : start;
+    unawaited(
+      ref
+          .read(workspaceProvider)
+          .snapshot(widget.record, text: value, label: label),
+    );
+    _history.push(value);
+    _textController.value = TextEditingValue(
+      text: value.replaceRange(start, end, text),
+      selection: TextSelection.collapsed(offset: start + text.length),
+    );
+    setState(() => _dirty = true);
+  }
+
   AiDocumentHandle get _aiHandle => AiDocumentHandle(
     key: widget.record.id,
     name: _nameController.text,
@@ -436,20 +466,8 @@ class _TxtEditorPageState extends ConsumerState<TxtEditorPage> {
       return text.substring(s.start, s.end);
     },
     selectionChanges: _textController,
-    insertAtCursor: (text) {
-      final value = _textController.text;
-      final selection = _textController.selection;
-      final start = selection.isValid
-          ? selection.start.clamp(0, value.length)
-          : value.length;
-      final end = selection.isValid
-          ? selection.end.clamp(start, value.length)
-          : start;
-      unawaited(
-        ref
-            .read(workspaceProvider)
-            .snapshot(widget.record, text: value, label: 'ai'),
-      );
+    insertAtCursor: _insertAtCursor,
+  );
       _history.push(value);
       _textController.value = TextEditingValue(
         text: value.replaceRange(start, end, text),
@@ -569,6 +587,18 @@ class _TxtEditorPageState extends ConsumerState<TxtEditorPage> {
               '${_nameController.text.replaceAll(RegExp(r'\.(txt|md)$'), '')}.html',
           mimeType: 'text/html',
           bytes: Uint8List.fromList(utf8.encode(html)),
+        );
+      } else if (action == 'speak') {
+        final sel = _textController.selection;
+        final all = _textController.text;
+        final text = sel.isValid && !sel.isCollapsed && sel.end <= all.length
+            ? all.substring(sel.start, sel.end)
+            : all;
+        await readAloud(context, ref, text);
+      } else if (action == 'dictate') {
+        await showDictationSheet(
+          context,
+          onInsert: (text) => _insertAtCursor(text, label: 'voice'),
         );
       } else if (action == 'history') {
         await showVersionHistorySheet(

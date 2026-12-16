@@ -28,6 +28,7 @@ import '../ai/ai_edit_adapters.dart';
 import '../ai/chat/ai_assistant_panel.dart';
 import '../ai/chat/ai_document_handle.dart';
 import '../documents/version_history_sheet.dart';
+import '../voice/voice_ui.dart';
 import 'table/table_embed.dart';
 import 'word_ribbon.dart';
 
@@ -363,6 +364,11 @@ class _RichEditorPageState extends ConsumerState<RichEditorPage> {
             PopupMenuItem(value: 'txt', child: Text(l10n.t('exportTxt'))),
             PopupMenuItem(value: 'html', child: Text(l10n.t('exportHtml'))),
             PopupMenuItem(
+              value: 'speak',
+              child: Text(l10n.t('voiceReadAloud')),
+            ),
+            PopupMenuItem(value: 'dictate', child: Text(l10n.t('voiceDictate'))),
+            PopupMenuItem(
               value: 'history',
               child: Text(l10n.t('versionHistory')),
             ),
@@ -397,20 +403,8 @@ class _RichEditorPageState extends ConsumerState<RichEditorPage> {
       );
     },
     selectionChanges: _controller,
-    insertAtCursor: (text) {
-      final selection = _controller.selection;
-      final length = _controller.document.length;
-      final start = selection.isValid
-          ? selection.start.clamp(0, length - 1)
-          : length - 1;
-      final end = selection.isValid
-          ? selection.end.clamp(start, length - 1)
-          : start;
-      unawaited(
-        ref
-            .read(workspaceProvider)
-            .snapshot(widget.record, operations: _operations, label: 'ai'),
-      );
+    insertAtCursor: _insertAtCursor,
+  );
       _controller.replaceText(
         start,
         end - start,
@@ -420,6 +414,31 @@ class _RichEditorPageState extends ConsumerState<RichEditorPage> {
       if (mounted) setState(() => _dirty = true);
     },
   );
+
+  /// Puts [text] at the cursor (replacing a selection), keeping the state
+  /// before it in the version history.
+  void _insertAtCursor(String text, {String label = 'ai'}) {
+    final selection = _controller.selection;
+    final length = _controller.document.length;
+    final start = selection.isValid
+        ? selection.start.clamp(0, length - 1)
+        : length - 1;
+    final end = selection.isValid
+        ? selection.end.clamp(start, length - 1)
+        : start;
+    unawaited(
+      ref
+          .read(workspaceProvider)
+          .snapshot(widget.record, operations: _operations, label: label),
+    );
+    _controller.replaceText(
+      start,
+      end - start,
+      text,
+      TextSelection.collapsed(offset: start + text.length),
+    );
+    if (mounted) setState(() => _dirty = true);
+  }
 
   Future<void> _showHistory() {
     final repository = ref.read(workspaceProvider);
@@ -584,6 +603,18 @@ class _RichEditorPageState extends ConsumerState<RichEditorPage> {
             ),
           );
         }
+      } else if (action == 'speak') {
+        final sel = _controller.selection;
+        final doc = _controller.document;
+        final text = sel.isValid && !sel.isCollapsed
+            ? doc.getPlainText(sel.start, sel.end - sel.start)
+            : doc.toPlainText();
+        await readAloud(context, ref, text);
+      } else if (action == 'dictate') {
+        await showDictationSheet(
+          context,
+          onInsert: (text) => _insertAtCursor(text, label: 'voice'),
+        );
       } else if (action == 'history') {
         await _showHistory();
       } else if (action == 'share') {
