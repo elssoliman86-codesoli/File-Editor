@@ -862,7 +862,8 @@ class AppLocalizations {
     'aiCmdDelete': 'Delete command',
     'aiReadingPart': 'Reading part',
     'aiTranslateDoc': 'Translate document',
-    'aiTranslateDocText': 'Translate the whole document, keeping its formatting and tables.',
+    'aiTranslateDocText':
+        'Translate the whole document, keeping its formatting and tables.',
     'aiTranslatingPart': 'Translating part',
     'versionHistory': 'Version history',
     'versionHistoryHint': 'Older copies kept on your device; works offline.',

@@ -168,9 +168,7 @@ class AiAssistantController extends ChangeNotifier {
       final service = AiChatService(client);
       final canEdit = detection.intent == AiIntent.edit && h.canEdit;
       reply.intent = canEdit ? AiIntent.edit : AiIntent.ask;
-      if (canEdit &&
-          detection.task == AiTask.translation &&
-          selected.isEmpty) {
+      if (canEdit && detection.task == AiTask.translation && selected.isEmpty) {
         await _translateDocument(
           service,
           client,
@@ -371,24 +369,25 @@ class AiAssistantController extends ChangeNotifier {
     }
     final (name, language) = targetOf(instruction, engine.items);
     reply.translating = true;
-    final plan = await AiDocTranslator(
-      client,
-      temperature: service.temperatures.temperature(
-        AiTask.translation,
-        prefs,
-      ),
-    ).plan(
-      engine.items,
-      target: name,
-      targetLanguage: language,
-      arabicSummary: detection.language == AiLanguage.ar,
-      cancelled: () => run != _run,
-      progress: (done, total) {
-        if (run != _run) return;
-        reply.status = done >= total ? '' : '${done + 1}/$total';
-        _notifyThrottled();
-      },
-    );
+    final plan =
+        await AiDocTranslator(
+          client,
+          temperature: service.temperatures.temperature(
+            AiTask.translation,
+            prefs,
+          ),
+        ).plan(
+          engine.items,
+          target: name,
+          targetLanguage: language,
+          arabicSummary: detection.language == AiLanguage.ar,
+          cancelled: () => run != _run,
+          progress: (done, total) {
+            if (run != _run) return;
+            reply.status = done >= total ? '' : '${done + 1}/$total';
+            _notifyThrottled();
+          },
+        );
     if (run != _run) return;
     reply
       ..translating = false

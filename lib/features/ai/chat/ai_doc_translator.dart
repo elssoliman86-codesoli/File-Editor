@@ -127,7 +127,7 @@ class AiDocTranslator {
         AiMessage(
           'user',
           'For consistent terminology only (do not translate or return '
-          'these), the previous part ended like this:\n$context',
+              'these), the previous part ended like this:\n$context',
         ),
       AiMessage('user', jsonEncode(texts)),
     ], temperature: temperature);

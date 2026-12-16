@@ -555,43 +555,54 @@ void main() {
       return jsonEncode([for (final t in texts) 'EN:$t']);
     }
 
-    test('every paragraph is translated into a proposal that applies', () async {
-      final doc = _Doc('عنوان\nفقرة أولى\n\nفقرة ثانية');
-      final model = _Model()..onChat = echo;
-      final c = controllerFor(doc, model);
-      await c.send('ترجم المستند كاملا إلى الإنجليزية', intent: AiIntent.edit);
-      final reply = c.messages.last;
-      expect(reply.proposal, isNotNull);
-      expect(reply.text, contains('3'));
-      expect(await c.apply(reply), isTrue);
-      expect(doc.text, 'EN:عنوان\nEN:فقرة أولى\n\nEN:فقرة ثانية');
-      // The system prompt names the language it was asked for.
-      expect(model.chatted.single.first.content, contains('English'));
-    });
+    test(
+      'every paragraph is translated into a proposal that applies',
+      () async {
+        final doc = _Doc('عنوان\nفقرة أولى\n\nفقرة ثانية');
+        final model = _Model()..onChat = echo;
+        final c = controllerFor(doc, model);
+        await c.send(
+          'ترجم المستند كاملا إلى الإنجليزية',
+          intent: AiIntent.edit,
+        );
+        final reply = c.messages.last;
+        expect(reply.proposal, isNotNull);
+        expect(reply.text, contains('3'));
+        expect(await c.apply(reply), isTrue);
+        expect(doc.text, 'EN:عنوان\nEN:فقرة أولى\n\nEN:فقرة ثانية');
+        // The system prompt names the language it was asked for.
+        expect(model.chatted.single.first.content, contains('English'));
+      },
+    );
 
-    test('a long document goes in batches, each told how the last ended', () async {
-      final doc = _Doc(
-        [for (var i = 1; i <= 200; i++) 'الفقرة رقم $i من المستند الطويل جدا'].join('\n'),
-      );
-      final model = _Model()..onChat = echo;
-      final c = controllerFor(doc, model);
-      await c.send('ترجم الملف كله', intent: AiIntent.edit);
-      expect(model.chatted.length, greaterThan(1));
-      final second = model.chatted[1];
-      expect(second.length, 3); // system, context, strings
-      expect(second[1].content, contains('EN:'));
-      expect(await c.apply(c.messages.last), isTrue);
-      final lines = doc.text.split('\n');
-      expect(lines.length, 200);
-      expect(lines.first, startsWith('EN:الفقرة رقم 1 '));
-      expect(lines.last, startsWith('EN:الفقرة رقم 200 '));
-    });
+    test(
+      'a long document goes in batches, each told how the last ended',
+      () async {
+        final doc = _Doc(
+          [for (var i = 1; i <= 200; i++) 'الفقرة رقم $i من المستند الطويل جدا']
+              .join('\n'),
+        );
+        final model = _Model()..onChat = echo;
+        final c = controllerFor(doc, model);
+        await c.send('ترجم الملف كله', intent: AiIntent.edit);
+        expect(model.chatted.length, greaterThan(1));
+        final second = model.chatted[1];
+        expect(second.length, 3); // system, context, strings
+        expect(second[1].content, contains('EN:'));
+        expect(await c.apply(c.messages.last), isTrue);
+        final lines = doc.text.split('\n');
+        expect(lines.length, 200);
+        expect(lines.first, startsWith('EN:الفقرة رقم 1 '));
+        expect(lines.last, startsWith('EN:الفقرة رقم 200 '));
+      },
+    );
 
     test('a reply with the wrong count is retried in halves', () async {
       final doc = _Doc('واحد\nاثنان\nثلاثة\nأربعة');
       final model = _Model()
         ..onChat = (messages) async {
-          final texts = (jsonDecode(messages.last.content) as List).cast<String>();
+          final texts = (jsonDecode(messages.last.content) as List)
+              .cast<String>();
           if (texts.length > 2) return jsonEncode(['only one']);
           return jsonEncode([for (final t in texts) 'EN:$t']);
         };
@@ -603,7 +614,8 @@ void main() {
 
     test('stopping halfway keeps the document as it was', () async {
       final doc = _Doc(
-        [for (var i = 1; i <= 200; i++) 'الفقرة رقم $i من المستند الطويل جدا'].join('\n'),
+        [for (var i = 1; i <= 200; i++) 'الفقرة رقم $i من المستند الطويل جدا']
+            .join('\n'),
       );
       late AiAssistantController c;
       final model = _Model();
@@ -621,8 +633,14 @@ void main() {
     test('the target follows the message, else the other language', () {
       final arabic = textToItems('مرحبا بكم');
       final english = textToItems('Hello and welcome');
-      expect(AiAssistantController.targetOf('translate it to Arabic', english).$1, 'Arabic');
-      expect(AiAssistantController.targetOf('ترجم إلى الانجليزية', arabic).$1, 'English');
+      expect(
+        AiAssistantController.targetOf('translate it to Arabic', english).$1,
+        'Arabic',
+      );
+      expect(
+        AiAssistantController.targetOf('ترجم إلى الانجليزية', arabic).$1,
+        'English',
+      );
       expect(AiAssistantController.targetOf('translate', arabic).$1, 'English');
       expect(AiAssistantController.targetOf('translate', english).$1, 'Arabic');
     });
@@ -630,8 +648,14 @@ void main() {
     test('segments skip numbers, formulas and images; cells are kept', () {
       final table = TableData(
         rows: [
-          [const TableCellData(text: 'الاسم'), const TableCellData(text: '120')],
-          [const TableCellData(text: 'محمد'), const TableCellData(text: '=B1*2')],
+          [
+            const TableCellData(text: 'الاسم'),
+            const TableCellData(text: '120'),
+          ],
+          [
+            const TableCellData(text: 'محمد'),
+            const TableCellData(text: '=B1*2'),
+          ],
         ],
       );
       final items = [
@@ -655,27 +679,33 @@ void main() {
       expect(AiDocTranslator.parse('[1,2]'), isNull);
     });
 
-    test('table cells become set_cells and direction follows the language', () async {
-      final table = TableData(
-        rows: [
-          [const TableCellData(text: 'Name'), const TableCellData(text: 'Price')],
-        ],
-      );
-      final items = [EditItem.line('Hello')..id = 1, EditItem.table(table)..id = 2];
-      final plan = await AiDocTranslator(_Model()..onChat = echo).plan(
-        items,
-        target: 'Arabic',
-        targetLanguage: AiLanguage.ar,
-      );
-      expect(plan.ops.first, {
-        'op': 'replace',
-        'id': 1,
-        'text': 'EN:Hello',
-        'direction': 'rtl',
-      });
-      expect(plan.ops.last['op'], 'set_cells');
-      expect((plan.ops.last['cells'] as List).length, 2);
-    });
+    test(
+      'table cells become set_cells and direction follows the language',
+      () async {
+        final table = TableData(
+          rows: [
+            [
+              const TableCellData(text: 'Name'),
+              const TableCellData(text: 'Price'),
+            ],
+          ],
+        );
+        final items = [
+          EditItem.line('Hello')..id = 1,
+          EditItem.table(table)..id = 2,
+        ];
+        final plan = await AiDocTranslator(_Model()..onChat = echo)
+            .plan(items, target: 'Arabic', targetLanguage: AiLanguage.ar);
+        expect(plan.ops.first, {
+          'op': 'replace',
+          'id': 1,
+          'text': 'EN:Hello',
+          'direction': 'rtl',
+        });
+        expect(plan.ops.last['op'], 'set_cells');
+        expect((plan.ops.last['cells'] as List).length, 2);
+      },
+    );
 
     test('a paragraph set to rtl is written with rtl attributes', () {
       final items = quillToItems([
