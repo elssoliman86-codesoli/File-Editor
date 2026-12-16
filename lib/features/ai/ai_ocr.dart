@@ -25,9 +25,11 @@ Rules:
   Future<String> read(
     List<Uint8List> pages, {
     void Function(int done, int total)? onProgress,
+    bool Function()? cancelled,
   }) async {
     final out = StringBuffer();
     for (var start = 0; start < pages.length; start += pagesPerCall) {
+      if (cancelled?.call() ?? false) break;
       final end = start + pagesPerCall > pages.length
           ? pages.length
           : start + pagesPerCall;

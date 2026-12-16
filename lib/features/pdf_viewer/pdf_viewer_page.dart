@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -9,7 +10,9 @@ import 'package:go_router/go_router.dart';
 import 'package:pdfrx/pdfrx.dart';
 
 import '../ai/ai_edit_adapters.dart';
-import '../ai/ai_source_text.dart' show readDocumentText;
+import '../ai/ai_ocr_flow.dart';
+import '../ai/ai_source_text.dart'
+    show AiNoTextException, readDocumentText;
 import '../ai/chat/ai_assistant_panel.dart';
 import '../ai/chat/ai_document_handle.dart';
 import '../../core/providers/app_providers.dart';
@@ -17,6 +20,7 @@ import '../../core/services/document_export_service.dart';
 import '../../data/models/document_record.dart';
 import '../../l10n/app_localizations.dart';
 import '../../shared/widgets/auto_hide_chrome.dart';
+import '../../shared/widgets/markdown_preview.dart' show looksRtl;
 import '../pdf_editor/pdf_edit_toolbar.dart';
 import '../pdf_editor/pdf_flatten_service.dart';
 import '../pdf_editor/pdf_marks.dart';
@@ -40,6 +44,7 @@ class PdfViewerPage extends ConsumerStatefulWidget {
 
 class _PdfViewerPageState extends ConsumerState<PdfViewerPage> {
   bool _aiOpen = false;
+  String? _ocrResult;
   Future<String>? _aiText;
   final _controller = PdfViewerController();
   final _searchController = TextEditingController();
@@ -563,10 +568,33 @@ class _PdfViewerPageState extends ConsumerState<PdfViewerPage> {
     key: widget.record.id,
     name: widget.record.name,
     plain: true,
-    read: () async =>
-        textToItems(await (_aiText ??= readDocumentText(widget.record))),
+    read: () async {
+      try {
+        return textToItems(await (_aiText ??= _readForAssistant()));
+      } on Object {
+        _aiText = null; // declined or failed: ask again next time
+        rethrow;
+      }
+    },
     selection: () => (0, 0),
   );
+
+  /// The text the assistant works on: the text layer, or (after asking) the
+  /// pages read as pictures when the file is a scan.
+  Future<String> _readForAssistant() async {
+    try {
+      return await readDocumentText(widget.record);
+    } on AiNoTextException {
+      if (!mounted) rethrow;
+      final read = _ocrResult ??= await runOcrWithConsent(
+        context,
+        ref,
+        widget.record,
+      );
+      if (read == null) rethrow;
+      return read;
+    }
+  }
 
   Widget _pdfStack(AppLocalizations l10n) => Stack(
     children: [
@@ -644,6 +672,7 @@ class _PdfViewerPageState extends ConsumerState<PdfViewerPage> {
             child: Text(l10n.t('pageThumbnails')),
           ),
           PopupMenuItem(value: 'text', child: Text(l10n.t('extractText'))),
+          PopupMenuItem(value: 'ocr', child: Text(l10n.t('ocrRead'))),
           PopupMenuItem(value: 'night', child: Text(l10n.t('darkMode'))),
           PopupMenuItem(value: 'share', child: Text(l10n.t('share'))),
           PopupMenuItem(value: 'print', child: Text(l10n.t('print'))),
@@ -912,6 +941,10 @@ class _PdfViewerPageState extends ConsumerState<PdfViewerPage> {
       await _extractText();
       return;
     }
+    if (action == 'ocr') {
+      await _extractText(ocr: true);
+      return;
+    }
     final bytes = await File(widget.record.originalPath).readAsBytes();
     final exporter = DocumentExportService(ref.read(storageChannelProvider));
     if (action == 'share')
@@ -996,71 +1029,97 @@ class _PdfViewerPageState extends ConsumerState<PdfViewerPage> {
     );
   }
 
-  Future<void> _extractText() async {
+  /// The text of the PDF's own text layer, with page markers; empty when the
+  /// file has none (a scan).
+  Future<String> _textLayer() async {
     final document = await PdfDocument.openFile(
       widget.record.originalPath,
       passwordProvider: _askPassword,
     );
     try {
       final output = StringBuffer();
+      var any = false;
       for (final page in document.pages) {
         final text = await page.loadText();
+        final full = text?.fullText ?? '';
+        if (full.trim().isNotEmpty) any = true;
         output
-          ..writeln('--- ${context.l10n.t('page')} ${page.pageNumber} ---')
-          ..writeln(text?.fullText ?? '');
+          ..writeln('--- ${page.pageNumber} ---')
+          ..writeln(full);
       }
-      if (!mounted) return;
-      await showModalBottomSheet<void>(
-        context: context,
-        isScrollControlled: true,
-        builder: (context) => Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            children: [
-              Expanded(
-                child: SingleChildScrollView(
-                  child: SelectableText(output.toString()),
-                ),
-              ),
-              Row(
-                children: [
-                  Expanded(
-                    child: FilledButton.icon(
-                      onPressed: () => Clipboard.setData(
-                        ClipboardData(text: output.toString()),
-                      ),
-                      icon: const Icon(Icons.copy_rounded),
-                      label: Text(context.l10n.t('share')),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () async {
-                        final bytes = Uint8List.fromList(
-                          output.toString().codeUnits,
-                        );
-                        await DocumentExportService(
-                          ref.read(storageChannelProvider),
-                        ).save(
-                          name: '${widget.record.name}.txt',
-                          kind: DocumentKind.txt,
-                          bytes: bytes,
-                        );
-                      },
-                      child: Text(context.l10n.t('exportTxt')),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      );
+      return any ? output.toString() : '';
     } finally {
       await document.dispose();
     }
   }
+
+  /// Shows the text of the file. A scan has no text layer, so (after asking)
+  /// its pages are read by the user's vision model; [ocr] forces that even
+  /// when there is a text layer.
+  Future<void> _extractText({bool ocr = false}) async {
+    var output = ocr ? '' : await _textLayer();
+    if (output.isEmpty) {
+      if (!mounted) return;
+      final read = _ocrResult ??= await runOcrWithConsent(
+        context,
+        ref,
+        widget.record,
+      );
+      if (read == null || !mounted) return;
+      output = read;
+    }
+    if (!mounted) return;
+    await _showTextSheet(output);
+  }
+
+  Future<void> _showTextSheet(String output) => showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    builder: (context) => Padding(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        children: [
+          Expanded(
+            child: SingleChildScrollView(
+              child: SelectableText(
+                output,
+                textDirection: looksRtl(output)
+                    ? TextDirection.rtl
+                    : TextDirection.ltr,
+              ),
+            ),
+          ),
+          Row(
+            children: [
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: () =>
+                      Clipboard.setData(ClipboardData(text: output)),
+                  icon: const Icon(Icons.copy_rounded),
+                  label: Text(context.l10n.t('share')),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: () async {
+                    await DocumentExportService(
+                      ref.read(storageChannelProvider),
+                    ).save(
+                      name: '${widget.record.name}.txt',
+                      kind: DocumentKind.txt,
+                      bytes: Uint8List.fromList(utf8.encode(output)),
+                    );
+                  },
+                  child: Text(context.l10n.t('exportTxt')),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    ),
+  );
 
   static const _invert = ColorFilter.matrix([
     -1,
