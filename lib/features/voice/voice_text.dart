@@ -14,45 +14,39 @@ class VoiceText {
   /// sentence or line where possible. Empty pieces are dropped.
   static List<String> split(String text, {int max = maxChunk}) {
     final out = <String>[];
-    var current = StringBuffer();
+    final buffer = StringBuffer();
     void flush() {
-      final piece = current.toString().trim();
+      final piece = buffer.toString().trim();
       if (piece.isNotEmpty) out.add(piece);
-      current = StringBuffer();
+      buffer.clear();
+    }
+
+    void add(String sentence) {
+      if (buffer.length + sentence.length > max) flush();
+      if (sentence.length <= max) {
+        buffer.write(sentence);
+        return;
+      }
+      // A sentence longer than the limit is cut at spaces.
+      var rest = sentence;
+      while (rest.length > max) {
+        var cut = rest.lastIndexOf(' ', max);
+        if (cut <= 0) cut = max;
+        buffer.write(rest.substring(0, cut));
+        flush();
+        rest = rest.substring(cut);
+      }
+      buffer.write(rest);
     }
 
     var start = 0;
     for (final m in _sentenceEnd.allMatches(text)) {
-      final sentence = text.substring(start, m.end);
+      add(text.substring(start, m.end));
       start = m.end;
-      _add(sentence, current, max, flush);
     }
-    if (start < text.length) _add(text.substring(start), current, max, flush);
+    if (start < text.length) add(text.substring(start));
     flush();
     return out;
-  }
-
-  static void _add(
-    String sentence,
-    StringBuffer current,
-    int max,
-    void Function() flush,
-  ) {
-    if (current.length + sentence.length > max) flush();
-    if (sentence.length <= max) {
-      current.write(sentence);
-      return;
-    }
-    // A sentence longer than the limit is cut at spaces.
-    var rest = sentence;
-    while (rest.length > max) {
-      var cut = rest.lastIndexOf(' ', max);
-      if (cut <= 0) cut = max;
-      current.write(rest.substring(0, cut));
-      flush();
-      rest = rest.substring(cut);
-    }
-    current.write(rest);
   }
 
   /// The language of [piece]: Arabic if it is mostly Arabic, else English.
