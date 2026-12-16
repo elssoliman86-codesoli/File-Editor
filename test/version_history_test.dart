@@ -164,12 +164,12 @@ void main() {
         'header': true,
         'rows': [
           [
-            {'text': 'Item', 'bold': true},
-            {'text': 'Price'},
+            {'t': 'Item', 'b': true},
+            {'t': 'Price'},
           ],
           [
-            {'text': 'Pen'},
-            {'text': '3'},
+            {'t': 'Pen'},
+            {'t': '3'},
           ],
         ],
       });
