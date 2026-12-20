@@ -61,6 +61,7 @@ class _AiAssistantHostState extends ConsumerState<AiAssistantHost> {
       builder: (context, box) {
         if (box.maxWidth >= sideBreakpoint) {
           return Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Expanded(child: widget.child),
               if (widget.open)
@@ -84,6 +85,7 @@ class _AiAssistantHostState extends ConsumerState<AiAssistantHost> {
             ? (box.maxHeight * (_expanded ? .88 : .5)).clamp(230.0, 620.0)
             : 0.0;
         return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Expanded(child: widget.child),
             AnimatedContainer(

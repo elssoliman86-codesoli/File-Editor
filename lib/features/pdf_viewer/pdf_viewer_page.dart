@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -61,10 +59,7 @@ class _PdfViewerPageState extends ConsumerState<PdfViewerPage> {
 
   bool _searchVisible = false;
   bool _night = false;
-  // Only the app bar and page bar hide. Android's own bars are left alone:
-  // switching immersive mode resized the window and could leave the viewer
-  // showing nothing but its background.
-  final _chrome = ChromeController();
+  final _chrome = ChromeController(immersive: true);
   bool _editing = false;
   bool _saving = false;
   bool _hasMarks = false;
@@ -93,58 +88,6 @@ class _PdfViewerPageState extends ConsumerState<PdfViewerPage> {
     } else {
       _chrome.show();
     }
-    // EXPERIMENT: guard disabled to see whether the test reproduces the bug.
-    // _chrome.addListener(_onChromeChanged);
-  }
-
-  Timer? _settle;
-
-  /// Safety net: after the bars hide or show, make sure the page is still
-  /// inside the view; a lost position shows only the empty background.
-  void _onChromeChanged() {
-    _settle?.cancel();
-    _settle = Timer(const Duration(milliseconds: 350), _keepPageInView);
-  }
-
-  /// [again] is the last chance: if the first repair did not bring the page
-  /// back, the viewer is reloaded at the same page.
-  void _keepPageInView([bool again = false]) {
-    if (!mounted) return;
-    if (!_controller.isReady) {
-      if (again) _reloadViewer();
-      return;
-    }
-    try {
-      final view = _controller.visibleRect;
-      final doc = Offset.zero & _controller.documentSize;
-      final zoom = _controller.currentZoom;
-      final lost =
-          !zoom.isFinite ||
-          zoom <= 0 ||
-          !view.isFinite ||
-          view.isEmpty ||
-          !view.overlaps(doc);
-      if (!lost) return;
-      if (again) {
-        _reloadViewer();
-        return;
-      }
-      _controller.invalidate();
-      _controller.goToPage(
-        pageNumber: _pageNumber.value,
-        duration: Duration.zero,
-      );
-      _settle = Timer(const Duration(milliseconds: 600), () {
-        _keepPageInView(true);
-      });
-    } on Object {
-      // The viewer is being rebuilt; nothing to fix.
-    }
-  }
-
-  void _reloadViewer() {
-    _pendingPage = _pageNumber.value;
-    setState(() => _revision++);
   }
 
   void _onSearch() {
@@ -163,8 +106,6 @@ class _PdfViewerPageState extends ConsumerState<PdfViewerPage> {
 
   @override
   void dispose() {
-    _settle?.cancel();
-    _chrome.removeListener(_onChromeChanged);
     _searcher
       ..removeListener(_onSearch)
       ..dispose();
@@ -655,7 +596,11 @@ class _PdfViewerPageState extends ConsumerState<PdfViewerPage> {
     }
   }
 
+  // StackFit.expand: a non-positioned child (the empty placeholder shown while
+  // the bars are hidden) must not shrink the whole stack, and the viewer with
+  // it, to zero width.
   Widget _pdfStack(AppLocalizations l10n) => Stack(
+    fit: StackFit.expand,
     children: [
       Positioned.fill(
         child: PdfViewer.file(
