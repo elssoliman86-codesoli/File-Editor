@@ -93,7 +93,8 @@ class _PdfViewerPageState extends ConsumerState<PdfViewerPage> {
     } else {
       _chrome.show();
     }
-    _chrome.addListener(_onChromeChanged);
+    // EXPERIMENT: guard disabled to see whether the test reproduces the bug.
+    // _chrome.addListener(_onChromeChanged);
   }
 
   Timer? _settle;
