@@ -161,7 +161,7 @@ jobs:
           arch: x86_64
           target: default
           disable-animations: true
-          script: flutter test integration_test/pdf_writer_test.dart integration_test/pdf_reading_mode_test.dart
+          script: flutter test integration_test/pdf_writer_test.dart integration_test/pdf_diag_test.dart integration_test/pdf_reading_mode_test.dart
 
   publish-release:
     if: startsWith(github.ref, 'refs/tags/v') && github.event_name == 'push'
