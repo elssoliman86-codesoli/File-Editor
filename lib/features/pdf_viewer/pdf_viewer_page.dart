@@ -61,7 +61,10 @@ class _PdfViewerPageState extends ConsumerState<PdfViewerPage> {
 
   bool _searchVisible = false;
   bool _night = false;
-  final _chrome = ChromeController(immersive: true);
+  // Only the app bar and page bar hide. Android's own bars are left alone:
+  // switching immersive mode resized the window and could leave the viewer
+  // showing nothing but its background.
+  final _chrome = ChromeController();
   bool _editing = false;
   bool _saving = false;
   bool _hasMarks = false;
@@ -95,9 +98,8 @@ class _PdfViewerPageState extends ConsumerState<PdfViewerPage> {
 
   Timer? _settle;
 
-  /// Hiding or showing the bars also switches Android's immersive mode, which
-  /// resizes the window. After it settles, make sure the page is still inside
-  /// the view: a lost position shows only the empty background.
+  /// Safety net: after the bars hide or show, make sure the page is still
+  /// inside the view; a lost position shows only the empty background.
   void _onChromeChanged() {
     _settle?.cancel();
     _settle = Timer(const Duration(milliseconds: 350), _keepPageInView);
