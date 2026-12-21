@@ -3,12 +3,20 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/models/document_record.dart';
 import '../../data/platform/storage_channel.dart';
 import '../../data/repositories/workspace_repository.dart';
+import '../services/document_saver.dart';
 
 final workspaceProvider = Provider<WorkspaceRepository>(
   (ref) => WorkspaceRepository(),
 );
 final storageChannelProvider = Provider<StorageChannel>(
   (ref) => const StorageChannel(),
+);
+
+final documentSaverProvider = Provider<DocumentSaver>(
+  (ref) => DocumentSaver(
+    ref.watch(storageChannelProvider),
+    ref.watch(workspaceProvider),
+  ),
 );
 
 final documentsProvider =

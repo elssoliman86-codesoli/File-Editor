@@ -43,6 +43,10 @@ class EditItem {
   final EditKind kind;
   String text;
   String style;
+
+  /// `rtl` or `ltr` when an operation set the direction of the paragraph
+  /// (translation into another script); null leaves it as it is.
+  String? direction;
   TableData? table;
   final String label;
 
@@ -78,8 +82,11 @@ class AiEditResult {
     required this.summary,
     required this.applied,
     required this.skipped,
+    required this.plan,
   });
 
+  /// The plan that produced this result (it can be applied again later).
+  final AiEditPlan plan;
   final List<EditItem> items;
   final String summary;
   final int applied;
@@ -270,6 +277,7 @@ class AiEditEngine {
       summary: plan.summary,
       applied: applied,
       skipped: skipped,
+      plan: plan,
     );
   }
 
@@ -320,6 +328,10 @@ class AiEditEngine {
         item.text = lines.first;
         item.changed = true;
         if (op['style'] != null) item.style = _style(op['style'], item.style);
+        final direction = op['direction'];
+        if (direction == 'rtl' || direction == 'ltr') {
+          item.direction = direction as String;
+        }
         _insertLines(item, lines.skip(1).toList(), item.style);
         return null;
       case 'insert_after':
@@ -335,6 +347,30 @@ class AiEditEngine {
               ..added = true,
         ];
         items.insertAll(at + 1, added);
+        return null;
+      case 'insert_lines':
+        // Several paragraphs, each with its own style (used by the
+        // "insert answer" button; models use insert_after).
+        final raw = op['lines'];
+        if (raw is! List || raw.isEmpty) return 'no lines';
+        final at = op['id'] == null
+            ? items.length - 1
+            : (_int(op['id'], 0) == 0
+                  ? -1
+                  : items.indexWhere((i) => i.id == _int(op['id'])));
+        if (op['id'] != null && _int(op['id'], 0) != 0 && at < 0) {
+          return 'item ${op['id']} does not exist';
+        }
+        items.insertAll(at + 1, [
+          for (final line in raw)
+            if (line is Map)
+              EditItem.line(
+                  '${line['text'] ?? ''}',
+                  style: _style(line['style']),
+                )
+                ..changed = true
+                ..added = true,
+        ]);
         return null;
       case 'delete':
         final ids = op['ids'] is List

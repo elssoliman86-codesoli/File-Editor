@@ -16,6 +16,7 @@ import '../local/atomic_file_store.dart';
 import '../local/document_database.dart';
 import '../models/document_record.dart';
 import '../models/editor_session.dart';
+import 'version_history.dart';
 
 class WorkspaceRepository {
   WorkspaceRepository({DocumentDatabase? database, AtomicFileStore? files})
@@ -34,6 +35,42 @@ class WorkspaceRepository {
     _workspace = await Directory(p.join(root.path, 'workspace'))
         .create(recursive: true);
     return _workspace!;
+  }
+
+  /// The older versions kept for [record], inside its own folder (so they are
+  /// removed with it).
+  VersionHistory historyFor(DocumentRecord record) => VersionHistory(
+    Directory(p.join(File(record.payloadPath).parent.path, 'history')),
+  );
+
+  /// What is stored for a document: the editor operations as JSON for Word
+  /// files, the text for the others.
+  static List<int> payloadBytes(
+    DocumentRecord record, {
+    String? text,
+    List<Map<String, dynamic>>? operations,
+  }) => record.kind == DocumentKind.docx
+      ? utf8.encode(jsonEncode(operations ?? const []))
+      : utf8.encode(text ?? '');
+
+  /// Keeps the current state as a version now (before an AI change, before a
+  /// restore). Failing to keep a version never blocks the caller.
+  Future<void> snapshot(
+    DocumentRecord record, {
+    String? text,
+    List<Map<String, dynamic>>? operations,
+    String label = '',
+  }) async {
+    try {
+      await historyFor(record).record(
+        record.id,
+        payloadBytes(record, text: text, operations: operations),
+        label: label,
+        force: true,
+      );
+    } on Object {
+      // History is a convenience.
+    }
   }
 
   Future<List<DocumentRecord>> list() async {
@@ -246,6 +283,7 @@ class WorkspaceRepository {
         );
       }
       await touch(record);
+      await snapshot(record, operations: ops, label: 'opened');
       return EditorSession(
         record: record,
         text: '',
@@ -255,6 +293,7 @@ class WorkspaceRepository {
     }
     final text = await File(record.payloadPath).readAsString();
     await touch(record);
+    await snapshot(record, text: text, label: 'opened');
     return EditorSession(record: record, text: text, operations: const []);
   }
 
@@ -265,10 +304,13 @@ class WorkspaceRepository {
     String? encoding,
     String? eol,
   }) async {
-    final bytes = record.kind == DocumentKind.docx
-        ? utf8.encode(jsonEncode(operations ?? const []))
-        : utf8.encode(text ?? '');
+    final bytes = payloadBytes(record, text: text, operations: operations);
     await _files.write(File(record.payloadPath), bytes, verify: false);
+    try {
+      await historyFor(record).record(record.id, bytes);
+    } on Object {
+      // History is a convenience.
+    }
     await _upsert(
       record.copyWith(
         updatedAt: DateTime.now().millisecondsSinceEpoch,
@@ -314,6 +356,14 @@ class WorkspaceRepository {
         lastSavedHash: sha256.convert(bytes).toString(),
       ),
     );
+  }
+
+  /// Remembers where the document is saved so the next Save writes into the
+  /// same file instead of creating another copy.
+  Future<void> setSourceUri(String id, String uri) async {
+    final current = await byId(id);
+    if (current == null) return;
+    await _upsert(current.copyWith(sourceUri: uri));
   }
 
   Future<void> touch(DocumentRecord record) => _upsert(

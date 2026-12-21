@@ -196,7 +196,7 @@ class AiClient {
   /// with a smaller one before anything has been shown.
   Stream<String> streamChat(
     List<AiMessage> messages, {
-    double temperature = 0.3,
+    double? temperature = 0.3,
     int? maxTokens,
   }) async* {
     var cap = maxTokens;
@@ -241,7 +241,7 @@ class AiClient {
 
   Stream<String> _streamOnce(
     List<AiMessage> messages,
-    double temperature,
+    double? temperature,
     int? maxTokens,
   ) async* {
     lastFinishReason = null;
@@ -255,7 +255,7 @@ class AiClient {
           jsonEncode({
             'model': config.model.trim(),
             'messages': [for (final m in messages) m.toJson()],
-            'temperature': temperature,
+            if (temperature != null) 'temperature': temperature,
             'stream': true,
             if (maxTokens != null) 'max_tokens': maxTokens,
           }),
@@ -311,7 +311,7 @@ class AiClient {
   /// Whole answer in one string.
   Future<String> chat(
     List<AiMessage> messages, {
-    double temperature = 0.2,
+    double? temperature = 0.2,
     int? maxTokens,
   }) async {
     final out = StringBuffer();

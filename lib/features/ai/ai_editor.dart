@@ -8,7 +8,7 @@ class AiEditor {
 
   final AiClient client;
 
-  static String systemPrompt({required bool plain}) =>
+  static String systemPrompt({required bool plain, String style = ''}) =>
       '''
 You edit a document that is open in the user's editor, IN PLACE. You receive the document as a numbered outline and the user's instruction (it may contain pasted data such as a list of names). You do NOT rewrite the document. You answer with ONE JSON object and nothing else:
 
@@ -41,20 +41,21 @@ Rules:
 - "this", "here" or "selected" means the items listed under SELECTION, when there are any.
 - If the instruction is a question, or cannot be done with these operations, answer {"summary":"<short explanation or answer>","ops":[]}.
 - Output the JSON object only: no markdown fences, no commentary.
-${plain ? '- This is a plain text file: every item is one line. Write markdown syntax yourself when the file is markdown (# for headings, - for bullets, | for tables).\n' : ''}''';
+${plain ? '- This is a plain text file: every item is one line. Write markdown syntax yourself when the file is markdown (# for headings, - for bullets, | for tables).\n' : ''}${style.isEmpty ? '' : '\n$style\n'}''';
 
   static String userPrompt({
     required String instruction,
     required String outline,
     required String documentName,
     List<int> selection = const [],
+    String conversation = '',
   }) =>
       '''
 DOCUMENT: $documentName
 ${selection.isEmpty ? '' : 'SELECTION: the user selected item(s) ${selection.length == 1 ? '[${selection.first}]' : '[${selection.first}] to [${selection.last}]'}\n'}
 OUTLINE:
 $outline
-
+${conversation.isEmpty ? '' : '\nEARLIER IN THIS CONVERSATION (earlier proposals were NOT applied; the outline above is the current document, so answer relative to it; if the user is revising a proposal, produce a fresh complete set of operations):\n$conversation\n'}
 INSTRUCTION:
 $instruction''';
 
@@ -65,9 +66,12 @@ $instruction''';
     required String documentName,
     required bool plain,
     List<int> selection = const [],
+    String style = '',
+    String conversation = '',
+    double? temperature = 0.1,
   }) async {
     final messages = [
-      AiMessage('system', systemPrompt(plain: plain)),
+      AiMessage('system', systemPrompt(plain: plain, style: style)),
       AiMessage(
         'user',
         userPrompt(
@@ -75,6 +79,7 @@ $instruction''';
           outline: engine.outline(),
           documentName: documentName,
           selection: selection,
+          conversation: conversation,
         ),
       ),
     ];
@@ -92,7 +97,7 @@ $instruction''';
                       'Answer again with the JSON object only.',
                 ),
               ],
-        temperature: 0.1,
+        temperature: temperature,
       );
       try {
         plan = AiEditPlan.parse(answer);

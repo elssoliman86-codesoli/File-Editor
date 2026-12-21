@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../ai/preferences/ai_preferences_sheet.dart';
 import '../../core/settings/app_settings.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/settings/settings_controller.dart';
@@ -128,9 +129,9 @@ class SettingsPage extends ConsumerWidget {
                   title: Text(l10n.t('fontSize')),
                   subtitle: Slider(
                     value: settings.editorFontSize,
-                    min: 14,
-                    max: 30,
-                    divisions: 16,
+                    min: 12,
+                    max: 40,
+                    divisions: 28,
                     label: settings.editorFontSize.round().toString(),
                     onChanged: (v) =>
                         update(settings.copyWith(editorFontSize: v)),
@@ -167,13 +168,25 @@ class SettingsPage extends ConsumerWidget {
           const SizedBox(height: 20),
           _section(context, l10n.t('aiSettings')),
           Card(
-            child: ListTile(
-              key: const ValueKey('settings-ai'),
-              leading: const Icon(Icons.auto_awesome_rounded),
-              title: Text(l10n.t('aiGenerator')),
-              subtitle: Text(l10n.t('aiSettingsSub')),
-              trailing: const Icon(Icons.chevron_right_rounded),
-              onTap: () => context.push('/ai-settings'),
+            child: Column(
+              children: [
+                ListTile(
+                  key: const ValueKey('settings-ai'),
+                  leading: const Icon(Icons.auto_awesome_rounded),
+                  title: Text(l10n.t('aiGenerator')),
+                  subtitle: Text(l10n.t('aiSettingsSub')),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => context.push('/ai-settings'),
+                ),
+                ListTile(
+                  key: const ValueKey('settings-ai-prefs'),
+                  leading: const Icon(Icons.tune_rounded),
+                  title: Text(l10n.t('aiPrefs')),
+                  subtitle: Text(l10n.t('aiPrefsSub')),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => showAiPreferencesSheet(context),
+                ),
+              ],
             ),
           ),
           const SizedBox(height: 20),
