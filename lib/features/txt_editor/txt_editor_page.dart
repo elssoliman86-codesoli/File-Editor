@@ -542,9 +542,7 @@ class _TxtEditorPageState extends ConsumerState<TxtEditorPage> {
       if (mounted) {
         setState(() => _dirty = false);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(saveOutcomeMessage(context.l10n.t, outcome)),
-          ),
+          SnackBar(content: Text(saveOutcomeMessage(context.l10n.t, outcome))),
         );
       }
     } catch (error) {

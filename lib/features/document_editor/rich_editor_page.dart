@@ -278,7 +278,9 @@ class _RichEditorPageState extends ConsumerState<RichEditorPage> {
                         ? WordRibbon(
                             controller: _controller,
                             rtl: ref.watch(settingsProvider).defaultRtl,
-                            baseSize: ref.watch(settingsProvider).editorFontSize,
+                            baseSize: ref
+                                .watch(settingsProvider)
+                                .editorFontSize,
                             onInsertImage: _insertImage,
                           )
                         : const SizedBox(width: double.infinity),
@@ -654,11 +656,7 @@ class _RichEditorPageState extends ConsumerState<RichEditorPage> {
       await ref.read(workspaceProvider).markExported(widget.record, bytes);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              saveOutcomeMessage(context.l10n.t, outcome),
-            ),
-          ),
+          SnackBar(content: Text(saveOutcomeMessage(context.l10n.t, outcome))),
         );
       }
       if (mounted) setState(() => _dirty = false);

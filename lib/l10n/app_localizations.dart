@@ -69,8 +69,7 @@ class AppLocalizations {
     'exportTxt': 'تصدير TXT',
     'savedVerified': 'تم حفظ النسخة والتحقق من سلامتها',
     'savedSameFile': 'تم حفظ التعديلات في نفس الملف',
-    'savedNewFileFromNowOn':
-        'تم الحفظ في ملف جديد (الملف الأصلي لا يسمح بالتعديل عليه). ومن الآن كل حفظ سيكون في هذا الملف.',
+    'savedNewFileFromNowOn': 'تم الحفظ في ملف جديد (الملف الأصلي لا يسمح بالتعديل عليه). ومن الآن كل حفظ سيكون في هذا الملف.',
     'unsaved': 'تغييرات غير مصدّرة',
     'saving': 'جارٍ الحفظ…',
     'autosaved': 'نُسخة الاسترداد محفوظة',
@@ -571,8 +570,7 @@ class AppLocalizations {
     'exportTxt': 'Export TXT',
     'savedVerified': 'Copy saved and verified',
     'savedSameFile': 'Changes saved to the same file',
-    'savedNewFileFromNowOn':
-        'Saved to a new file (the original cannot be edited). From now on every save goes to this file.',
+    'savedNewFileFromNowOn': 'Saved to a new file (the original cannot be edited). From now on every save goes to this file.',
     'unsaved': 'Changes not exported',
     'saving': 'Saving…',
     'autosaved': 'Recovery copy saved',
@@ -618,7 +616,8 @@ class AppLocalizations {
     'fontSize': 'Font size',
     'smallerText': 'Smaller text',
     'largerText': 'Larger text',
-    'sizeNoSelection': 'No text selected: the size applies to what you type next.',
+    'sizeNoSelection':
+        'No text selected: the size applies to what you type next.',
     'sizeOfSelection': 'Applies to the selected text.',
     'sizeWholeDocument': 'Apply to the whole document',
     'textSize': 'Text size',

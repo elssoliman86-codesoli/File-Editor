@@ -63,6 +63,7 @@ void main() {
         WordRibbon(controller: controller, rtl: false, onInsertImage: () {}),
       ),
     );
+    await tester.pump();
     await tester.tap(find.byKey(const ValueKey('size-pick')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('size-whole')));
@@ -72,8 +73,7 @@ void main() {
     final ops = controller.document.toDelta().toJson();
     final sizes = [
       for (final op in ops)
-        if (op['attributes'] != null)
-          (op['attributes'] as Map)['size'],
+        if (op['attributes'] != null) (op['attributes'] as Map)['size'],
     ];
     expect(sizes, isNotEmpty);
     expect(sizes.every((s) => s == '28'), isTrue);

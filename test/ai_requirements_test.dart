@@ -9,9 +9,7 @@ const _prompt =
     'ثلاثة أقسام فقط، كل قسم يبدأ بمثال، لا تضع مصادر';
 
 AiPlanner _planner() => AiPlanner(
-  AiClient(
-    AiConfig(baseUrl: 'http://127.0.0.1:1/v1', apiKey: 'k', model: 'm'),
-  ),
+  AiClient(AiConfig(baseUrl: 'http://127.0.0.1:1/v1', apiKey: 'k', model: 'm')),
 );
 
 void main() {

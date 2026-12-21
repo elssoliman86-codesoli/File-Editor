@@ -76,12 +76,8 @@ DocumentRecord _record({String? sourceUri}) => DocumentRecord(
 
 final _bytes = Uint8List.fromList([1, 2, 3]);
 
-Future<SaveOutcome> _save(DocumentSaver saver, DocumentRecord r) => saver.save(
-  r,
-  name: 'a.docx',
-  kind: DocumentKind.docx,
-  bytes: _bytes,
-);
+Future<SaveOutcome> _save(DocumentSaver saver, DocumentRecord r) =>
+    saver.save(r, name: 'a.docx', kind: DocumentKind.docx, bytes: _bytes);
 
 void main() {
   test('a file with a writable source is overwritten, no new copy', () async {

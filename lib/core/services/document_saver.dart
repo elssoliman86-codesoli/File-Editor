@@ -39,8 +39,8 @@ class DocumentSaver {
     required Uint8List bytes,
     String? copyName,
   }) async {
-    final known = (await _workspace.byId(record.id))?.sourceUri ??
-        record.sourceUri;
+    final known =
+        (await _workspace.byId(record.id))?.sourceUri ?? record.sourceUri;
     if (known != null && known.isNotEmpty) {
       try {
         final receipt = await _storage.replaceOriginal(

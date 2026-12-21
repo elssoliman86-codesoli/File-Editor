@@ -487,7 +487,8 @@ class AiPlanner {
     AiAnalysis analysis,
     String base,
   ) async* {
-    final bodyPages = request.pages - (hasCover(analysis.docType) && analysis.cover ? 1 : 0);
+    final bodyPages =
+        request.pages - (hasCover(analysis.docType) && analysis.cover ? 1 : 0);
     List<AiSection> sections;
     try {
       final text = await client.chat(

@@ -34,13 +34,20 @@ class TextSizePanel extends ConsumerWidget {
     final l10n = context.l10n;
     final settings = ref.watch(settingsProvider);
     final size = settings.editorFontSize.clamp(minTextSize, maxTextSize);
-    void set(double value) => ref
-        .read(settingsProvider.notifier)
-        .update(
-          settings.copyWith(
-            editorFontSize: value.clamp(minTextSize, maxTextSize),
-          ),
-        );
+    void set(double value) {
+      final current = ref.read(settingsProvider);
+      ref
+          .read(settingsProvider.notifier)
+          .update(
+            current.copyWith(
+              editorFontSize: value.clamp(minTextSize, maxTextSize),
+            ),
+          );
+    }
+
+    void step(double delta) =>
+        set(ref.read(settingsProvider).editorFontSize + delta);
+
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
@@ -57,7 +64,7 @@ class TextSizePanel extends ConsumerWidget {
                 IconButton.filledTonal(
                   key: const ValueKey('text-size-down'),
                   tooltip: l10n.t('smallerText'),
-                  onPressed: size > minTextSize ? () => set(size - 1) : null,
+                  onPressed: size > minTextSize ? () => step(-1) : null,
                   icon: const Icon(Icons.text_decrease_rounded),
                 ),
                 Expanded(
@@ -74,7 +81,7 @@ class TextSizePanel extends ConsumerWidget {
                 IconButton.filledTonal(
                   key: const ValueKey('text-size-up'),
                   tooltip: l10n.t('largerText'),
-                  onPressed: size < maxTextSize ? () => set(size + 1) : null,
+                  onPressed: size < maxTextSize ? () => step(1) : null,
                   icon: const Icon(Icons.text_increase_rounded),
                 ),
               ],
