@@ -3,6 +3,9 @@
 ## Unreleased
 
 ### Fixes
+- **Save writes into the same file**: Save now overwrites the file the document came from (Word, text and PDF). If the original cannot be written (a WhatsApp share, a read-only provider) the app asks for a place once, remembers it and every later Save goes into that file instead of "name (1)", "name (2)".
+- **Text size is easy to find**: Word editor has a visible A- / size / A+ control (selection or whole document); the text editor has a text-size button (12-40, remembered). The editor text size in Settings now ranges 12-40.
+- **AI generator follows the user's conditions**: the planning step extracts every condition written in the request (structure, parts to include or leave out, no cover page, tone...) and the writer treats them as mandatory, above the default layouts.
 - **Opening a file from another app** (WhatsApp, file managers) no longer shows "Page Not Found / no routes for location content://...": the file link is not treated as an in-app page any more.
 - **PDF viewer**: after hiding/showing the bars (double tap) the page is checked and restored if it was lost from view (a blank background), reloading the viewer at the same page as a last resort.
 
