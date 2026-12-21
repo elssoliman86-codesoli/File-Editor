@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
+
 import 'ai_attachment.dart';
 import 'ai_blocks.dart';
 import 'ai_client.dart';
@@ -184,6 +186,13 @@ class AiQuestion {
 }
 
 /// The planning step's answer: what kind of document, and what is missing.
+List<String> _stringList(Object? raw, int max) => raw is List
+    ? [
+        for (final item in raw)
+          if ('$item'.trim().isNotEmpty) '$item'.trim(),
+      ].take(max).toList()
+    : const [];
+
 class AiAnalysis {
   const AiAnalysis({
     this.docType = 'other',
@@ -191,6 +200,8 @@ class AiAnalysis {
     this.title = '',
     this.questions = const [],
     this.searchQueries = const [],
+    this.requirements = const [],
+    this.cover = true,
   });
 
   final String docType;
@@ -198,6 +209,12 @@ class AiAnalysis {
   final String title;
   final List<AiQuestion> questions;
   final List<String> searchQueries;
+
+  /// The user's own conditions for the document, in their words.
+  final List<String> requirements;
+
+  /// False when the user asked for no cover page.
+  final bool cover;
 
   bool get arabic => language != 'en';
 
@@ -242,6 +259,8 @@ class AiAnalysis {
                   if ('$q'.trim().isNotEmpty) '$q'.trim(),
               ].take(3).toList()
             : const [],
+        requirements: _stringList(json['requirements'], 20),
+        cover: json['cover'] != false,
       );
     } on FormatException {
       return const AiAnalysis();
@@ -403,7 +422,8 @@ class AiPlanner {
   static bool hasCover(String docType) =>
       docType == 'assignment' || docType == 'research';
 
-  String _baseUser(
+  @visibleForTesting
+  String baseUser(
     AiRequest request,
     AiAnalysis analysis,
     Map<String, String> answers,
@@ -431,6 +451,10 @@ class AiPlanner {
       sources: sources,
       helper: helper,
       attachments: _attachments(request),
+      requirements: [
+        ...analysis.requirements,
+        if (!analysis.cover) 'No cover page',
+      ],
     );
   }
 
@@ -443,7 +467,7 @@ class AiPlanner {
     String note = '',
   }) {
     final base =
-        _baseUser(request, analysis, answers, sources, helper) +
+        baseUser(request, analysis, answers, sources, helper) +
         (note.isEmpty ? '' : '\n\nNOTE: $note');
     if (request.pages >= bigDocumentPages &&
         _bigTypes.contains(analysis.docType) &&
@@ -463,7 +487,7 @@ class AiPlanner {
     AiAnalysis analysis,
     String base,
   ) async* {
-    final bodyPages = request.pages - (hasCover(analysis.docType) ? 1 : 0);
+    final bodyPages = request.pages - (hasCover(analysis.docType) && analysis.cover ? 1 : 0);
     List<AiSection> sections;
     try {
       final text = await client.chat(
@@ -552,7 +576,7 @@ class AiPlanner {
       for (final b in current)
         if (b is HeadingBlock) '${'  ' * (b.level - 1)}${b.text}',
     ].join('\n');
-    final base = _baseUser(request, analysis, const {}, '', '');
+    final base = baseUser(request, analysis, const {}, '', '');
     return _blocks([
       AiMessage('system', AiPrompts.generationSystem),
       AiMessage(

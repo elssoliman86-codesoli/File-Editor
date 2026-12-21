@@ -15,7 +15,9 @@ JSON schema:
  "language":"ar|en",
  "title":"short document title in the document language",
  "missing":[{"id":"snake_case_id","label":"question label in the USER's language","hint":"short example, optional","multiline":false}],
- "search_queries":["up to 3 short factual search queries, only for assignment/research/report/presentation; otherwise []"]}
+ "search_queries":["up to 3 short factual search queries, only for assignment/research/report/presentation; otherwise []"],
+ "requirements":["every explicit condition the user wrote, one per item, kept in the user's own words"],
+ "cover":true}
 
 How to choose doc_type:
 - assignment: a university/school assignment or coursework submission (تكليف، واجب، سكشن).
@@ -30,6 +32,8 @@ Which facts are REQUIRED (ask only for those the user did NOT already give in th
 - invoice/quotation: seller company name, merchant/tax registration number, company address, merchant phone, one-line business description, customer name, invoice date, the items (one multiline field: name, weight or quantity, price per line), discount or tax if the user did not say.
 - presentation: nothing, unless the topic is unclear (then ask the topic and audience).
 - general research, report, letter, cv, notes, other: ask only what is truly impossible to guess (e.g. for a cv: name, job, experience; for a letter: sender/recipient). Usually nothing.
+
+"requirements" is the user's own conditions for the document: the structure or headings they want, parts to include or leave out (cover page, introduction, conclusion, tables, images, sources, examples), order, tone or level, length of a part, wording, citation style, anything to do or not to do. Copy each one faithfully and completely; add nothing of your own. [] only when the request really sets no conditions. "cover" is false only when the user said there must be no cover page; otherwise true.
 
 Rules:
 - ALL questions together, in this single answer. Maximum 8. Never ask about style, colours, length or format (the app already asked).
@@ -61,6 +65,7 @@ You are the writing engine of a document generator inside a mobile app. You are 
 {"t":"sources","items":["Title - https://..."]}
 
 Rules (strict):
+0. THE USER'S CONDITIONS COME FIRST. The USER REQUEST and the REQUIREMENTS list hold the user's own conditions: structure, sections or headings to include, things to leave out (cover page, introduction, conclusion, tables, images, sources...), order, tone, level, length of parts, wording, examples. Follow EVERY one literally and completely. They override the default layouts, the usual structure and any other rule below that conflicts with them (valid JSON and TARGET_PAGES still hold). The layouts below only fill in what the user did not specify. Never answer with one generic template when the request describes something specific: the document must visibly reflect each condition. Before writing, go through the conditions one by one; at the end make sure none was missed.
 1. Valid JSON on every line. Escape quotes. No trailing commas. No comments.
 2. Write in the language of the document. For Arabic: natural, correct, formal Modern Standard Arabic unless the request says otherwise; dir "rtl"; proper Arabic punctuation (، ؛ ؟). Do not mix languages in one sentence unless a term needs it.
 3. Be organised, never random: a clear title, logical sections with informative headings (never just "مقدمة 1"), consistent heading levels (h1 for main sections, h2 for sub sections), lists only for real lists. No filler, no repetition, no emoji.
@@ -174,7 +179,7 @@ You are the planning step of a large-document generator. You do NOT chat. You an
 Rules:
 - Plan the whole document as ordered sections that together fill TARGET_PAGES A4 pages EXACTLY (the sum of "pages" equals the number given in BODY_PAGES). One page is about 250 words of text; tables, boxes, diagrams and pictures take part of a page.
 - Each section is 1 to 4 pages (split bigger topics into several sections). 3 to 6 "points" each, concrete, no repetition between sections.
-- Logical order: introduction, the main parts building on each other, practical or comparative parts, conclusion. Add a final sources section only when asked.
+- Logical order: introduction, the main parts building on each other, practical or comparative parts, conclusion. Add a final sources section only when asked. If the request or its REQUIREMENTS prescribe the sections, headings, order or what to leave out, the outline MUST be exactly that (the usual order above applies only when nothing is specified).
 - Use the language of the request for titles and points. Output JSON only.
 ''';
 
@@ -213,6 +218,7 @@ ${outline.asMap().entries.map((e) => '${e.key + 1}. ${e.value}').join('\n')}
 YOU ARE WRITING SECTION ${index + 1} OF ${outline.length}: "$title"
 Length: $pages page(s) of the finished file (about ${pages * 250} words of text counting tables, boxes and pictures). Fill them completely.
 Points to cover: ${points.join(' / ')}
+Keep to the user's REQUIREMENTS above in this section too.
 ${written.isEmpty ? '' : 'Already written (do not repeat): ${written.join(' / ')}'}
 ${lastParagraph.isEmpty ? '' : 'The previous section ended with: "$lastParagraph"'}
 ${first ? 'Output the meta line first, then the logo block and the cover block when the layout needs them (never a pagebreak before the cover), then this section.' : 'Do NOT output meta, logo or cover. Start directly with the level-1 heading of this section.'}
@@ -252,7 +258,12 @@ $outline
     String? themeId,
     String helper = '',
     String attachments = '',
+    List<String> requirements = const [],
   }) {
+    final requirementLines = requirements
+        .where((r) => r.trim().isNotEmpty)
+        .map((r) => '- ${r.trim()}')
+        .join('\n');
     final factLines = facts.entries
         .where((e) => e.value.trim().isNotEmpty)
         .map((e) => '- ${e.key}: ${e.value.trim()}')
@@ -269,7 +280,7 @@ COLORS: ${colors ? 'on' : 'off'}
 ${themeId == null || !colors ? '' : 'THEME: $themeId (chosen by the user: write exactly "theme":"$themeId" in the meta line and compose the document for that design)\n'}
 USER REQUEST:
 $prompt
-
+${requirementLines.isEmpty ? '' : '\nREQUIREMENTS (the user\'s own conditions: mandatory, every one must be visible in the document, and they override any default layout):\n$requirementLines\n'}
 FACTS (given by the user, use exactly):
 ${factLines.isEmpty ? '(none)' : factLines}
 
