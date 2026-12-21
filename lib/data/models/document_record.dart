@@ -92,6 +92,7 @@ class DocumentRecord {
     String? encoding,
     String? eol,
     String? lastSavedHash,
+    String? sourceUri,
   }) => DocumentRecord(
     id: id,
     name: name ?? this.name,
@@ -104,7 +105,7 @@ class DocumentRecord {
     dirty: dirty ?? this.dirty,
     encoding: encoding ?? this.encoding,
     eol: eol ?? this.eol,
-    sourceUri: sourceUri,
+    sourceUri: sourceUri ?? this.sourceUri,
     lastSavedHash: lastSavedHash ?? this.lastSavedHash,
     parentId: parentId,
     label: label,

@@ -129,9 +129,9 @@ class SettingsPage extends ConsumerWidget {
                   title: Text(l10n.t('fontSize')),
                   subtitle: Slider(
                     value: settings.editorFontSize,
-                    min: 14,
-                    max: 30,
-                    divisions: 16,
+                    min: 12,
+                    max: 40,
+                    divisions: 28,
                     label: settings.editorFontSize.round().toString(),
                     onChanged: (v) =>
                         update(settings.copyWith(editorFontSize: v)),

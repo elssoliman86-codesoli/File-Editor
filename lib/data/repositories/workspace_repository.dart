@@ -358,6 +358,14 @@ class WorkspaceRepository {
     );
   }
 
+  /// Remembers where the document is saved so the next Save writes into the
+  /// same file instead of creating another copy.
+  Future<void> setSourceUri(String id, String uri) async {
+    final current = await byId(id);
+    if (current == null) return;
+    await _upsert(current.copyWith(sourceUri: uri));
+  }
+
   Future<void> touch(DocumentRecord record) => _upsert(
     record.copyWith(lastOpened: DateTime.now().millisecondsSinceEpoch),
   );

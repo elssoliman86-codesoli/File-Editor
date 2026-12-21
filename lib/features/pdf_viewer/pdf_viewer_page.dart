@@ -17,6 +17,7 @@ import '../ai/chat/ai_assistant_panel.dart';
 import '../ai/chat/ai_document_handle.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/services/document_export_service.dart';
+import '../../core/services/document_saver.dart';
 import '../../data/models/document_record.dart';
 import '../../l10n/app_localizations.dart';
 import '../../shared/widgets/auto_hide_chrome.dart';
@@ -477,13 +478,17 @@ class _PdfViewerPageState extends ConsumerState<PdfViewerPage> {
         RegExp(r'\.pdf$', caseSensitive: false),
         '',
       );
-      await DocumentExportService(ref.read(storageChannelProvider)).save(
-        name: widget.startEditing || (_structureChanged && !hadMarks)
-            ? '$base.pdf'
-            : '$base (edited).pdf',
-        kind: DocumentKind.pdf,
-        bytes: bytes,
-      );
+      final outcome = await ref
+          .read(documentSaverProvider)
+          .save(
+            widget.record,
+            name: '$base.pdf',
+            kind: DocumentKind.pdf,
+            bytes: bytes,
+            copyName: widget.startEditing || (_structureChanged && !hadMarks)
+                ? '$base.pdf'
+                : '$base (edited).pdf',
+          );
       await ref.read(workspaceProvider).markExported(widget.record, bytes);
       if (!mounted) return;
       _store.clear();
@@ -493,8 +498,9 @@ class _PdfViewerPageState extends ConsumerState<PdfViewerPage> {
         _structureChanged = false;
         _revision++;
       });
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(l10n.t('savedVerified'))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(saveOutcomeMessage(l10n.t, outcome))),
+      );
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

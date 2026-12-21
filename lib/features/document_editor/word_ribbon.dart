@@ -15,9 +15,12 @@ class WordRibbon extends StatefulWidget {
     required this.controller,
     required this.rtl,
     required this.onInsertImage,
+    this.baseSize = 18,
     super.key,
   });
 
+  /// Size of text that has no explicit size (shown in the size control).
+  final double baseSize;
   final QuillController controller;
   final bool rtl;
   final VoidCallback onInsertImage;
@@ -171,42 +174,87 @@ class _WordRibbonState extends State<WordRibbon> {
     );
   }
 
+  double get _currentSize {
+    final value = _style['size']?.value;
+    return double.tryParse('$value') ?? widget.baseSize;
+  }
+
+  void _applySize(int size, {bool whole = false}) {
+    final attribute = Attribute.fromKeyValue('size', '$size');
+    if (whole) {
+      final length = _c.document.length - 1;
+      if (length > 0) _c.formatText(0, length, attribute);
+    } else {
+      _c.formatSelection(attribute);
+    }
+  }
+
+  /// One step on the size ladder, from the size at the cursor.
+  void _stepSize(int delta) {
+    final current = _currentSize;
+    final next = delta > 0
+        ? _sizes.firstWhere((s) => s > current, orElse: () => _sizes.last)
+        : _sizes.lastWhere((s) => s < current, orElse: () => _sizes.first);
+    _applySize(next);
+  }
+
   Future<void> _pickSize() async {
     final l10n = context.l10n;
-    final chosen = await showModalBottomSheet<int>(
+    final collapsed = _c.selection.isCollapsed;
+    final chosen = await showModalBottomSheet<(int, bool)>(
       context: context,
       showDragHandle: true,
-      builder: (sheet) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                l10n.t('fontSize'),
-                style: Theme.of(sheet).textTheme.titleMedium,
-              ),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
+      builder: (sheet) {
+        var whole = false;
+        return StatefulBuilder(
+          builder: (sheet, setSheet) => SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  for (final size in _sizes)
-                    ActionChip(
-                      label: Text('$size'),
-                      onPressed: () => Navigator.pop(sheet, size),
-                    ),
+                  Text(
+                    l10n.t('fontSize'),
+                    style: Theme.of(sheet).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    collapsed && !whole
+                        ? l10n.t('sizeNoSelection')
+                        : l10n.t('sizeOfSelection'),
+                    style: Theme.of(sheet).textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final size in _sizes)
+                        ActionChip(
+                          key: ValueKey('size-$size'),
+                          label: Text('$size'),
+                          onPressed: () => Navigator.pop(sheet, (size, whole)),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  CheckboxListTile(
+                    key: const ValueKey('size-whole'),
+                    contentPadding: EdgeInsets.zero,
+                    controlAffinity: ListTileControlAffinity.leading,
+                    value: whole,
+                    onChanged: (v) => setSheet(() => whole = v ?? false),
+                    title: Text(l10n.t('sizeWholeDocument')),
+                  ),
                 ],
               ),
-            ],
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
-    if (chosen != null) {
-      _c.formatSelection(Attribute.fromKeyValue('size', '$chosen'));
-    }
+    if (chosen != null) _applySize(chosen.$1, whole: chosen.$2);
   }
 
   Future<void> _pickHeading() async {
@@ -300,6 +348,48 @@ class _WordRibbonState extends State<WordRibbon> {
     ],
   );
 
+  Widget _sizeControl(AppLocalizations l10n, ColorScheme scheme) => Container(
+    margin: const EdgeInsets.symmetric(horizontal: 3, vertical: 6),
+    decoration: BoxDecoration(
+      color: scheme.surfaceContainerHighest,
+      borderRadius: BorderRadius.circular(22),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        IconButton(
+          key: const ValueKey('size-down'),
+          tooltip: l10n.t('smallerText'),
+          visualDensity: VisualDensity.compact,
+          onPressed: () => _stepSize(-1),
+          icon: const Icon(Icons.text_decrease_rounded, size: 20),
+        ),
+        InkWell(
+          key: const ValueKey('size-pick'),
+          borderRadius: BorderRadius.circular(8),
+          onTap: _pickSize,
+          child: Tooltip(
+            message: l10n.t('fontSize'),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+              child: Text(
+                _currentSize.round().toString(),
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+            ),
+          ),
+        ),
+        IconButton(
+          key: const ValueKey('size-up'),
+          tooltip: l10n.t('largerText'),
+          visualDensity: VisualDensity.compact,
+          onPressed: () => _stepSize(1),
+          icon: const Icon(Icons.text_increase_rounded, size: 20),
+        ),
+      ],
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -367,7 +457,7 @@ class _WordRibbonState extends State<WordRibbon> {
             active: _on(Attribute.strikeThrough),
           ),
           gap(),
-          tool(Icons.format_size_rounded, 'fontSize', _pickSize),
+          _sizeControl(l10n, scheme),
           tool(
             Icons.title_rounded,
             'heading',

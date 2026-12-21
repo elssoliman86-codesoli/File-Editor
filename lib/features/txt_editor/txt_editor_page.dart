@@ -11,6 +11,9 @@ import 'package:txt_engine/txt_engine.dart';
 
 import '../../core/providers/app_providers.dart';
 import '../../core/services/document_export_service.dart';
+import '../../core/services/document_saver.dart';
+import '../../core/settings/settings_controller.dart';
+import '../../shared/widgets/text_size_button.dart';
 import '../../core/services/html_export.dart';
 import '../../data/models/document_record.dart';
 import '../../data/models/editor_session.dart';
@@ -151,6 +154,7 @@ class _TxtEditorPageState extends ConsumerState<TxtEditorPage> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final fontSize = ref.watch(settingsProvider).editorFontSize;
     if (_loadError != null)
       return Scaffold(
         appBar: AppBar(),
@@ -260,7 +264,7 @@ class _TxtEditorPageState extends ConsumerState<TxtEditorPage> {
                                   keyboardType: TextInputType.multiline,
                                   style: TextStyle(
                                     fontFamily: 'NotoNaskhArabic',
-                                    fontSize: 18,
+                                    fontSize: fontSize,
                                     height: 1.7,
                                     color: Theme.of(context)
                                         .colorScheme
@@ -295,9 +299,9 @@ class _TxtEditorPageState extends ConsumerState<TxtEditorPage> {
                                           ? TextAlign.right
                                           : TextAlign.left,
                                       keyboardType: TextInputType.multiline,
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontFamily: 'NotoNaskhArabic',
-                                        fontSize: 18,
+                                        fontSize: fontSize,
                                         height: 1.7,
                                       ),
                                       decoration: const InputDecoration(
@@ -353,6 +357,7 @@ class _TxtEditorPageState extends ConsumerState<TxtEditorPage> {
         },
       ),
       actions: [
+        const TextSizeButton(),
         IconButton(
           key: const ValueKey('ai-assistant-toggle'),
           tooltip: l10n.t('aiAssistant'),
@@ -525,16 +530,21 @@ class _TxtEditorPageState extends ConsumerState<TxtEditorPage> {
               .replaceAll('\r', '\n')) {
         throw const FormatException('Text read-back differs from the editor.');
       }
-      await DocumentExportService(ref.read(storageChannelProvider)).save(
-        name: _nameController.text,
-        kind: widget.record.kind,
-        bytes: bytes,
-      );
+      final outcome = await ref
+          .read(documentSaverProvider)
+          .save(
+            widget.record,
+            name: _nameController.text,
+            kind: widget.record.kind,
+            bytes: bytes,
+          );
       await ref.read(workspaceProvider).markExported(widget.record, bytes);
       if (mounted) {
         setState(() => _dirty = false);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(context.l10n.t('savedVerified'))),
+          SnackBar(
+            content: Text(saveOutcomeMessage(context.l10n.t, outcome)),
+          ),
         );
       }
     } catch (error) {

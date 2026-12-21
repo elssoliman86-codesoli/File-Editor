@@ -14,6 +14,7 @@ import 'package:txt_engine/txt_engine.dart';
 
 import '../../core/providers/app_providers.dart';
 import '../../core/services/document_export_service.dart';
+import '../../core/services/document_saver.dart';
 import '../../core/services/html_export.dart';
 import '../../core/settings/settings_controller.dart';
 import '../../data/models/document_record.dart';
@@ -277,6 +278,7 @@ class _RichEditorPageState extends ConsumerState<RichEditorPage> {
                         ? WordRibbon(
                             controller: _controller,
                             rtl: ref.watch(settingsProvider).defaultRtl,
+                            baseSize: ref.watch(settingsProvider).editorFontSize,
                             onInsertImage: _insertImage,
                           )
                         : const SizedBox(width: double.infinity),
@@ -641,8 +643,24 @@ class _RichEditorPageState extends ConsumerState<RichEditorPage> {
     try {
       final bytes = await _buildDocx();
       const DocxEngine().open(bytes);
-      await _saveBytes(_nameController.text, DocumentKind.docx, bytes);
+      final outcome = await ref
+          .read(documentSaverProvider)
+          .save(
+            widget.record,
+            name: _nameController.text,
+            kind: DocumentKind.docx,
+            bytes: bytes,
+          );
       await ref.read(workspaceProvider).markExported(widget.record, bytes);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              saveOutcomeMessage(context.l10n.t, outcome),
+            ),
+          ),
+        );
+      }
       if (mounted) setState(() => _dirty = false);
     } catch (error) {
       if (mounted)
